@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.1.0](https://github.com/pockerman/bitsim/compare/v5.0.0...v5.1.0) (2026-11-30)
+
+
+### Features
+
+* map representation ([131924a](https://github.com/pockerman/bitsim/commit/131924a69d1c9035dbb7efcfe7740f79ed9c48c6))
+* map representation ([ad10ccc](https://github.com/pockerman/bitsim/commit/ad10ccc5a379096cec077732e45c071588787a7d))
+* map representation ([16a2d90](https://github.com/pockerman/bitsim/commit/16a2d9025f64c9ce84f57db48848be8b607cfe28))
+
+
+### Documentation
+
+* update grid planning example ([13f508c](https://github.com/pockerman/bitsim/commit/13f508c174ec84477472971674ca41516ec3a096))
+* update grid planning example ([e4f90c8](https://github.com/pockerman/bitsim/commit/e4f90c880bb3a0eff36084ddb05bac89a056fc0d))
+
 ## [5.0.0](https://github.com/pockerman/bitsim/compare/v4.0.0...v5.0.0) (2026-11-27)
 
 
