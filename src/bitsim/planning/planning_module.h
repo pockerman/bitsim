@@ -5,9 +5,13 @@
  * @defgroup bitsim_planning bitsim::planning
  * @brief Motion planning: finding a path from a start to a goal that avoids obstacles.
  *
+ * - BoxWorld: a rectangular world with box obstacles, a start and a goal, that builds either an
+ *   OccupancyGrid for a grid planner or a point test for a sampling planner;
  * - OccupancyGrid: a map of the plane cut into square cells that are free or occupied;
  * - a_star(): A* search on any graph, and a_star_grid() on an OccupancyGrid. With a heuristic
  *   weight of zero it is Dijkstra's algorithm;
+ * - bfs_grid(): breadth-first search, and theta_star_grid(): any-angle search, both on an
+ *   OccupancyGrid;
  * - RRT: a rapidly exploring random tree, which samples the free space instead of cutting it
  *   into cells.
  */

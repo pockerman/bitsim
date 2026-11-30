@@ -40,7 +40,7 @@ When to be where along a path.
 
 Finding a path that avoids the obstacles.
 
-- \ref bitsim_example_a_star
+- \ref bitsim_example_grid_planning
 - \ref bitsim_example_rrt
 
 ## 6. Sensors and actuators {#bitsim_examples_sensors_actuators}

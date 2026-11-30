@@ -1,14 +1,15 @@
 \page bitsim_example_rrt Planning a path with a random tree
 
-\ref bitsim_example_a_star cut the floor into cells and searched them. That gets slow when there are
-many dimensions, such as the six joints of an arm: the number of cells grows with the power of the
-dimension. A *rapidly exploring random tree* (RRT) does not cut the space up: it samples it. This
-example plans across the warehouse of \ref bitsim_example_a_star with one.
+\ref bitsim_example_grid_planning cut the floor into cells and searched them. That gets slow when
+there are many dimensions, such as the six joints of an arm: the number of cells grows with the
+power of the dimension. A *rapidly exploring random tree* (RRT) does not cut the space up: it
+samples it. This example plans across the same warehouse, \ref bitsim::planning::BoxWorld::warehouse
+"BoxWorld::warehouse", with one.
 
 ![The tree growing, its path, the path shortened, and A*](rrt_planning.gif)
 
 The tree of the first run growing until it reaches the goal, its path, 12.14 m, the path shortened,
-10.39 m, and the path of A* on an occupancy grid, 9.70 m.
+10.39 m, and the path of A* on an occupancy grid, 10.76 m.
 
 ## What you need
 
@@ -75,7 +76,7 @@ that a free segment reaches.
 
   path of the tree  12.14 m
   shortened         10.39 m
-  A* on the grid    9.70 m
+  A* on the grid    10.76 m
 
 2. Every seed finds another path
   seed  iterations   nodes   path [m]   shortened [m]
@@ -95,9 +96,10 @@ that a free segment reaches.
 
 Each character is 20 cm: `#` a shelf or the wall, `.` a node of the tree, `*` the shortened path.
 The tree spreads over the whole warehouse before a branch finds the door. Its path is 12.1 m, and
-shortened 10.4 m, against 9.7 m for A* on a grid of the same free space. A* is shorter here than in
-\ref bitsim_example_a_star because the free space is worked out from the rectangles, so the grown
-corners are round, not square.
+shortened 10.4 m. That is a little *shorter* than the 10.76 m of A* on the same grid, because the
+tree moves in straight lines at any angle while A* is tied to the grid and its 45° diagonals, the
+same reason \ref bitsim::planning::theta_star_grid "Theta*" beats A* in \ref
+bitsim_example_grid_planning.
 
 Every seed grows a different tree and finds a different path: an RRT is quick, and finds *a* path,
 not the shortest. Short branches explore carefully but need many iterations; long ones grow fast,

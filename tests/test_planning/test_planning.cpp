@@ -1,5 +1,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/planning/a_star_search.h"
+#include "bitsim/planning/box_world.h"
+#include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/planning/rrt.h"
 
@@ -102,6 +104,88 @@ TEST(TestAStar, WorksOnAnyGraph)
     ASSERT_TRUE(result.found);
     EXPECT_EQ(result.path, (std::vector<int>{0, 1, 3}));
     EXPECT_DOUBLE_EQ(result.cost, 4.0);
+}
+
+TEST(TestBoxWorld, FreeSpaceAndGrid)
+{
+    const auto world = BoxWorld::warehouse();
+    EXPECT_DOUBLE_EQ(world.width(), 8.0);
+    EXPECT_DOUBLE_EQ(world.height(), 5.0);
+    EXPECT_EQ(world.obstacles().size(), 5u);
+
+    // the start and goal are free, a point inside a shelf is not, and the robot keeps clear of it
+    EXPECT_TRUE(world.is_free(world.start()));
+    EXPECT_TRUE(world.is_free(world.goal()));
+    EXPECT_FALSE(world.is_free({1.75, 2.5})); // inside the first shelf
+    EXPECT_FALSE(world.is_free({1.4, 2.5}));  // within the robot radius of it
+    EXPECT_FALSE(world.is_free({0.1, 0.1}));  // too close to the wall
+    EXPECT_TRUE(world.is_free({2.6, 2.5}));   // the aisle beside the shelf, robot radius clear
+
+    const auto grown = world.occupancy_grid(0.1);
+    const auto obstacles = world.occupancy_grid(0.1, 0.0);
+    EXPECT_EQ(grown.n_cols(), 80u);
+    EXPECT_EQ(grown.n_rows(), 50u);
+    EXPECT_GT(grown.n_occupied(), obstacles.n_occupied()); // growing adds cells
+    EXPECT_TRUE(grown.is_free(grown.to_cell(world.start()[0], world.start()[1])));
+
+    EXPECT_THROW(BoxWorld(0.0, 1.0, {}, 0.1, {0, 0}, {1, 1}), std::invalid_argument);
+}
+
+TEST(TestLineOfSight, ClearAndBlocked)
+{
+    OccupancyGrid grid(10, 10, 1.0);
+    EXPECT_TRUE(line_of_sight(grid, {0, 0}, {9, 9}));
+    grid.add_rectangle(4.5, 0.0, 5.5, 10.0); // a wall down the middle
+    EXPECT_FALSE(line_of_sight(grid, {0, 5}, {9, 5}));
+    EXPECT_TRUE(line_of_sight(grid, {0, 0}, {3, 9})); // stays on the free side
+}
+
+TEST(TestBfs, FindsAPathWithTheFewestMoves)
+{
+    const auto grid = wall_with_a_gap();
+    const GridCell start = grid.to_cell(0.25, 0.25);
+    const GridCell goal = grid.to_cell(1.75, 0.25);
+
+    const auto result = bfs_grid(grid, start, goal);
+    ASSERT_TRUE(result.found);
+    EXPECT_EQ(result.path.front(), start);
+    EXPECT_EQ(result.path.back(), goal);
+    EXPECT_GT(result.cost, 0.0);
+    for (std::size_t i = 1; i < result.path.size(); ++i)
+    {
+        EXPECT_TRUE(grid.is_free(result.path[i]));
+        EXPECT_LE(std::abs(result.path[i].col - result.path[i - 1].col), 1);
+        EXPECT_LE(std::abs(result.path[i].row - result.path[i - 1].row), 1);
+    }
+
+    OccupancyGrid closed(10, 10, 1.0);
+    closed.add_rectangle(4.5, 0.0, 5.5, 10.0);
+    EXPECT_FALSE(bfs_grid(closed, {1, 1}, {8, 8}).found);
+}
+
+TEST(TestThetaStar, FindsAShorterAnyAnglePath)
+{
+    const auto grid = wall_with_a_gap();
+    const GridCell start = grid.to_cell(0.25, 0.25);
+    const GridCell goal = grid.to_cell(1.75, 0.25);
+
+    const auto theta = theta_star_grid(grid, start, goal);
+    ASSERT_TRUE(theta.found);
+    EXPECT_EQ(theta.path.front(), start);
+    EXPECT_EQ(theta.path.back(), goal);
+
+    // the straight segments between the path's corners are clear of obstacles
+    for (std::size_t i = 1; i < theta.path.size(); ++i)
+    {
+        EXPECT_TRUE(line_of_sight(grid, theta.path[i - 1], theta.path[i]));
+    }
+
+    // an any-angle path is no longer than the grid path of A*
+    const auto a_star = a_star_grid(grid, start, goal);
+    ASSERT_TRUE(a_star.found);
+    EXPECT_LE(theta.cost, a_star.cost + 1.0e-9);
+
+    EXPECT_FALSE(theta_star_grid(grid, start, grid.to_cell(0.95, 0.05)).found); // goal in the wall
 }
 
 TEST(TestRRT, ReachesTheGoalThroughTheGap)
