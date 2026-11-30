@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -58,6 +59,94 @@ OccupancyGrid BoxWorld::occupancy_grid(real_t cell_size, real_t margin) const
     grid.add_rectangle(0.0, 0.0, margin, height_);
     grid.add_rectangle(width_ - margin, 0.0, width_, height_);
     return grid;
+}
+
+namespace
+{
+// The distance at which the ray origin + t*(dx, dy) first enters the box, if it does ahead of the
+// origin; returns false otherwise
+bool ray_enters_box(const BoxWorld::Point &o, real_t dx, real_t dy, const BoxWorld::Box &b,
+                    real_t &t_entry)
+{
+    real_t tmin = -std::numeric_limits<real_t>::infinity();
+    real_t tmax = std::numeric_limits<real_t>::infinity();
+    if (dx != 0.0)
+    {
+        real_t t1 = (b.x0 - o[0]) / dx;
+        real_t t2 = (b.x1 - o[0]) / dx;
+        if (t1 > t2)
+        {
+            std::swap(t1, t2);
+        }
+        tmin = std::max(tmin, t1);
+        tmax = std::min(tmax, t2);
+    }
+    else if (o[0] < b.x0 || o[0] > b.x1)
+    {
+        return false;
+    }
+    if (dy != 0.0)
+    {
+        real_t t1 = (b.y0 - o[1]) / dy;
+        real_t t2 = (b.y1 - o[1]) / dy;
+        if (t1 > t2)
+        {
+            std::swap(t1, t2);
+        }
+        tmin = std::max(tmin, t1);
+        tmax = std::min(tmax, t2);
+    }
+    else if (o[1] < b.y0 || o[1] > b.y1)
+    {
+        return false;
+    }
+    if (tmax < std::max(tmin, 0.0))
+    {
+        return false; // the box is behind the ray or missed
+    }
+    t_entry = tmin > 0.0 ? tmin : tmax;
+    return t_entry > 0.0;
+}
+} // namespace
+
+BoxWorld::RayHit BoxWorld::ray_cast(const Point &origin, real_t angle, real_t max_range) const
+{
+    const real_t dx = std::cos(angle);
+    const real_t dy = std::sin(angle);
+
+    // the distance at which the ray leaves the world: a hit on an outer wall
+    real_t best = std::numeric_limits<real_t>::infinity();
+    if (dx > 0.0)
+    {
+        best = std::min(best, (width_ - origin[0]) / dx);
+    }
+    else if (dx < 0.0)
+    {
+        best = std::min(best, (0.0 - origin[0]) / dx);
+    }
+    if (dy > 0.0)
+    {
+        best = std::min(best, (height_ - origin[1]) / dy);
+    }
+    else if (dy < 0.0)
+    {
+        best = std::min(best, (0.0 - origin[1]) / dy);
+    }
+
+    for (const auto &b : obstacles_)
+    {
+        real_t t = 0.0;
+        if (ray_enters_box(origin, dx, dy, b, t) && t < best)
+        {
+            best = t;
+        }
+    }
+
+    if (best <= max_range)
+    {
+        return {true, best};
+    }
+    return {false, max_range};
 }
 
 BoxWorld BoxWorld::warehouse()

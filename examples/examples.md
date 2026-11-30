@@ -36,10 +36,11 @@ When to be where along a path.
 
 - \ref bitsim_example_point_to_point
 
-## 5. Motion planning {#bitsim_examples_planning}
+## 5. Mapping and motion planning {#bitsim_examples_planning}
 
-Finding a path that avoids the obstacles.
+Building a map of the obstacles from range scans, then finding a path that avoids them.
 
+- \ref bitsim_example_occupancy_mapping
 - \ref bitsim_example_grid_planning
 - \ref bitsim_example_rrt
 

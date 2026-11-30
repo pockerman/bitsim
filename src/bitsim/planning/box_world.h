@@ -36,6 +36,13 @@ class BoxWorld
         real_t x0, y0, x1, y1;
     };
 
+    /// What a range beam found: whether it struck anything within reach, and how far away
+    struct RayHit
+    {
+        bool hit;        ///< false if the beam reached max_range without striking anything
+        real_t distance; ///< the distance to the obstacle or wall, or max_range on a miss [m]
+    };
+
     ///
     /// @param width The width of the world, along x [m]
     /// @param height The height, along y [m]
@@ -71,6 +78,13 @@ class BoxWorld
         return occupancy_grid(cell_size, robot_radius_);
     }
     OccupancyGrid occupancy_grid(real_t cell_size, real_t margin) const;
+
+    ///
+    /// @brief Cast a ray from origin in the direction angle (radians, measured from the x axis)
+    /// and return the distance to the nearest obstacle or outer wall, capped at max_range. This
+    /// is the ground truth a range sensor measures; add noise for a realistic scan
+    ///
+    RayHit ray_cast(const Point &origin, real_t angle, real_t max_range) const;
 
     ///
     /// @brief The warehouse of the grid_planning and rrt examples: 8 x 5 m, a 0.25 m robot, five
