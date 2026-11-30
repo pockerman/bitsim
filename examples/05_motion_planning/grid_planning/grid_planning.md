@@ -49,6 +49,30 @@ they allow.
   straight shortcuts at any angle instead of following the grid and its 45° diagonals, so it is
   shorter.
 
+## Watching them search
+
+Each search coloured in blue as it expands cells, with the path it finds in red; the robot goes
+from the green start to the orange goal.
+
+![Breadth-first search](grid_planning_bfs.gif)
+
+Breadth-first fans out in rings in every direction and finds a path with the fewest moves, 11.17 m.
+
+![Dijkstra's algorithm](grid_planning_dijkstra.gif)
+
+Dijkstra expands cells in order of distance from the start, again in every direction, and finds a
+shortest path, 10.76 m.
+
+![A*](grid_planning_astar.gif)
+
+A* follows its heuristic towards the goal, so it expands a narrow band of cells and finds the same
+10.76 m path for much less work.
+
+![Theta*](grid_planning_theta_star.gif)
+
+Theta* searches like A* but lets the path leave the grid, so it cuts straight across at any angle
+for the shortest path of all, 10.26 m.
+
 ## Running the example
 
 @code{.sh}
