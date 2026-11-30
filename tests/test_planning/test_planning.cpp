@@ -3,6 +3,7 @@
 #include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
+#include "bitsim/planning/probability_grid.h"
 #include "bitsim/planning/rrt.h"
 
 #include <gtest/gtest.h>
@@ -186,6 +187,100 @@ TEST(TestThetaStar, FindsAShorterAnyAnglePath)
     EXPECT_LE(theta.cost, a_star.cost + 1.0e-9);
 
     EXPECT_FALSE(theta_star_grid(grid, start, grid.to_cell(0.95, 0.05)).found); // goal in the wall
+}
+
+TEST(TestBoxWorld, RayCast)
+{
+    // a 10 x 4 room with one box from x = 6 to 7
+    const BoxWorld world(10.0, 4.0, {{6.0, 1.0, 7.0, 3.0}}, 0.0, {1.0, 2.0}, {9.0, 2.0});
+
+    // along +x from (1, 2) the box is the first thing hit, at x = 6
+    const auto to_box = world.ray_cast({1.0, 2.0}, 0.0, 20.0);
+    EXPECT_TRUE(to_box.hit);
+    EXPECT_NEAR(to_box.distance, 5.0, 1.0e-9);
+
+    // along +y the outer wall at y = 4 is hit
+    const auto to_wall = world.ray_cast({1.0, 2.0}, M_PI / 2.0, 20.0);
+    EXPECT_TRUE(to_wall.hit);
+    EXPECT_NEAR(to_wall.distance, 2.0, 1.0e-9);
+
+    // along -x the wall at x = 0, but out of reach
+    const auto short_reach = world.ray_cast({1.0, 2.0}, M_PI, 0.5);
+    EXPECT_FALSE(short_reach.hit);
+    EXPECT_DOUBLE_EQ(short_reach.distance, 0.5);
+
+    // past the box: from beyond it, along +x, the wall at x = 10
+    const auto past = world.ray_cast({8.0, 2.0}, 0.0, 20.0);
+    EXPECT_NEAR(past.distance, 2.0, 1.0e-9);
+}
+
+TEST(TestProbabilityGrid, BeamsMarkFreeAndOccupied)
+{
+    ProbabilityGrid grid(20, 5, 0.1);
+    const GridCell start{0, 2};
+    const GridCell end{10, 2};
+    EXPECT_FALSE(grid.is_known(end));
+    EXPECT_DOUBLE_EQ(grid.probability(end), 0.5);
+
+    // a beam along the row that hits something at cell 10
+    for (int i = 0; i < 5; ++i)
+    {
+        grid.integrate_beam(grid.to_world(start), grid.to_world(end), true);
+    }
+    EXPECT_GT(grid.probability(end), 0.9);    // the hit cell is occupied
+    EXPECT_LT(grid.probability({5, 2}), 0.2); // the cells along the beam are free
+    EXPECT_FALSE(grid.is_known({15, 2}));     // beyond the hit, unseen
+    EXPECT_FALSE(grid.is_known({5, 4}));      // off the beam, unseen
+
+    // the probability is clamped, however many beams agree
+    for (int i = 0; i < 100; ++i)
+    {
+        grid.integrate_beam(grid.to_world(start), grid.to_world(end), true);
+    }
+    EXPECT_NEAR(grid.probability(end), 0.97, 1.0e-9);
+
+    // a miss marks the whole beam free, its end too
+    ProbabilityGrid miss(20, 5, 0.1);
+    miss.integrate_beam(miss.to_world(start), miss.to_world(end), false);
+    EXPECT_LT(miss.probability(end), 0.5);
+
+    // thresholding: unknown cells are occupied only if asked
+    const auto safe = grid.to_occupancy_grid(0.5, true);
+    const auto open = grid.to_occupancy_grid(0.5, false);
+    EXPECT_FALSE(safe.is_free(end));
+    EXPECT_TRUE(safe.is_free({5, 2}));
+    EXPECT_FALSE(safe.is_free({15, 2})); // unknown, blocked
+    EXPECT_TRUE(open.is_free({15, 2}));  // unknown, left open
+
+    EXPECT_THROW(ProbabilityGrid(0, 1, 0.1), std::invalid_argument);
+    ProbabilityGrid::Parameters bad;
+    bad.p_miss = 0.6;
+    EXPECT_THROW(ProbabilityGrid(2, 2, 0.1, 0.0, 0.0, bad), std::invalid_argument);
+}
+
+TEST(TestProbabilityGrid, ScanOfARoomRecoversItsWalls)
+{
+    // scan a room from inside: the walls come out occupied, the floor free. The map reaches past
+    // the walls so they land inside it, and the walls sit mid-cell, away from cell boundaries
+    const BoxWorld world(4.05, 3.05, {}, 0.0, {2.0, 1.5}, {2.0, 1.5});
+    ProbabilityGrid grid(50, 40, 0.1, -0.5, -0.5);
+    std::vector<real_t> bearings;
+    std::vector<real_t> ranges;
+    for (int i = 0; i < 360; ++i)
+    {
+        const real_t a = 2.0 * M_PI * i / 360.0;
+        bearings.push_back(a);
+        ranges.push_back(world.ray_cast({2.0, 1.5}, a, 10.0).distance);
+    }
+    for (int k = 0; k < 3; ++k)
+    {
+        grid.integrate_scan({2.0, 1.5, 0.0}, bearings, ranges, 10.0);
+    }
+    EXPECT_GT(grid.probability(grid.to_cell(4.05, 1.5)), 0.5); // the right wall
+    EXPECT_GT(grid.probability(grid.to_cell(2.0, 3.05)), 0.5); // the top wall
+    EXPECT_FALSE(grid.is_known(grid.to_cell(4.35, 1.5)));      // behind the wall, never seen
+    EXPECT_LT(grid.probability(grid.to_cell(3.0, 1.5)), 0.5);  // the floor
+    EXPECT_LT(grid.probability(grid.to_cell(1.0, 0.8)), 0.5);
 }
 
 TEST(TestRRT, ReachesTheGoalThroughTheGap)
