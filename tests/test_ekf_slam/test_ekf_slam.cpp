@@ -132,6 +132,86 @@ TEST(TestEKFSlam, StaysConsistentAlongANoisyDrive)
     EXPECT_EQ(slam.n_rejected(), 0u);
 }
 
+TEST(TestEKFSlamDataAssociation, FirstSightingsAreNewThenTheyAreMatched)
+{
+    using Kind = EKFSlam::AssociationResult::Kind;
+    EKFSlam slam({0.0, 0.0, 0.0}, EKFSlam::Parameters{});
+
+    // three posts, none mapped yet: all new, with ids 0, 1, 2
+    const std::vector<EKFSlam::Sighting> first{{2.0, 0.0}, {1.0, M_PI / 2.0}, {3.0, -M_PI / 2.0}};
+    const auto added = slam.update_unknown(first);
+    EXPECT_EQ(added.n_added, 3u);
+    EXPECT_EQ(added.ids, (std::vector<uint_t>{0, 1, 2}));
+    EXPECT_EQ(slam.n_landmarks(), 3u);
+
+    // seen again from the same place, in another order: each matched to its own landmark
+    const std::vector<EKFSlam::Sighting> again{{3.0, -M_PI / 2.0}, {2.0, 0.0}, {1.0, M_PI / 2.0}};
+    const auto matched = slam.update_unknown(again);
+    EXPECT_EQ(matched.n_matched, 3u);
+    EXPECT_EQ(matched.n_added, 0u);
+    EXPECT_EQ(matched.ids, (std::vector<uint_t>{2, 0, 1}));
+    for (const auto kind : matched.kinds)
+    {
+        EXPECT_EQ(kind, Kind::matched);
+    }
+    EXPECT_EQ(slam.n_landmarks(), 3u);
+}
+
+TEST(TestEKFSlamDataAssociation, MahalanobisMeasuresAgainstTheUncertainty)
+{
+    EKFSlam slam({0.0, 0.0, 0.0}, EKFSlam::Parameters{});
+    slam.update_unknown({{2.0, 0.0}});
+    const auto &p = slam.parameters();
+
+    // what the estimate expects is no distance at all
+    EXPECT_NEAR(slam.mahalanobis(0, {2.0, 0.0}), 0.0, 1.0e-12);
+
+    // a range off by d: the landmark's range variance and the sighting's both count
+    const real_t d = 0.1;
+    const real_t variance = 2.0 * p.range_noise * p.range_noise;
+    EXPECT_NEAR(slam.mahalanobis(0, {2.0 + d, 0.0}), d * d / variance, 1.0e-9);
+}
+
+TEST(TestEKFSlamDataAssociation, OneSightingToALandmarkInAScan)
+{
+    EKFSlam slam({0.0, 0.0, 0.0}, EKFSlam::Parameters{});
+    slam.update_unknown({{2.0, 0.0}});
+
+    // two sightings close to the one landmark: the closer is matched, and the other cannot be the
+    // same landmark in the same scan. It is too close to it to be sure it is new: dropped
+    const auto result = slam.update_unknown({{2.15, 0.0}, {2.02, 0.0}});
+    using Kind = EKFSlam::AssociationResult::Kind;
+    EXPECT_EQ(result.kinds[1], Kind::matched);
+    EXPECT_EQ(result.ids[1], 0u);
+    EXPECT_EQ(result.kinds[0], Kind::discarded);
+    EXPECT_EQ(result.n_discarded, 1u);
+    EXPECT_EQ(slam.n_landmarks(), 1u);
+}
+
+TEST(TestEKFSlamDataAssociation, NewIfFarDroppedIfInBetween)
+{
+    using Kind = EKFSlam::AssociationResult::Kind;
+    EKFSlam slam({0.0, 0.0, 0.0}, EKFSlam::Parameters{});
+    slam.update_unknown({{2.0, 0.0}});
+
+    EKFSlam::Association a;
+    // a sighting between the two gates: neither a match nor surely new
+    const real_t between = 0.5 * (a.match_gate + a.new_gate);
+    const real_t sd = std::sqrt(2.0) * slam.parameters().range_noise; // of the range's innovation
+    const real_t off = std::sqrt(between) * sd;
+    ASSERT_GT(slam.mahalanobis(0, {2.0 + off, 0.0}), a.match_gate);
+    ASSERT_LT(slam.mahalanobis(0, {2.0 + off, 0.0}), a.new_gate);
+    const auto doubtful = slam.update_unknown({{2.0 + off, 0.0}}, a);
+    EXPECT_EQ(doubtful.kinds[0], Kind::discarded);
+    EXPECT_EQ(slam.n_landmarks(), 1u);
+
+    // one far from it is new, and takes the next id
+    const auto far = slam.update_unknown({{4.0, 0.0}}, a);
+    EXPECT_EQ(far.kinds[0], Kind::added);
+    EXPECT_EQ(far.ids[0], 1u);
+    EXPECT_EQ(slam.n_landmarks(), 2u);
+}
+
 TEST(TestEKFSlam, RejectsBadNoises)
 {
     EKFSlam::Parameters p;

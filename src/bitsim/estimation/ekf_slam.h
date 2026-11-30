@@ -116,9 +116,26 @@ class SlamMotionModel
  *   that ties it to the robot's; a landmark seen before corrects the whole state, through the
  *   gate of ExtendedKalmanFilter.
  *
- * Every landmark has an id, as a fiducial marker does, so the filter knows which landmark each
- * sighting is of. The map's frame is the robot's start: its first pose is known exactly, so the
- * uncertainty grows from there.
+ * With update() every landmark has an id, as a fiducial marker does, so the filter knows which
+ * landmark each sighting is of. Without ids it has to work that out itself, *data association*,
+ * and update_unknown() does: it scores every sighting against every landmark by the squared
+ * Mahalanobis distance of the innovation, \f$d^2 = \nu^T S^{-1} \nu\f$, which measures the
+ * difference between what was seen and what was expected against how uncertain both are. Then
+ *
+ * - it pairs sightings and landmarks greedily, the smallest \f$d^2\f$ first, if it is within
+ *   Association::match_gate, each landmark with at most one sighting of a scan: two posts seen at
+ *   once are two posts;
+ * - a sighting left over that is beyond Association::new_gate from every landmark is a new
+ *   landmark, and gets the next free id;
+ * - one in between could be either, and is not used: a doubtful sighting is cheaper to drop than
+ *   to believe.
+ *
+ * A pairing is final: a wrong one moves the robot and the map to agree with it, and the filter
+ * cannot take it back. That is why the gate measures against the uncertainty and not in metres:
+ * the same 20 cm is a good match far from the start and a bad one next to it.
+ *
+ * The map's frame is the robot's start: its first pose is known exactly, so the uncertainty grows
+ * from there.
  *
  * The state, and so the work of each step, grows with the number of landmarks: predict and update
  * cost \f$O(n^3)\f$ here for n values in the state. That is fine for tens of landmarks; large maps
@@ -155,6 +172,44 @@ class EKFSlam
     };
 
     ///
+    /// @brief A sighting with no id: where something is from the robot, but not which landmark
+    ///
+    struct Sighting
+    {
+        real_t range{0.0};   ///< [m]
+        real_t bearing{0.0}; ///< from straight ahead, positive to the left [rad]
+    };
+
+    ///
+    /// @brief How update_unknown() associates, on the squared Mahalanobis distance. The defaults
+    /// are the 99 % point of the chi-squared distribution with 2 degrees of freedom, and the
+    /// distance that a sighting of a mapped landmark is beyond once in about 270 000 times
+    ///
+    struct Association
+    {
+        real_t match_gate{9.21}; ///< within this, a sighting can be of the landmark
+        real_t new_gate{25.0};   ///< beyond this from every landmark, a sighting is a new one
+    };
+
+    ///
+    /// @brief What update_unknown() did with each sighting of a scan
+    ///
+    struct AssociationResult
+    {
+        enum class Kind
+        {
+            matched,  ///< of a mapped landmark, and used to correct the state
+            added,    ///< of a new landmark, added to the map
+            discarded ///< too far to be a mapped landmark, too close to be sure it is a new one
+        };
+        std::vector<Kind> kinds; ///< one for each sighting, in the order given
+        std::vector<uint_t> ids; ///< the landmark of each; for a discarded one, unspecified
+        uint_t n_matched{0};
+        uint_t n_added{0};
+        uint_t n_discarded{0};
+    };
+
+    ///
     /// @param start The robot's first pose, the origin of the map's frame
     /// @param parameters The noises of the odometry and the sightings, and the gate
     ///
@@ -174,6 +229,22 @@ class EKFSlam
     /// as new landmarks, or accepted by the gate
     ///
     uint_t update(const std::vector<Observation> &sightings);
+
+    ///
+    /// @brief Correct with sightings taken at the same time whose landmarks are not known: work
+    /// out which landmark each is of, or whether it is a new one, see the class. Do not mix with
+    /// update() on the same filter unless the ids cannot collide: new landmarks take the next id
+    /// after the largest in the map
+    ///
+    AssociationResult update_unknown(const std::vector<Sighting> &sightings);
+    AssociationResult update_unknown(const std::vector<Sighting> &sightings,
+                                     const Association &association);
+
+    ///
+    /// @brief The squared Mahalanobis distance of a sighting from landmark id: how many variances
+    /// of the innovation apart what was seen and what the estimate expects are
+    ///
+    real_t mahalanobis(uint_t id, const Sighting &sighting) const;
 
     Pose pose() const;
 
