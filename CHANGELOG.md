@@ -5,6 +5,7 @@
 
 ### Features
 
+* **estimation:** EKF-SLAM with a landmark map, and an example ([#262](https://github.com/pockerman/bitsim/issues/262)) ([7699645](https://github.com/pockerman/bitsim/commit/76996450dac896f04db84f842edb33b7a242b768))
 * map representation ([131924a](https://github.com/pockerman/bitsim/commit/131924a69d1c9035dbb7efcfe7740f79ed9c48c6))
 * map representation ([ad10ccc](https://github.com/pockerman/bitsim/commit/ad10ccc5a379096cec077732e45c071588787a7d))
 * map representation ([16a2d90](https://github.com/pockerman/bitsim/commit/16a2d9025f64c9ce84f57db48848be8b607cfe28))
