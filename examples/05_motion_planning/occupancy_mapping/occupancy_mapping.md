@@ -6,6 +6,14 @@ builds the map. A robot takes 360 degree range scans from points across the ware
 beam into a *probabilistic occupancy grid*, and then plans A* across the map it built, to see how
 close that comes to planning on the true map.
 
+![The true warehouse, and the 88 points the robot scans from](occupancy_mapping_world.png)
+
+![The map built from the scans: black occupied, light grey free, mid grey never seen](occupancy_mapping_map.png)
+
+The true warehouse, with the points the robot scans from, and the map it builds. The scans recover
+every wall and shelf face; the insides of the shelves and everything behind the walls are never
+seen, and stay unknown.
+
 ## What you need
 
 Nothing beyond bitsim itself. See \ref bitsim_install.
