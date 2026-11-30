@@ -33,6 +33,14 @@ Reinforcement learning, its environments included, is in
     <td>A rapidly exploring random tree plans across a warehouse; its path is shortened and compared with A* on an occupancy grid. <a href="examples/05_motion_planning/rrt/rrt.md">Example</a></td>
   </tr>
   <tr>
+    <td><img src="examples/05_motion_planning/grid_planning/grid_planning_theta_star.gif" alt="Theta* planning a path at any angle on an occupancy grid"></td>
+    <td><img src="examples/08_state_estimation/ekf_slam/ekf_slam_map.png" alt="EKF-SLAM mapping posts while dead reckoning drifts"></td>
+  </tr>
+  <tr>
+    <td>Grid planners side by side on one warehouse: breadth-first search, Dijkstra, A* and, here, Theta*, whose path leaves the grid and cuts across at any angle. <a href="examples/05_motion_planning/grid_planning/grid_planning.md">Example</a></td>
+    <td>EKF-SLAM maps the posts of a warehouse from range and bearing sightings while working out where the robot is: dead reckoning (red) drifts through the wall, SLAM (blue) stays on the true path (green). <a href="examples/08_state_estimation/ekf_slam/ekf_slam.md">Example</a></td>
+  </tr>
+  <tr>
     <td colspan="2" align="center"><img src="examples/10_control/fixed_wing_flight/fixed_wing_flight_takeoff_landing.gif" alt="A fixed wing aircraft taking off and landing under its autopilot"></td>
   </tr>
   <tr>
@@ -46,12 +54,13 @@ Reinforcement learning, its environments included, is in
 | ---- | -------------- |
 | Frames and kinematics | rotations, frames, Denavit–Hartenberg forward and inverse kinematics of planar and spatial arms, differential drive kinematics |
 | Dynamics | differential drive, bicycle and quadrotor models with their Jacobians, a 6-DOF fixed wing aircraft with its landing gear, its trim and its flight modes, a double pendulum |
-| Trajectories and planning | time scaling, waypoint trajectories, A* on occupancy grids, RRT |
+| Trajectories and planning | time scaling, waypoint trajectories; on occupancy grids breadth-first search, Dijkstra, A* and any-angle Theta*; RRT; a world of box obstacles that both kinds of planner share |
+| Mapping | occupancy grids built from range scans, each cell the probability that it is occupied; landmark maps built with EKF-SLAM, with landmark ids or by data association on the Mahalanobis distance |
 | Sensors | ultrasonic, infrared reflectance, IMU, a downward camera, MJPEG camera streams and wheel encoders, each simulated or real over MQTT |
 | Actuators and boards | DC and BLDC motors, Arduino boards over USB, WiFi and MQTT, RC links |
 | Simulation | robots and rigid bodies in <a href="https://projectchrono.org/">Project Chrono</a>, drawn with Irrlicht |
 | Parallel and distributed | a thread pool and parallel loops; robots simulated by participants in several processes, in lockstep or keeping pace with real robots; co-simulation of coupled subsystems, loose or strong, in one process or several |
-| Estimation | odometry, gyro heading, Kalman and extended Kalman filters, a filter that fuses every sensor of the robot |
+| Estimation | odometry, gyro heading, Kalman and extended Kalman filters, a filter that fuses every sensor of the robot, EKF-SLAM |
 | Control | PID and PI controllers, a line follower, a quadrotor flight controller, a fixed wing autopilot that takes off, flies waypoints and lands |
 
 A real sensor or motor and its simulated twin have the same interface, so the code that drives a
@@ -60,9 +69,9 @@ simulated robot drives a real one too.
 ## Examples
 
 The examples go through the library in order, from its basic types to robots on real hardware:
-frames and rotations, kinematics, trajectories, motion planning, sensors and actuators,
-simulation, state estimation, hardware in the loop and control. They
-are listed in [examples/examples.md](examples/examples.md), and each has a page that explains it.
+frames and rotations, kinematics, trajectories, mapping and motion planning, sensors and actuators,
+simulation, state estimation, hardware in the loop, control, parallel computing, distributed
+simulation and co-simulation. They are listed in [examples/examples.md](examples/examples.md), and each has a page that explains it.
 
 ## Build
 
@@ -87,7 +96,7 @@ Irrlicht takes 1 to 1.5 GB to compile, so on a machine with 16 GB give it a numb
 | ``ENABLE_EXAMPLES`` | ``ON`` | Build the examples |
 | ``ENABLE_TESTS`` | ``OFF`` | Build the tests |
 | ``BITSIM_IRRLICHT`` | ``ON`` | Irrlicht visualization. Requires ``ENABLE_CHRONO`` |
-| ``BITSIM_LOG`` | ``ON`` | Compile in the library's log messages. Their level is set at run time, see [logging](doc/install.md#logging) |
+| ``BITSIM_LOG`` | ``ON`` | Compile in the library's log messages. Their level is set at run time, see [logging](doc/install.md#logging-bitsim_install_logging) |
 | ``BITSIM_WERROR`` | ``OFF`` | Treat warnings as errors in Debug builds |
 | ``BITSIM_SANITIZE`` | ``OFF`` | Build with AddressSanitizer and UndefinedBehaviorSanitizer |
 
