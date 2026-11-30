@@ -1,8 +1,11 @@
 #include "bitsim/estimation/ekf_slam.h"
 #include "bitsim/maths/math_utils.h"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
+#include <tuple>
 
 namespace bitsim
 {
@@ -201,6 +204,115 @@ uint_t EKFSlam::update(const std::vector<Observation> &sightings)
         }
     }
     return used;
+}
+
+real_t EKFSlam::mahalanobis(uint_t id, const Sighting &sighting) const
+{
+    const RangeBearing model(offset_(id));
+    const DynVec<real_t> x = model_.get_state().as_vector();
+    const DynVec<real_t> zpred = model.evaluate(x);
+    const DynMat<real_t> &H = model.get_matrix("H");
+    DynVec<real_t> z(2);
+    z[0] = sighting.range;
+    z[1] = wrap_angle(sighting.bearing);
+
+    DynMat<real_t> S = H * ekf_["P"] * H.transpose();
+    S(0, 0) += p_.range_noise * p_.range_noise;
+    S(1, 1) += p_.bearing_noise * p_.bearing_noise;
+    const ColVec<real_t> nu = model.residual(z, zpred).transpose();
+    return nu.dot(S.ldlt().solve(nu));
+}
+
+EKFSlam::AssociationResult EKFSlam::update_unknown(const std::vector<Sighting> &sightings)
+{
+    return update_unknown(sightings, Association{});
+}
+
+EKFSlam::AssociationResult EKFSlam::update_unknown(const std::vector<Sighting> &sightings,
+                                                   const Association &association)
+{
+    const std::size_t n_s = sightings.size();
+    const std::size_t n_l = order_.size();
+    AssociationResult result;
+    result.kinds.assign(n_s, AssociationResult::Kind::discarded);
+    result.ids.assign(n_s, 0);
+
+    // every sighting against every landmark, all against the state before this scan
+    std::vector<std::tuple<real_t, std::size_t, std::size_t>> pairs; // (d2, sighting, landmark)
+    std::vector<real_t> nearest(n_s, std::numeric_limits<real_t>::infinity());
+    for (std::size_t i = 0; i < n_s; ++i)
+    {
+        for (std::size_t j = 0; j < n_l; ++j)
+        {
+            const real_t d2 = mahalanobis(order_[j], sightings[i]);
+            nearest[i] = std::min(nearest[i], d2);
+            if (d2 <= association.match_gate)
+            {
+                pairs.emplace_back(d2, i, j);
+            }
+        }
+    }
+
+    // pair greedily, best first, each sighting and each landmark at most once
+    std::sort(pairs.begin(), pairs.end());
+    std::vector<bool> sighting_used(n_s, false);
+    std::vector<bool> landmark_used(n_l, false);
+    for (const auto &[d2, i, j] : pairs)
+    {
+        if (sighting_used[i] || landmark_used[j])
+        {
+            continue;
+        }
+        sighting_used[i] = true;
+        landmark_used[j] = true;
+        result.kinds[i] = AssociationResult::Kind::matched;
+        result.ids[i] = order_[j];
+    }
+
+    // correct with the pairs; they passed the gate above, so the filter's own gate is not needed
+    DynMat<real_t> R = DynMat<real_t>::Zero(2, 2);
+    R(0, 0) = p_.range_noise * p_.range_noise;
+    R(1, 1) = p_.bearing_noise * p_.bearing_noise;
+    for (std::size_t i = 0; i < n_s; ++i)
+    {
+        if (result.kinds[i] != AssociationResult::Kind::matched)
+        {
+            continue;
+        }
+        DynVec<real_t> z(2);
+        z[0] = sightings[i].range;
+        z[1] = wrap_angle(sightings[i].bearing);
+        ekf_.update(RangeBearing(offset_(result.ids[i])), z, R);
+        auto &state = model_.get_state();
+        state[2] = wrap_angle(state[2]);
+        ++result.n_matched;
+    }
+
+    // what is left: new landmarks if far from every landmark, else too doubtful to use
+    uint_t next = 0;
+    for (const auto id : order_)
+    {
+        next = std::max(next, id + 1);
+    }
+    for (std::size_t i = 0; i < n_s; ++i)
+    {
+        if (sighting_used[i])
+        {
+            continue;
+        }
+        if (nearest[i] > association.new_gate)
+        {
+            add_landmark_({next, sightings[i].range, sightings[i].bearing});
+            result.kinds[i] = AssociationResult::Kind::added;
+            result.ids[i] = next++;
+            ++result.n_added;
+        }
+        else
+        {
+            ++result.n_discarded;
+        }
+    }
+    return result;
 }
 
 void EKFSlam::add_landmark_(const Observation &s)
