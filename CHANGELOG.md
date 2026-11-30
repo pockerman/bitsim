@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.2.0](https://github.com/pockerman/bitsim/compare/v5.1.0...v5.2.0) (2026-11-30)
+
+
+### Features
+
+* **estimation:** data association for EKF-SLAM, and an example ([#264](https://github.com/pockerman/bitsim/issues/264)) ([0e7ee39](https://github.com/pockerman/bitsim/commit/0e7ee396f17ddcfd140418b2a4bc0faf01b1094c))
+
+
+### Documentation
+
+* describe mapping and EKF-SLAM in the README ([#266](https://github.com/pockerman/bitsim/issues/266)) ([bf70af0](https://github.com/pockerman/bitsim/commit/bf70af0024d4d38319057b9b8be552ecdff76021))
+
 ## [5.1.0](https://github.com/pockerman/bitsim/compare/v5.0.0...v5.1.0) (2026-11-30)
 
 
