@@ -3,6 +3,7 @@
 #include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
+#include "bitsim/planning/potential_field.h"
 #include "bitsim/planning/probability_grid.h"
 #include "bitsim/planning/rrt.h"
 
@@ -329,4 +330,125 @@ TEST(TestRRT, GivesUpWhenThereIsNoWay)
     EXPECT_FALSE(rrt.plan({0.25, 0.25}, {1.75, 0.25}));
     EXPECT_TRUE(rrt.path().empty());
     EXPECT_EQ(rrt.n_iterations(), 500u);
+}
+
+namespace
+{
+// A 6 x 4 m room with a cup open towards the start and the goal behind it
+BoxWorld cup_world()
+{
+    return BoxWorld(6.0, 4.0,
+                    {
+                        {3.0, 1.0, 3.3, 3.0},
+                        {2.3, 1.0, 3.0, 1.3},
+                        {2.3, 2.7, 3.0, 3.0},
+                    },
+                    0.2, {0.6, 2.0}, {5.4, 2.0});
+}
+} // namespace
+
+TEST(TestPotentialField, PotentialsAndForces)
+{
+    const BoxWorld world(6.0, 4.0, {{2.5, 1.5, 3.5, 2.5}}, 0.2, {0.5, 0.5}, {5.0, 3.0});
+    PotentialField::Parameters parameters;
+    parameters.d_star = 1.0;
+    const PotentialField field(world, parameters);
+
+    // quadratic near the goal, conic beyond d_star, and zero at the goal
+    EXPECT_DOUBLE_EQ(field.attractive_potential(world.goal()), 0.0);
+    EXPECT_DOUBLE_EQ(field.attractive_potential({4.5, 3.0}), 0.5 * 0.25);
+    EXPECT_DOUBLE_EQ(field.attractive_potential({2.0, 3.0}), 3.0 - 0.5);
+    const auto far = field.attractive_force({2.0, 3.0});
+    EXPECT_NEAR(far[0], 1.0, 1.0e-12); // the pull is capped at zeta d_star
+    EXPECT_NEAR(far[1], 0.0, 1.0e-12);
+
+    // no push beyond rho_0, an unbounded one as the robot touches the box
+    EXPECT_DOUBLE_EQ(field.repulsive_potential({1.0, 3.0}), 0.0);
+    EXPECT_GT(field.repulsive_potential({2.25, 2.0}), 0.0);
+    EXPECT_TRUE(std::isinf(field.repulsive_potential({2.35, 2.0})));
+    EXPECT_NEAR(field.clearance({2.0, 2.0}), 0.3, 1.0e-12);
+    EXPECT_LT(field.clearance({3.0, 2.0}), 0.0); // inside the box
+
+    // the force is minus the gradient of the potential
+    for (const PotentialField::Point p : {PotentialField::Point{2.1, 2.0}, {2.8, 2.85}, {4.0, 1.0}})
+    {
+        const real_t h = 1.0e-6;
+        const auto f = field.force(p);
+        const real_t dx =
+            (field.potential({p[0] + h, p[1]}) - field.potential({p[0] - h, p[1]})) / (2.0 * h);
+        const real_t dy =
+            (field.potential({p[0], p[1] + h}) - field.potential({p[0], p[1] - h})) / (2.0 * h);
+        EXPECT_NEAR(f[0], -dx, 1.0e-5);
+        EXPECT_NEAR(f[1], -dy, 1.0e-5);
+    }
+}
+
+TEST(TestPotentialField, ReachesTheGoalOfAnOpenRoom)
+{
+    const BoxWorld world(6.0, 4.0, {{2.5, 1.5, 3.5, 2.5}}, 0.2, {0.5, 0.5}, {5.0, 3.0});
+    PotentialField field(world);
+    const auto result = field.plan();
+    ASSERT_EQ(result.status, PotentialField::Status::REACHED);
+    EXPECT_EQ(result.n_escapes, 0u);
+    EXPECT_LE(std::hypot(result.path.back()[0] - 5.0, result.path.back()[1] - 3.0),
+              field.parameters().goal_tolerance);
+    for (const auto &p : result.path)
+    {
+        EXPECT_GT(field.clearance(p), 0.0);
+    }
+}
+
+TEST(TestPotentialField, StuckInACupUntilItWalksOut)
+{
+    const auto world = cup_world();
+    PotentialField::Parameters parameters;
+    parameters.rho_0 = 0.25;
+    PotentialField plain(world, parameters);
+    const auto stuck = plain.plan();
+    ASSERT_EQ(stuck.status, PotentialField::Status::LOCAL_MINIMUM);
+    ASSERT_EQ(stuck.minima.size(), 1u);
+    EXPECT_GT(stuck.path.back()[0], 2.3); // inside the cup
+    EXPECT_LT(stuck.path.back()[0], 3.0);
+
+    parameters.max_escapes = 50;
+    parameters.max_steps = 100000;
+    PotentialField walking(world, parameters);
+    const auto out = walking.plan();
+    ASSERT_EQ(out.status, PotentialField::Status::REACHED);
+    EXPECT_GE(out.n_escapes, 1u);
+    for (const auto &p : out.path)
+    {
+        EXPECT_GT(walking.clearance(p), 0.0);
+    }
+
+    // the same seed walks the same way
+    const auto again = walking.plan();
+    EXPECT_EQ(again.n_steps, out.n_steps);
+    EXPECT_EQ(again.path.size(), out.path.size());
+}
+
+TEST(TestPotentialField, RemoveLoops)
+{
+    // out along x, a loop up and back, and on along x
+    const std::vector<PotentialField::Point> path{{0.0, 0.0},   {1.0, 0.0}, {1.0, 1.0}, {2.0, 1.0},
+                                                  {1.05, 0.05}, {2.0, 0.0}, {3.0, 0.0}};
+    const auto kept = PotentialField::remove_loops(path, 0.5);
+    ASSERT_EQ(kept.size(), 4u);
+    EXPECT_DOUBLE_EQ(kept[1][0], 1.0);
+    EXPECT_DOUBLE_EQ(kept[1][1], 0.0);
+    EXPECT_DOUBLE_EQ(kept[2][0], 2.0);
+    EXPECT_DOUBLE_EQ(kept[2][1], 0.0);
+    EXPECT_DOUBLE_EQ(PotentialField::length(kept), 3.0);
+    EXPECT_THROW(PotentialField::remove_loops(path, 0.0), std::invalid_argument);
+}
+
+TEST(TestPotentialField, RejectsBadParameters)
+{
+    const auto world = cup_world();
+    PotentialField::Parameters parameters;
+    parameters.rho_0 = 0.0;
+    EXPECT_THROW(PotentialField(world, parameters), std::invalid_argument);
+    parameters = {};
+    parameters.eta = -1.0;
+    EXPECT_THROW(PotentialField(world, parameters), std::invalid_argument);
 }

@@ -8,7 +8,8 @@ namespace bitsim
 {
 namespace control
 {
-real_t PIDController::compute_ctrl_signal(real_t current, real_t target, real_t dt)
+real_t PIDController::compute_ctrl_signal(real_t current, real_t target, real_t dt,
+                                          real_t feedforward)
 {
     if (!(dt > 0.0))
     {
@@ -21,7 +22,7 @@ real_t PIDController::compute_ctrl_signal(real_t current, real_t target, real_t 
     has_err_old_ = true;
 
     const real_t integral = integral_ + err * dt;
-    const real_t unlimited = kp_ * err + ki_ * integral + kd_ * derivative;
+    const real_t unlimited = feedforward + kp_ * err + ki_ * integral + kd_ * derivative;
     const real_t u =
         is_limited() ? std::clamp(unlimited, limits_.first, limits_.second) : unlimited;
 
