@@ -92,6 +92,19 @@ class BoxWorld
     ///
     static BoxWorld warehouse();
 
+    ///
+    /// @brief An open room of the potential_field example: 8 x 5 m, a 0.25 m robot and three
+    /// boxes, none of them square across the way, from (0.7, 0.7) to (7.2, 3.2)
+    ///
+    static BoxWorld open_room();
+
+    ///
+    /// @brief A cup of the potential_field example: 8 x 5 m, a 0.25 m robot and a cup open towards
+    /// the start, from (0.7, 2.5) to the goal straight behind the cup at (7.3, 2.5). Its inside is
+    /// a local minimum of a potential field
+    ///
+    static BoxWorld cup();
+
   private:
     real_t width_;
     real_t height_;

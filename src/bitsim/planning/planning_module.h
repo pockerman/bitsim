@@ -7,7 +7,8 @@
  *
  * - BoxWorld: a rectangular world with box obstacles, a start and a goal, that builds either an
  *   OccupancyGrid for a grid planner or a point test for a sampling planner, and ray-casts the
- *   ranges a sensor would measure;
+ *   ranges a sensor would measure. warehouse(), open_room() and cup() are the worlds of the
+ *   examples;
  * - OccupancyGrid: a map of the plane cut into square cells that are free or occupied;
  * - ProbabilityGrid: a map built from range scans, each cell the probability that it is
  *   occupied (log-odds), which thresholds into an OccupancyGrid;

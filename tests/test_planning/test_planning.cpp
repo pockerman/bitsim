@@ -427,6 +427,30 @@ TEST(TestPotentialField, StuckInACupUntilItWalksOut)
     EXPECT_EQ(again.path.size(), out.path.size());
 }
 
+TEST(TestBoxWorld, OpenRoomAndCup)
+{
+    for (const auto &world : {BoxWorld::open_room(), BoxWorld::cup()})
+    {
+        EXPECT_DOUBLE_EQ(world.width(), 8.0);
+        EXPECT_DOUBLE_EQ(world.height(), 5.0);
+        EXPECT_DOUBLE_EQ(world.robot_radius(), 0.25);
+        EXPECT_EQ(world.obstacles().size(), 3u);
+        EXPECT_TRUE(world.is_free(world.start()));
+        EXPECT_TRUE(world.is_free(world.goal()));
+    }
+
+    // plain descent crosses the room, and is trapped inside the cup
+    PotentialField room(BoxWorld::open_room());
+    EXPECT_EQ(room.plan().status, PotentialField::Status::REACHED);
+    PotentialField::Parameters parameters;
+    parameters.rho_0 = 0.25;
+    PotentialField cup(BoxWorld::cup(), parameters);
+    const auto trapped = cup.plan();
+    ASSERT_EQ(trapped.status, PotentialField::Status::LOCAL_MINIMUM);
+    EXPECT_GT(trapped.path.back()[0], 3.0);
+    EXPECT_LT(trapped.path.back()[0], 4.0);
+}
+
 TEST(TestPotentialField, RemoveLoops)
 {
     // out along x, a loop up and back, and on along x

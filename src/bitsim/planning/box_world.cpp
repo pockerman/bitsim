@@ -161,5 +161,25 @@ BoxWorld BoxWorld::warehouse()
     return BoxWorld(8.0, 5.0, obstacles, 0.25, {0.5, 0.5}, {7.5, 4.5});
 }
 
+BoxWorld BoxWorld::open_room()
+{
+    const std::vector<Box> obstacles{
+        {2.0, 2.2, 3.0, 3.2},
+        {4.2, 0.6, 5.0, 1.8},
+        {5.0, 3.2, 5.8, 4.4},
+    };
+    return BoxWorld(8.0, 5.0, obstacles, 0.25, {0.7, 0.7}, {7.2, 3.2});
+}
+
+BoxWorld BoxWorld::cup()
+{
+    const std::vector<Box> obstacles{
+        {4.0, 1.0, 4.3, 4.0}, // the bottom of the cup
+        {3.0, 1.0, 4.0, 1.3}, // its lower side
+        {3.0, 3.7, 4.0, 4.0}, // its upper side
+    };
+    return BoxWorld(8.0, 5.0, obstacles, 0.25, {0.7, 2.5}, {7.3, 2.5});
+}
+
 } // namespace planning
 } // namespace bitsim

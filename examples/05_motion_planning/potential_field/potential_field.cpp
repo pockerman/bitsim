@@ -4,7 +4,8 @@
 // a cup that traps it, walks it out at random, and then crosses the warehouse of the
 // grid_planning and rrt examples the same way.
 //
-// The field is bitsim::planning::PotentialField over a bitsim::planning::BoxWorld.
+// The field is bitsim::planning::PotentialField. The worlds are
+// bitsim::planning::BoxWorld::open_room(), BoxWorld::cup() and BoxWorld::warehouse().
 //
 // Usage: potential_field
 
@@ -31,23 +32,11 @@ using bitsim::uint_t;
 using namespace bitsim::planning;
 using Point = PotentialField::Point;
 
-// An 8 x 5 m room with three boxes, none of them square across the way to the goal
-const BoxWorld ROOM(8.0, 5.0,
-                    {
-                        {2.0, 2.2, 3.0, 3.2},
-                        {4.2, 0.6, 5.0, 1.8},
-                        {5.0, 3.2, 5.8, 4.4},
-                    },
-                    0.25, {0.7, 0.7}, {7.2, 3.2});
+// An open room with three boxes, none of them square across the way to the goal
+const BoxWorld ROOM = BoxWorld::open_room();
 
 // A cup open towards the start, with the goal straight behind it
-const BoxWorld CUP(8.0, 5.0,
-                   {
-                       {4.0, 1.0, 4.3, 4.0}, // the bottom of the cup
-                       {3.0, 1.0, 4.0, 1.3}, // its lower side
-                       {3.0, 3.7, 4.0, 4.0}, // its upper side
-                   },
-                   0.25, {0.7, 2.5}, {7.3, 2.5});
+const BoxWorld CUP = BoxWorld::cup();
 
 // The warehouse of the grid_planning and rrt examples
 const BoxWorld WAREHOUSE = BoxWorld::warehouse();
