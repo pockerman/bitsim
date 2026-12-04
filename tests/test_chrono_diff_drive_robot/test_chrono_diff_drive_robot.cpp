@@ -200,6 +200,16 @@ TEST_F(TestChronoDiffDriveRobot, HasTheCameraOfTheRobotFile)
     // Facing +x the stripe crosses the middle row of the view from left to right
     const cv::Mat middle_row = view.row(view.rows / 2);
     EXPECT_EQ(cv::countNonZero(middle_row < 128), view.cols);
+
+    // Read as a sensor, it takes the same view from where the robot is
+    auto camera = robot_.get_camera();
+    EXPECT_THROW(camera->read_values(), std::logic_error); // no floor yet
+    camera->set_floor(std::make_shared<bitsim::sensors::FloorImage>(floor));
+    const auto &values = camera->read_values();
+    ASSERT_EQ(values.size(), config.image_width * config.image_height);
+    EXPECT_EQ(cv::countNonZero(camera->last_image() != view), 0);
+    EXPECT_LT(values[(view.rows / 2) * view.cols], 0.5); // the stripe is dark
+    EXPECT_DOUBLE_EQ(values[0], 1.0);                    // the floor around it white
 }
 #endif
 
@@ -251,7 +261,15 @@ TEST_F(TestChronoDiffDriveRobot, SensorsAreReadEachAtItsOwnRate)
     robot_.add_to_sys(system_);
     robot_.set_floor([](real_t, real_t) { return 0.9; }); // a white floor for the line sensor
     auto &sensors = robot_.get_sensor_manager();
+#ifdef BITSIM_OPENCV
+    EXPECT_EQ(sensors.n_sensors(), 5u);
+    // and a white floor for the camera
+    cv::Mat white(100, 100, CV_8UC1, cv::Scalar(255));
+    robot_.get_camera()->set_floor(std::make_shared<bitsim::sensors::FloorImage>(white, 4.0));
+    EXPECT_EQ(sensors.get<bitsim::sensors::DownwardCamera>("FrontCamera"), robot_.get_camera());
+#else
     EXPECT_EQ(sensors.n_sensors(), 4u);
+#endif
 
     // The getters of the robot and the look-ups by name give the same sensors
     EXPECT_EQ(sensors.get<UltrasonicSensor>("FrontSonar"), robot_.get_sonar());
@@ -279,6 +297,9 @@ TEST_F(TestChronoDiffDriveRobot, SensorsAreReadEachAtItsOwnRate)
     EXPECT_EQ(reads["RearSonar"], 20);
     EXPECT_EQ(reads["IMU"], 100);
     EXPECT_EQ(reads["LineSensor"], 100);
+#ifdef BITSIM_OPENCV
+    EXPECT_EQ(reads["FrontCamera"], 20);
+#endif
 }
 
 TEST(TestChronoDiffDriveRobotSensors, SeveralOfATypeAndRegisteredTypes)
@@ -297,9 +318,9 @@ TEST(TestChronoDiffDriveRobotSensors, SeveralOfATypeAndRegisteredTypes)
                                return sensor;
                            });
     EXPECT_TRUE(Manager::is_registered("height"));
-    EXPECT_THROW(Manager::register_type("downward-camera", [](const nlohmann::json &, auto)
-                                        { return std::shared_ptr<bitsim::sensors::SensorBase>(); }),
-                 std::invalid_argument);
+#ifdef BITSIM_OPENCV
+    EXPECT_TRUE(Manager::is_registered("downward-camera"));
+#endif
 
     const auto path =
         robot_file_with("several_sonars",
@@ -324,7 +345,11 @@ TEST(TestChronoDiffDriveRobotSensors, SeveralOfATypeAndRegisteredTypes)
     system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
     robot.add_to_sys(system);
     auto &sensors = robot.get_sensor_manager();
+#ifdef BITSIM_OPENCV
+    EXPECT_EQ(sensors.n_sensors(), 7u); // and the camera
+#else
     EXPECT_EQ(sensors.n_sensors(), 6u);
+#endif
     EXPECT_TRUE(sensors.get<UltrasonicSensor>("LeftSonar"));
     EXPECT_TRUE(robot.get_sonar());
 

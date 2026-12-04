@@ -203,6 +203,23 @@ std::shared_ptr<sensors::SensorBase> build_imu(const json &j, std::shared_ptr<ch
     return sensor;
 }
 
+// The type of the camera entries
+const std::string CAMERA_TYPE = "downward-camera";
+
+#ifdef BITSIM_OPENCV
+// A camera that looks down at the floor ahead. The robot tells it where the robot is
+std::shared_ptr<sensors::SensorBase> build_downward_camera(const json &j,
+                                                           std::shared_ptr<chrono::ChBody>)
+{
+    sensors::DownwardCamera::Config config;
+    config.read(j);
+    auto camera =
+        std::make_shared<sensors::DownwardCamera>(config, j.value("name", consts::INVALID_STR));
+    camera->init();
+    return camera;
+}
+#endif
+
 // The factories by sensor type, the built-in ones first
 std::unordered_map<std::string, SensorFactory> &sensor_factories()
 {
@@ -210,6 +227,9 @@ std::unordered_map<std::string, SensorFactory> &sensor_factories()
         {"ultrasonic-range", build_ultrasonic_range},
         {"infrared-array", build_infrared_array},
         {"imu", build_imu},
+#ifdef BITSIM_OPENCV
+        {CAMERA_TYPE, build_downward_camera},
+#endif
     };
     return factories;
 }
@@ -235,9 +255,6 @@ std::string sensor_type(const std::string &key, const json &entry)
     return it->second;
 }
 
-// The robot loads the camera itself
-const std::string CAMERA_TYPE = "downward-camera";
-
 } // namespace
 
 void CHRONO_DiffDriveRobot::RobotSensorManager::register_type(const std::string &type,
@@ -246,11 +263,6 @@ void CHRONO_DiffDriveRobot::RobotSensorManager::register_type(const std::string 
     if (!factory)
     {
         throw std::invalid_argument("RobotSensorManager: no factory for the sensor type " + type);
-    }
-    if (type == CAMERA_TYPE)
-    {
-        throw std::invalid_argument("RobotSensorManager: the robot loads the " + CAMERA_TYPE +
-                                    " itself");
     }
     sensor_factories()[type] = std::move(factory);
 }
@@ -269,6 +281,9 @@ void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
     rear_sonar_.reset();
     line_sensor_.reset();
     imu_.reset();
+#ifdef BITSIM_OPENCV
+    camera_.reset();
+#endif
 
     for (const auto &[key, entry] : j.at("sensors").items())
     {
@@ -277,11 +292,11 @@ void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
             continue;
         }
         const auto type = sensor_type(key, entry);
-        if (type == CAMERA_TYPE)
-        {
-            continue;
-        }
         const auto factory = sensor_factories().find(type);
+        if (factory == sensor_factories().end() && type == CAMERA_TYPE)
+        {
+            continue; // bitsim is built without OpenCV
+        }
         if (factory == sensor_factories().end())
         {
             throw std::logic_error("The sensor " + key + " of the robot file has the type " + type +
@@ -322,6 +337,12 @@ void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
         {
             imu_ = std::dynamic_pointer_cast<sensors::IMUSensor>(sensor);
         }
+#ifdef BITSIM_OPENCV
+        else if (key == "front-camera")
+        {
+            camera_ = std::dynamic_pointer_cast<sensors::DownwardCamera>(sensor);
+        }
+#endif
     }
 }
 
@@ -376,23 +397,23 @@ void CHRONO_DiffDriveRobot::load(const json &j)
     // read the sensors
     sensor_manager_.read(j.at("sensors"), chassis_);
 
+    is_loaded_ = true;
+
 #ifdef BITSIM_OPENCV
-    // A camera that looks down at the floor ahead
-    const auto &sensors = j.at("sensors").at("sensors");
-    if (sensors.contains("front-camera"))
+    // The cameras see the floor from the axle centre of the robot
+    for (const auto &sensor : sensor_manager_)
     {
-        const auto &camera = sensors.at("front-camera");
-        if (camera.value("type", std::string()) == "downward-camera" &&
-            camera.value("enable", true))
+        if (auto camera = std::dynamic_pointer_cast<sensors::DownwardCamera>(sensor))
         {
-            sensors::DownwardCamera::Config config;
-            config.read(camera);
-            camera_ = std::make_shared<sensors::DownwardCamera>(config);
+            camera->set_pose(
+                [this]()
+                {
+                    const auto centre = axle_center();
+                    return std::array<real_t, 3>{centre.x(), centre.y(), heading()};
+                });
         }
     }
 #endif
-
-    is_loaded_ = true;
 }
 
 void CHRONO_DiffDriveRobot::build_wheel_link_(uint_t m)
@@ -596,13 +617,14 @@ void CHRONO_DiffDriveRobot::set_floor(sensors::backends::CHRONO_InfraredBackend:
 cv::Mat CHRONO_DiffDriveRobot::camera_view(const sensors::FloorImage &floor) const
 {
     check_loaded_();
-    if (!camera_)
+    const auto camera = get_camera();
+    if (!camera)
     {
         throw std::logic_error("The robot has no camera: its robot file has no front-camera "
                                "sensor of type downward-camera");
     }
     const auto centre = axle_center();
-    return camera_->view(floor, centre.x(), centre.y(), heading());
+    return camera->view(floor, centre.x(), centre.y(), heading());
 }
 #endif
 

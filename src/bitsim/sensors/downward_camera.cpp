@@ -114,9 +114,12 @@ void DownwardCamera::Config::read(const nlohmann::json &j)
     update_rate = j.value("update_rate", update_rate);
 }
 
+const std::string DownwardCamera::SENSOR_TYPE = "DownwardCamera";
+
 DownwardCamera::DownwardCamera() : DownwardCamera(Config()) {}
 
-DownwardCamera::DownwardCamera(const Config &config) : config_(config)
+DownwardCamera::DownwardCamera(const Config &config, const std::string &name)
+    : SensorBase(SENSOR_TYPE, name), config_(config)
 {
     if (config_.view_length <= 0.0 || config_.view_width <= 0.0)
     {
@@ -130,6 +133,51 @@ DownwardCamera::DownwardCamera(const Config &config) : config_(config)
     {
         throw std::logic_error("DownwardCamera needs a positive update rate");
     }
+    set_update_rate(config_.update_rate);
+}
+
+void DownwardCamera::init()
+{
+    values_.assign(config_.image_width * config_.image_height, 1.0);
+    image_.release();
+    enable();
+}
+
+const std::vector<real_t> &DownwardCamera::read_values()
+{
+    if (!floor_)
+    {
+        throw std::logic_error("DownwardCamera " + sensor_name() +
+                               " has no floor to look at: call set_floor first");
+    }
+    if (!pose_)
+    {
+        throw std::logic_error("DownwardCamera " + sensor_name() +
+                               " does not know where the robot is: call set_pose first");
+    }
+    const auto [x, y, yaw] = pose_();
+    image_ = view(*floor_, x, y, yaw);
+
+    cv::Mat gray;
+    if (image_.channels() == 3)
+    {
+        cv::cvtColor(image_, gray, cv::COLOR_BGR2GRAY);
+    }
+    else
+    {
+        gray = image_;
+    }
+    values_.resize(gray.total());
+    std::size_t k = 0;
+    for (int r = 0; r < gray.rows; ++r)
+    {
+        const uchar *row = gray.ptr<uchar>(r);
+        for (int c = 0; c < gray.cols; ++c)
+        {
+            values_[k++] = row[c] / 255.0;
+        }
+    }
+    return values_;
 }
 
 std::array<real_t, 2> DownwardCamera::to_robot(real_t column, real_t row) const

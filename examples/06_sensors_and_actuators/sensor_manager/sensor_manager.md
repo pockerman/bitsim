@@ -6,9 +6,12 @@ at every step. This example reads all the sensors of a robot, each at its own ra
 robot's *sensor manager*. It then gives the robot more sensors: a sonar on each side, and a sensor
 of a type that bitsim does not have, a speedometer, which the example adds itself.
 
+Among the sensors is a camera that looks down at the floor ahead of the robot. It too is read
+by the manager, at its own rate.
+
 ## What you need
 
-bitsim built with Chrono; see \ref bitsim_install.
+bitsim built with Chrono and OpenCV; see \ref bitsim_install.
 
 ## The sensor manager
 
@@ -52,7 +55,7 @@ has a `type`, which says how to build it, and an `update_rate` in Hz:
 }
 @endcode
 
-Three types are built in: `ultrasonic-range`, `infrared-array` and `imu`. A robot file can have
+Four types are built in: `ultrasonic-range`, `infrared-array`, `imu` and `downward-camera`. A robot file can have
 several sensors of one type, and the program finds each by its name, with its type:
 
 @code{.cpp}
@@ -60,7 +63,22 @@ auto left = robot.get_sensor_manager().get<UltrasonicSensor>("LeftSonar");
 @endcode
 
 The robot's getters, such as `get_sonar()` and `get_imu()`, still give the sensors with the keys
-`front-sonar`, `rear-sonar`, `line-sensor` and `imu`.
+`front-sonar`, `rear-sonar`, `line-sensor` and `imu`, and `get_camera()` the `front-camera`.
+
+## The camera
+
+The camera, a \ref bitsim::sensors::DownwardCamera "DownwardCamera", needs a floor to look at
+before the manager reads it. The robot tells it where it is. Each read takes an image of the floor,
+`last_image()`, and the camera's values are the brightness of its pixels, from 0 to 1:
+
+@code{.cpp}
+auto camera = robot.get_camera();
+camera->set_floor(std::make_shared<FloorImage>(floor));
+...
+const auto points = camera->line_points(camera->last_image());
+@endcode
+
+The floor of the example is white, with a dark line along x 5 cm to the left of the robot.
 
 ## A new type of sensor
 
@@ -97,6 +115,7 @@ which names the type.
 @code
 1. The sensors of the robot file
   name           type               backend       rate [Hz]   period [ms]
+  FrontCamera    DownwardCamera     SIMULATION         20.0          50.0
   FrontSonar     UltrasonicSensor   SIMULATION         20.0          50.0
   IMU            IMUSensor          SIMULATION        100.0          10.0
   LineSensor     InfraredSensor     SIMULATION        100.0          10.0
@@ -104,18 +123,25 @@ which names the type.
 
 2. Each sensor at its own rate
   t [ms]   read
-     5.0   FrontSonar IMU LineSensor RearSonar
+     5.0   FrontCamera FrontSonar IMU LineSensor RearSonar
     15.0   IMU LineSensor
     25.0   IMU LineSensor
     35.0   IMU LineSensor
     45.0   IMU LineSensor
-    55.0   FrontSonar IMU LineSensor RearSonar
+    55.0   FrontCamera FrontSonar IMU LineSensor RearSonar
 
   In 2 s, 400 steps of 5.0 ms:
+  FrontCamera    40 reads
   FrontSonar     40 reads
   IMU           200 reads
   LineSensor    200 reads
   RearSonar      40 reads
+
+  The last image of the FrontCamera, 160 x 120 pixels: the line is
+    0.05 m to the left, 0.46 m ahead
+    0.05 m to the left, 0.39 m ahead
+    0.05 m to the left, 0.31 m ahead
+    0.05 m to the left, 0.24 m ahead
 
 3. More sensors, and a sensor of a new type
   name           type               backend       rate [Hz]   period [ms]
@@ -141,14 +167,15 @@ which names the type.
      4.5       1.28       2.17       0.63       0.63         0.30
      5.0       1.13       2.32       0.63       0.63         0.30
      5.5       1.04       2.41       0.63       0.63         0.09
-     6.0       1.04       2.41       0.63       0.63         0.06
+     6.0       1.05       2.41       0.63       0.63         0.06
 @endcode
 
-**1.** The standard robot has four sensors, each with the rate of its entry in the robot file.
+**1.** The standard robot has five sensors, each with the rate of its entry in the robot file.
 
 **2.** The simulation steps every 5 ms. The IMU and the line sensor are read on every second step,
-every 10 ms, and the sonars on every tenth step, every 50 ms. In 2 s that is 200 and 40 reads. The
-first read is on the first step, at 5 ms, when every sensor is due.
+every 10 ms, and the camera and the sonars on every tenth step, every 50 ms. In 2 s that is 200 and 40 reads.
+The first read is on the first step, at 5 ms, when every sensor is due. The last image of the camera
+finds the line 5 cm to the left, in the four bands of its image, from 24 cm to 46 cm ahead.
 
 **3.** The robot with more sensors drives along a room 4 m long and 1.6 m wide. The front sonar
 closes on the wall ahead at the robot's speed, and the rear sonar opens away from the wall behind.

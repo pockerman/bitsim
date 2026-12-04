@@ -88,12 +88,14 @@ class CHRONO_DiffDriveRobot
     /// - `ultrasonic-range`, an ultrasonic range sensor, sensors::UltrasonicSensor
     /// - `infrared-array`, infrared elements that look at the floor, sensors::InfraredSensor
     /// - `imu`, an accelerometer and a gyroscope, sensors::IMUSensor
+    /// - `downward-camera`, a camera that looks down at the floor ahead, sensors::DownwardCamera,
+    ///   when bitsim is built with OpenCV; without it these entries are left out
     ///
     /// register_type() adds more. A robot file can have several sensors of one type, such as a
     /// sonar on each side; each is found by its name with get() or get<T>(). The sensors with the
     /// keys `front-sonar`, `rear-sonar`, `line-sensor` and `imu` are also the robot's
     /// get_sonar(), get_rear_sonar(), get_line_sensor() and get_imu(), and an entry with one of
-    /// these keys may leave out its type.
+    /// these keys may leave out its type. The `front-camera` is the robot's get_camera().
     ///
     /// The `update_rate` of an entry, in Hz, is how often update() reads the sensor.
     ///
@@ -126,9 +128,6 @@ class CHRONO_DiffDriveRobot
         /// enabled entry is built by the factory of its type; see register_type(). Each has a
         /// `backend`: SIMULATION, or MQTT for a real sensor on a board. An MQTT backend reads its
         /// broker and topic from the file too; connect it before reading the sensor.
-        ///
-        /// The `downward-camera` entries are left to the robot, see
-        /// CHRONO_DiffDriveRobot::get_camera.
         ///
         /// @tparam Archive The type of the archive, for example nlohmann::json
         /// @param arch The sensors section of the robot file
@@ -166,11 +165,21 @@ class CHRONO_DiffDriveRobot
         ///
         std::shared_ptr<sensors::IMUSensor> imu() const noexcept { return imu_; }
 
+#ifdef BITSIM_OPENCV
+        ///
+        /// @return The front-camera of the robot file, or null if it has none
+        ///
+        std::shared_ptr<sensors::DownwardCamera> camera() const noexcept { return camera_; }
+#endif
+
       private:
         std::shared_ptr<sensors::UltrasonicSensor> front_sonar_;
         std::shared_ptr<sensors::UltrasonicSensor> rear_sonar_;
         std::shared_ptr<sensors::InfraredSensor> line_sensor_;
         std::shared_ptr<sensors::IMUSensor> imu_;
+#ifdef BITSIM_OPENCV
+        std::shared_ptr<sensors::DownwardCamera> camera_;
+#endif
     };
 
     ///
@@ -323,13 +332,18 @@ class CHRONO_DiffDriveRobot
 #ifdef BITSIM_OPENCV
     ///
     /// @return The camera that looks down at the floor ahead, read from the
-    /// front-camera sensor of the robot file. Null if the robot has none
+    /// front-camera sensor of the robot file. Null if the robot has none. It is one of the
+    /// sensors of get_sensor_manager(), and knows where the robot is; give it a floor to look at
+    /// with its set_floor() before the manager reads it
     ///
-    std::shared_ptr<sensors::DownwardCamera> get_camera() const noexcept { return camera_; }
+    std::shared_ptr<sensors::DownwardCamera> get_camera() const noexcept
+    {
+        return sensor_manager_.camera();
+    }
 
     ///
     /// @brief What the robot's camera sees of the given floor where the robot
-    /// is now
+    /// is now. It does not change what the camera last read
     ///
     cv::Mat camera_view(const sensors::FloorImage &floor) const;
 #endif
@@ -386,10 +400,6 @@ class CHRONO_DiffDriveRobot
     CHRONO_RobotPose pose_;
     RobotData data_;
     RobotSensorManager sensor_manager_;
-
-#ifdef BITSIM_OPENCV
-    std::shared_ptr<sensors::DownwardCamera> camera_;
-#endif
 
     bool is_loaded_{false};
 };

@@ -1,8 +1,9 @@
 // Reading the sensors of a robot, each at its own rate. The robot's sensor manager loads the
 // sensors from the robot file, with how often to read each one, and its update() reads at every
 // step the sensors that are due. The example lists the sensors of the robot, shows which ones are
-// read on each step of the simulation, and then gives a robot more sensors: a sonar on each side,
-// and a sensor of a type that bitsim does not have, a speedometer, which the example registers.
+// read on each step of the simulation, among them the camera that looks down at the floor, and
+// then gives a robot more sensors: a sonar on each side, and a sensor of a type that bitsim does
+// not have, a speedometer, which the example registers.
 //
 // The manager is bitsim::sensors::SensorManager; the robot's,
 // CHRONO_DiffDriveRobot::RobotSensorManager, builds the sensors of the robot file.
@@ -11,12 +12,13 @@
 
 #include "bitsim/bitsim_config.h"
 
-#ifdef BITSIM_CHRONO
+#if defined(BITSIM_CHRONO) && defined(BITSIM_OPENCV)
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/sensor_base.h"
 #include "bitsim/sensors/sensor_manager.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
@@ -40,6 +42,7 @@ namespace sensor_manager
 using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
+using bitsim::sensors::FloorImage;
 using bitsim::sensors::SensorBase;
 using bitsim::sensors::UltrasonicSensor;
 
@@ -106,8 +109,14 @@ class World
         robot_.load(std::filesystem::path(robot_file));
         robot_.set_world_pose(0.0, 0.0, 0.0);
         robot_.add_to_sys(system_);
-        // The infrared elements of the line sensor look at a white floor
+        // The infrared elements of the line sensor look at a white floor, and the camera, if the
+        // robot has one, at a white floor with a dark line along x, 5 cm to the left of the robot
         robot_.set_floor([](real_t, real_t) { return 0.9; });
+        if (auto camera = robot_.get_camera())
+        {
+            camera->set_floor(std::make_shared<FloorImage>(FloorImage::draw(
+                6.0, 4.0, 0.005, [](real_t, real_t y) { return std::abs(y - 0.05) < 0.01; })));
+        }
     }
 
     // Drive at v [m/s] for one step, and return the sensors that were due
@@ -187,6 +196,18 @@ void run()
                   << " reads\n";
     }
 
+    // What the camera saw at its last read: where the line crosses its image
+    const auto camera = world.robot().get_camera();
+    std::cout << "\n  The last image of the " << camera->sensor_name() << ", "
+              << camera->last_image().cols << " x " << camera->last_image().rows
+              << " pixels: the line is\n"
+              << std::setprecision(2);
+    for (const auto &[forward, left] : camera->line_points(camera->last_image()))
+    {
+        std::cout << "  " << std::setw(6) << left << " m to the left, " << forward << " m ahead\n";
+    }
+    std::cout << std::setprecision(1);
+
     bitsim::utils::io::print_title("3. More sensors, and a sensor of a new type");
     // The robot file has a sensor of the type "speedometer", which bitsim does not know. Register
     // a factory for it before loading the file: it builds the sensor from its entry in the file
@@ -245,9 +266,9 @@ int main()
 #include <iostream>
 int main()
 {
-    std::cerr << "You need PROJECTCHRONO configured with "
+    std::cerr << "You need PROJECTCHRONO and OpenCV configured with "
               << "bitsim in order to run this example "
-              << "Reconfigure bitsim and set ENABLE_CHRONO=ON" << std::endl;
+              << "Reconfigure bitsim and set ENABLE_CHRONO=ON and ENABLE_OPENCV=ON" << std::endl;
     return 1;
 }
 #endif
