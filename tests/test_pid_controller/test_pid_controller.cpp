@@ -44,6 +44,14 @@ TEST(TestPIDController, LimitsTheOutputAndDoesNotWindUp)
     EXPECT_LT(pid.compute_ctrl_signal(5.5, 5.0, 0.1), 0.0);
 }
 
+TEST(TestPIDController, FeedforwardAddsToTheOutputBeforeTheLimit)
+{
+    PIDController pi(2.0, 0.0, 0.0);
+    pi.set_control_limits({-10.0, 10.0});
+    EXPECT_DOUBLE_EQ(pi.compute_ctrl_signal(0.0, 1.0, 0.01, 3.0), 5.0);
+    EXPECT_DOUBLE_EQ(pi.compute_ctrl_signal(0.0, 1.0, 0.01, 20.0), 10.0);
+}
+
 TEST(TestPIDController, DrivesAFirstOrderSystemToTheTarget)
 {
     // dx/dt = -x + u: a PI controller takes it to 2 with no error left

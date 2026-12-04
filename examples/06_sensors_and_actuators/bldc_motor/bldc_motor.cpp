@@ -5,7 +5,7 @@
 #include "bitsim/actuators/bldc_motor.h"
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/pi_controller.h"
+#include "bitsim/control/pid_controller.h"
 #include "bitsim/utils/io/print_utils.h"
 
 #include <chrono/core/ChFrame.h>
@@ -52,7 +52,7 @@ const real_t RPM = 60.0 / (2.0 * PI); // rad/s to revolutions per minute
 // simple rotor come from bitsim, see bitsim::actuators::BLDCMotor. The defaults of
 // BLDCMotorParameters are a small brushless motor of the size used in robot joints
 using namespace bitsim::actuators;
-using bitsim::control::PIController;
+using bitsim::control::PIDController;
 
 // The three phases are called a, b and c
 const std::array<char, 3> PHASE_NAMES{'a', 'b', 'c'};
@@ -258,7 +258,8 @@ void speed_control(const BLDCMotorParameters &m)
     const real_t tau_m = m.J * m.R / (m.Kt() * m.Ke);
     const real_t tau_closed_loop = 0.001;
     const real_t kp = m.Ke * tau_m / tau_closed_loop;
-    PIController controller(kp, kp / tau_m, m.V_supply);
+    PIDController controller(kp, kp / tau_m, 0.0);
+    controller.set_control_limits({-m.V_supply, m.V_supply});
 
     // At a steady speed w most of the voltage only balances the back-EMF Ke w.
     // Feeding it forward leaves the PI controller to correct the rest
@@ -283,7 +284,8 @@ void speed_control(const BLDCMotorParameters &m)
         if (n % steps_per_control == 0)
         {
             const real_t feedforward = use_feedforward ? m.Ke * setpoint(t) : 0.0;
-            V = controller.update(setpoint(t) - rotor.w, steps_per_control * dt, feedforward);
+            V = controller.compute_ctrl_signal(rotor.w, setpoint(t), steps_per_control * dt,
+                                               feedforward);
         }
 
         const real_t T = motor.step(V, rotor.theta, rotor.w, dt);
@@ -333,8 +335,9 @@ class MotorisedJoint
           // A PI position controller: the voltage is proportional to the angle
           // error and its integral. The back-EMF already damps the motion, so we
           // do not need a derivative term
-          controller_(20.0, ki, m.V_supply)
+          controller_(20.0, ki, 0.0)
     {
+        controller_.set_control_limits({-m.V_supply, m.V_supply});
         system_.SetGravitationalAcceleration(ChVector3d(0.0, 0.0, -9.81));
         system_.SetSolverType(chrono::ChSolver::Type::SPARSE_QR);
 
@@ -368,7 +371,7 @@ class MotorisedJoint
     {
         const real_t q = angle();
         const real_t q_dot = actuator_->GetMotorAngleDt();
-        voltage_ = controller_.update(target - q, STEP_SIZE);
+        voltage_ = controller_.compute_ctrl_signal(q, target, STEP_SIZE);
 
         // The rotor follows the link through the gearbox. Over one Chrono step
         // we hold its speed and advance the current, and average the torque
@@ -407,7 +410,7 @@ class MotorisedJoint
     BLDCMotorParameters m_;
     Joint joint_;
     BLDCMotor motor_;
-    PIController controller_;
+    PIDController controller_;
     chrono::ChSystemNSC system_;
     std::shared_ptr<chrono::ChBody> link_;
     std::shared_ptr<chrono::ChFunctionConst> torque_;
