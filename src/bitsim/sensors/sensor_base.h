@@ -6,8 +6,10 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/sensors/backends/sensor_backend_base.h"
 
+#include <stdexcept>
 #include <string>
 #include <vector>
+
 namespace bitsim
 {
 namespace sensors
@@ -16,12 +18,14 @@ namespace sensors
  * @class SensorBase
  * @ingroup bitsim_sensors
  * @brief Class for modelling sensors. A sensor is a device and has:
- * - sampling period
+ * - a sampling period, how often a SensorManager reads it
  * - enabled/disabled
  * - Last value
  * - Sensor units
  * Implementations can utilize noise and resolution.
  *
+ * read_values() reads the sensor whenever it is called. The sampling period only tells a
+ * SensorManager how often to call it; see SensorManager::update.
  */
 class SensorBase
 {
@@ -69,6 +73,46 @@ class SensorBase
      * @brief Disable the sensor
      */
     void disable() noexcept { is_enabled_ = false; }
+
+    ///
+    /// @return How long a SensorManager waits between reads [s]. Zero, the default, means a read
+    /// at every SensorManager::update
+    ///
+    real_t sampling_period() const noexcept { return sampling_period_; }
+
+    ///
+    /// @brief Set how long a SensorManager waits between reads [s], zero or positive
+    ///
+    void set_sampling_period(real_t period)
+    {
+        if (!(period >= 0.0))
+        {
+            throw std::invalid_argument("SensorBase: the sampling period must not be negative");
+        }
+        sampling_period_ = period;
+    }
+
+    ///
+    /// @return The reads per second, the inverse of the sampling period; zero if the sensor is
+    /// read at every SensorManager::update [Hz]
+    ///
+    real_t update_rate() const noexcept
+    {
+        return sampling_period_ > 0.0 ? 1.0 / sampling_period_ : 0.0;
+    }
+
+    ///
+    /// @brief Set the reads per second [Hz], zero or positive. Zero means a read at every
+    /// SensorManager::update
+    ///
+    void set_update_rate(real_t rate)
+    {
+        if (!(rate >= 0.0))
+        {
+            throw std::invalid_argument("SensorBase: the update rate must not be negative");
+        }
+        sampling_period_ = rate > 0.0 ? 1.0 / rate : 0.0;
+    }
 
     /**
      * @return Read reference to the last values read by the sensor
@@ -129,6 +173,11 @@ class SensorBase
      * @brief Flag indicating if the sensor is enabled
      */
     bool is_enabled_{false};
+
+    /**
+     * @brief How long a SensorManager waits between reads [s]; zero reads at every update
+     */
+    real_t sampling_period_{0.0};
 };
 
 inline SensorBase::SensorBase(const std::string &sensor_type, const std::string &sensor_name)

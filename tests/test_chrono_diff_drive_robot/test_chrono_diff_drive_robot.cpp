@@ -3,7 +3,9 @@
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/sensors/sensor_base.h"
 
 #ifdef BITSIM_OPENCV
 #include "bitsim/sensors/downward_camera.h"
@@ -17,6 +19,8 @@
 
 #include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <map>
 #include <memory>
 #include <stdexcept>
 
@@ -198,3 +202,157 @@ TEST_F(TestChronoDiffDriveRobot, HasTheCameraOfTheRobotFile)
     EXPECT_EQ(cv::countNonZero(middle_row < 128), view.cols);
 }
 #endif
+
+namespace
+{
+// A robot file like the standard one, changed by edit, written to a temporary file
+std::filesystem::path robot_file_with(const std::string &name,
+                                      const std::function<void(nlohmann::json &)> &edit)
+{
+    std::ifstream in(bitsim::consts::ROBOTS_DIR + "/bitsim_diff_drive_robot.json");
+    nlohmann::json j = nlohmann::json::parse(in);
+    edit(j.at("sensors").at("sensors"));
+    const auto path = std::filesystem::path(::testing::TempDir()) / (name + ".json");
+    std::ofstream(path) << j.dump(2);
+    return path;
+}
+
+// A sensor of a type the library does not have: it reads the height of the chassis
+class HeightSensor : public bitsim::sensors::SensorBase
+{
+  public:
+    HeightSensor(const std::string &name, std::shared_ptr<chrono::ChBody> body)
+        : SensorBase("HeightSensor", name), body_(std::move(body))
+    {
+    }
+    void init() override
+    {
+        values_.assign(1, 0.0);
+        enable();
+    }
+    const std::vector<real_t> &read_values() override
+    {
+        values_[0] = body_->GetPos().z();
+        return values_;
+    }
+    std::string backend_type_str() const override { return "CHRONO"; }
+    std::string sensor_units() const override { return "m"; }
+
+  private:
+    std::shared_ptr<chrono::ChBody> body_;
+};
+} // namespace
+
+TEST_F(TestChronoDiffDriveRobot, SensorsAreReadEachAtItsOwnRate)
+{
+    using bitsim::sensors::IMUSensor;
+    using bitsim::sensors::UltrasonicSensor;
+
+    robot_.add_to_sys(system_);
+    robot_.set_floor([](real_t, real_t) { return 0.9; }); // a white floor for the line sensor
+    auto &sensors = robot_.get_sensor_manager();
+    EXPECT_EQ(sensors.n_sensors(), 4u);
+
+    // The getters of the robot and the look-ups by name give the same sensors
+    EXPECT_EQ(sensors.get<UltrasonicSensor>("FrontSonar"), robot_.get_sonar());
+    EXPECT_EQ(sensors.get<UltrasonicSensor>("RearSonar"), robot_.get_rear_sonar());
+    EXPECT_EQ(sensors.get<IMUSensor>("IMU"), robot_.get_imu());
+    EXPECT_EQ(sensors.get<IMUSensor>("FrontSonar"), nullptr);
+
+    // The rates of the robot file
+    EXPECT_DOUBLE_EQ(robot_.get_sonar()->update_rate(), 20.0);
+    EXPECT_DOUBLE_EQ(robot_.get_imu()->update_rate(), 100.0);
+    EXPECT_DOUBLE_EQ(robot_.get_line_sensor()->update_rate(), 100.0);
+
+    // One second in steps of 10 ms
+    std::map<std::string, int> reads;
+    for (int i = 0; i < 100; ++i)
+    {
+        for (const auto &sensor : sensors.update(system_.GetChTime()))
+        {
+            ++reads[sensor->sensor_name()];
+        }
+        robot_.update(STEP_SIZE);
+        system_.DoStepDynamics(STEP_SIZE);
+    }
+    EXPECT_EQ(reads["FrontSonar"], 20);
+    EXPECT_EQ(reads["RearSonar"], 20);
+    EXPECT_EQ(reads["IMU"], 100);
+    EXPECT_EQ(reads["LineSensor"], 100);
+}
+
+TEST(TestChronoDiffDriveRobotSensors, SeveralOfATypeAndRegisteredTypes)
+{
+    using Manager = CHRONO_DiffDriveRobot::RobotSensorManager;
+    using bitsim::sensors::UltrasonicSensor;
+
+    EXPECT_TRUE(Manager::is_registered("ultrasonic-range"));
+    EXPECT_FALSE(Manager::is_registered("height"));
+    Manager::register_type("height",
+                           [](const nlohmann::json &entry, auto body)
+                           {
+                               auto sensor = std::make_shared<HeightSensor>(
+                                   entry.value("name", bitsim::consts::INVALID_STR), body);
+                               sensor->init();
+                               return sensor;
+                           });
+    EXPECT_TRUE(Manager::is_registered("height"));
+    EXPECT_THROW(Manager::register_type("downward-camera", [](const nlohmann::json &, auto)
+                                        { return std::shared_ptr<bitsim::sensors::SensorBase>(); }),
+                 std::invalid_argument);
+
+    const auto path =
+        robot_file_with("several_sonars",
+                        [](nlohmann::json &sensors)
+                        {
+                            // a sonar on the left, a copy of the front one turned a quarter of a
+                            // turn
+                            auto left = sensors.at("front-sonar");
+                            left["name"] = "LeftSonar";
+                            left["yaw"] = 90.0;
+                            left["frame_pos"] = {0.0, 0.17, 0.05};
+                            sensors["left-sonar"] = left;
+                            // a sensor of the registered type, without a name
+                            sensors["height"] = {{"type", "height"}, {"update_rate", 50.0}};
+                            // the front sonar without its type, which its key gives
+                            sensors.at("front-sonar").erase("type");
+                        });
+
+    CHRONO_DiffDriveRobot robot;
+    robot.load(path);
+    chrono::ChSystemNSC system;
+    system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
+    robot.add_to_sys(system);
+    auto &sensors = robot.get_sensor_manager();
+    EXPECT_EQ(sensors.n_sensors(), 6u);
+    EXPECT_TRUE(sensors.get<UltrasonicSensor>("LeftSonar"));
+    EXPECT_TRUE(robot.get_sonar());
+
+    const auto height = sensors.get<HeightSensor>("height"); // named after its key
+    ASSERT_TRUE(height);
+    EXPECT_DOUBLE_EQ(height->update_rate(), 50.0);
+    height->read_values();
+    EXPECT_GT(height->last_read_values().at(0), 0.0);
+}
+
+TEST(TestChronoDiffDriveRobotSensors, AnUnregisteredTypeIsAnError)
+{
+    const auto unknown = robot_file_with("unknown_type",
+                                         [](nlohmann::json &sensors) {
+                                             sensors["mystery"] = {{"type", "laser-scanner"}};
+                                         });
+    EXPECT_THROW(CHRONO_DiffDriveRobot().load(unknown), std::logic_error);
+
+    // A disabled entry is not built, so its type does not matter
+    const auto disabled =
+        robot_file_with("disabled_unknown_type",
+                        [](nlohmann::json &sensors) {
+                            sensors["mystery"] = {{"type", "laser-scanner"}, {"enable", false}};
+                        });
+    EXPECT_NO_THROW(CHRONO_DiffDriveRobot().load(disabled));
+
+    // An entry without a type and with a key the robot does not know is an error too
+    const auto untyped = robot_file_with("untyped", [](nlohmann::json &sensors)
+                                         { sensors["mystery"] = nlohmann::json::object(); });
+    EXPECT_THROW(CHRONO_DiffDriveRobot().load(untyped), std::logic_error);
+}
