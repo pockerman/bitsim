@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.4.0](https://github.com/pockerman/bitsim/compare/v5.3.0...v5.4.0) (2026-12-04)
+
+
+### Features
+
+* **planning:** potential field planner, and an example ([#269](https://github.com/pockerman/bitsim/issues/269)) ([38698cd](https://github.com/pockerman/bitsim/commit/38698cde82da1bcb34beeb4e9899550b9f80578d))
+
 ## [5.3.0](https://github.com/pockerman/bitsim/compare/v5.2.0...v5.3.0) (2026-12-04)
 
 
