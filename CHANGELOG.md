@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.4.1](https://github.com/pockerman/bitsim/compare/v5.4.0...v5.4.1) (2026-12-04)
+
+
+### Refactoring
+
+* **control:** remove PIController in favour of PIDController ([#271](https://github.com/pockerman/bitsim/issues/271)) ([da9ac3c](https://github.com/pockerman/bitsim/commit/da9ac3c23d192332b3e0acf9f6dc6b58a704a78c))
+
+
+### Documentation
+
+* describe mapping and EKF-SLAM in the README ([#272](https://github.com/pockerman/bitsim/issues/272)) ([e4fc222](https://github.com/pockerman/bitsim/commit/e4fc222f80b7e4457023a6b4d99ec70b050b964d))
+
 ## [5.4.0](https://github.com/pockerman/bitsim/compare/v5.3.0...v5.4.0) (2026-12-04)
 
 
