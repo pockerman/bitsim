@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.5.0](https://github.com/pockerman/bitsim/compare/v5.4.1...v5.5.0) (2026-12-04)
+
+
+### Features
+
+* sensor manager ([#276](https://github.com/pockerman/bitsim/issues/276)) ([4c63c63](https://github.com/pockerman/bitsim/commit/4c63c63a9bf0987d9c187c12239159c721f675bc))
+* **sensors:** read each sensor at its own rate, and build sensors by… ([#274](https://github.com/pockerman/bitsim/issues/274)) ([fb4fd2c](https://github.com/pockerman/bitsim/commit/fb4fd2c7381d03ef319c2c787127a03666e97732))
+
 ## [5.4.1](https://github.com/pockerman/bitsim/compare/v5.4.0...v5.4.1) (2026-12-04)
 
 
