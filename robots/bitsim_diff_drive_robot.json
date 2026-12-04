@@ -55,7 +55,7 @@
     }
   },
   "sensors": {
-    "description": "The sensors of the robot. Leave the sensors attribute empty if no sensors. Or set all flags enble to false",
+    "description": "The sensors of the robot. Leave the sensors attribute empty if no sensors. Or set all flags enble to false. Each entry has a type, which says how to build it (ultrasonic-range, infrared-array, imu, downward-camera, or one registered with RobotSensorManager::register_type), and an update_rate in Hz, how often the robot's sensor manager reads it",
     "sensors": {
       "front-sonar": {
         "description": "An ultrasonic range sensor on the front of the chassis that looks ahead, like an HC-SR04: it measures from min_distance to max_distance, in metres, and hears echoes from a cone beam_angle degrees wide, simulated with n_rays rays. frame_pos is where it sits relative to the centre of the chassis. The backend is SIMULATION, or MQTT for a real sensor, with broker and topic",

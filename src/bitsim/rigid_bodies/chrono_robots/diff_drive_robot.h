@@ -26,6 +26,7 @@
 
 #include <array>
 #include <filesystem>
+#include <functional>
 #include <memory>
 
 namespace bitsim
@@ -78,48 +79,63 @@ class CHRONO_DiffDriveRobot
     };
 
     ///
-    /// Class to manage the sensors attached on this
+    /// @brief The sensors of the robot: a sensors::SensorManager, which reads each sensor at its
+    /// own rate, that loads the sensors from the robot file.
     ///
-    class RobotSensorManager
+    /// Every entry of the robot file's sensors has a `type`, and a factory registered for that type
+    /// builds the sensor. Three types are built in:
+    ///
+    /// - `ultrasonic-range`, an ultrasonic range sensor, sensors::UltrasonicSensor
+    /// - `infrared-array`, infrared elements that look at the floor, sensors::InfraredSensor
+    /// - `imu`, an accelerometer and a gyroscope, sensors::IMUSensor
+    ///
+    /// register_type() adds more. A robot file can have several sensors of one type, such as a
+    /// sonar on each side; each is found by its name with get() or get<T>(). The sensors with the
+    /// keys `front-sonar`, `rear-sonar`, `line-sensor` and `imu` are also the robot's
+    /// get_sonar(), get_rear_sonar(), get_line_sensor() and get_imu(), and an entry with one of
+    /// these keys may leave out its type.
+    ///
+    /// The `update_rate` of an entry, in Hz, is how often update() reads the sensor.
+    ///
+    class RobotSensorManager : public sensors::SensorManager
     {
 
       public:
         ///
-        /// Constructor
+        /// @brief Builds a sensor from its entry in the robot file, attached to the body, with
+        /// its backend loaded and the sensor initialised, ready to read. If the sensor has no
+        /// name, it gets the key of its entry
         ///
-        RobotSensorManager();
+        using SensorFactory = std::function<std::shared_ptr<sensors::SensorBase>(
+            const nlohmann::json &entry, std::shared_ptr<chrono::ChBody> body)>;
 
-        /// Load the sensors of the robot from the archive. It reads, if they
-        /// are there and enabled:
         ///
-        /// - `front-sonar`, an ultrasonic range sensor that looks ahead
-        /// - `line-sensor`, an array of infrared elements that look at the floor
-        /// - `imu`, an accelerometer and a gyroscope
+        /// @brief Build the sensors of the given type with factory. Register a type before
+        /// loading a robot file that uses it. Registering a type again replaces its factory
         ///
-        /// Each has a `backend`: SIMULATION, or MQTT for a real sensor on a
-        /// board. An MQTT backend reads its broker and topic from the file
-        /// too; connect it before reading the sensor.
+        static void register_type(const std::string &type, SensorFactory factory);
+
+        ///
+        /// @return Whether a factory is registered for the type
+        ///
+        static bool is_registered(const std::string &type);
+
+        RobotSensorManager() = default;
+
+        /// Load the sensors of the robot from the archive, forgetting any loaded before. Each
+        /// enabled entry is built by the factory of its type; see register_type(). Each has a
+        /// `backend`: SIMULATION, or MQTT for a real sensor on a board. An MQTT backend reads its
+        /// broker and topic from the file too; connect it before reading the sensor.
+        ///
+        /// The `downward-camera` entries are left to the robot, see
+        /// CHRONO_DiffDriveRobot::get_camera.
         ///
         /// @tparam Archive The type of the archive, for example nlohmann::json
         /// @param arch The sensors section of the robot file
         /// @param body The body the sensors are attached to
+        /// @throws std::logic_error if an entry has a type that is not registered
         template <typename Archive>
         void read(const Archive &arch, std::shared_ptr<chrono::ChBody> body);
-
-        ///
-        /// @return The number of registered senosrs
-        uint_t n_sensors() const noexcept { return sensor_manager_.n_sensors(); }
-
-        ///
-        /// @brief Add a new sensor to manage
-        /// @param sensor
-        ///
-        void add(std::shared_ptr<sensors::SensorBase> sensor) { sensor_manager_.add(sensor); }
-
-        ///
-        /// @return The sensor with the given name, or null if there is none
-        ///
-        std::shared_ptr<sensors::SensorBase> get(const std::string &name) const;
 
         ///
         /// @return The front-sonar of the robot file, or null if it has none
@@ -151,7 +167,6 @@ class CHRONO_DiffDriveRobot
         std::shared_ptr<sensors::IMUSensor> imu() const noexcept { return imu_; }
 
       private:
-        bitsim::sensors::SensorManager sensor_manager_;
         std::shared_ptr<sensors::UltrasonicSensor> front_sonar_;
         std::shared_ptr<sensors::UltrasonicSensor> rear_sonar_;
         std::shared_ptr<sensors::InfraredSensor> line_sensor_;
@@ -329,10 +344,12 @@ class CHRONO_DiffDriveRobot
     /// @param sys
     void add_to_sys(chrono::ChSystemNSC &sys) const;
 
-    /// Read/write reference to the senosr manager for this robot
-    /// @return
+    ///
+    /// @return The sensors of the robot. Call its update() with the simulation time at every step
+    /// to read each sensor at its own rate
     ///
     RobotSensorManager &get_sensor_manager() { return sensor_manager_; }
+    const RobotSensorManager &get_sensor_manager() const { return sensor_manager_; }
 
     /// @brief Explicitly set the world position of the chassis. It moves the
     /// chassis only, not the wheels; use set_world_pose to move the robot

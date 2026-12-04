@@ -120,16 +120,6 @@ std::shared_ptr<actuators::DCMotor> build_motor(const json &j, const std::string
     return actuators::DCMotor::create_simulated(parameters, name);
 }
 
-// A sensor section is used if it is there and enabled
-const json *enabled_sensor(const json &sensors, const std::string &key)
-{
-    if (!sensors.contains(key) || !sensors.at(key).value("enable", true))
-    {
-        return nullptr;
-    }
-    return &sensors.at(key);
-}
-
 // The shape that shows a sensor in Irrlicht: dimensions and color
 std::unordered_map<std::string, std::any> visual_properties(const json &j)
 {
@@ -155,85 +145,184 @@ template <> void CHRONO_DiffDriveRobot::RobotData::read(const json &j)
     caster_wheel_radius = j.at("caster_wheel_radius").get<real_t>();
 }
 
-CHRONO_DiffDriveRobot::RobotSensorManager::RobotSensorManager() : sensor_manager_(0) {}
+namespace
+{
+
+using SensorFactory = CHRONO_DiffDriveRobot::RobotSensorManager::SensorFactory;
+
+// An ultrasonic range sensor: a cone of rays from frame_pos, pointing yaw degrees from ahead
+std::shared_ptr<sensors::SensorBase> build_ultrasonic_range(const json &j,
+                                                            std::shared_ptr<chrono::ChBody> body)
+{
+    auto sensor = sensors::UltrasonicSensor::create(j.at("backend").get<std::string>(),
+                                                    j.value("name", consts::INVALID_STR));
+    auto backend = sensor->range_backend();
+    backend->load(j);
+    backend->set_chrono_body(body);
+
+    auto properties = visual_properties(j);
+    const auto pos = j.value("frame_pos", std::vector<real_t>{0.0, 0.0, 0.0});
+    properties["chrono::ChFrame<>"] =
+        chrono::ChFrame<>(chrono::ChVector3d(pos.at(0), pos.at(1), pos.at(2)));
+    backend->add_visual_shape(properties);
+
+    sensor->init();
+    return sensor;
+}
+
+// Infrared elements that look at the floor
+std::shared_ptr<sensors::SensorBase> build_infrared_array(const json &j,
+                                                          std::shared_ptr<chrono::ChBody> body)
+{
+    auto sensor = sensors::InfraredSensor::create(j.at("backend").get<std::string>(),
+                                                  j.value("name", consts::INVALID_STR));
+    auto backend = sensor->infrared_backend();
+    backend->load(j);
+    backend->set_chrono_body(body);
+    backend->add_visual_shape(visual_properties(j));
+    if (j.contains("threshold"))
+    {
+        sensor->set_threshold(j.at("threshold").get<real_t>());
+    }
+
+    sensor->init();
+    return sensor;
+}
+
+// An accelerometer and a gyroscope
+std::shared_ptr<sensors::SensorBase> build_imu(const json &j, std::shared_ptr<chrono::ChBody> body)
+{
+    auto sensor = sensors::IMUSensor::create(j.at("backend").get<std::string>(),
+                                             j.value("name", consts::INVALID_STR));
+    auto backend = sensor->imu_backend();
+    backend->load(j);
+    backend->set_chrono_body(body);
+    backend->add_visual_shape(visual_properties(j));
+
+    sensor->init();
+    return sensor;
+}
+
+// The factories by sensor type, the built-in ones first
+std::unordered_map<std::string, SensorFactory> &sensor_factories()
+{
+    static std::unordered_map<std::string, SensorFactory> factories{
+        {"ultrasonic-range", build_ultrasonic_range},
+        {"infrared-array", build_infrared_array},
+        {"imu", build_imu},
+    };
+    return factories;
+}
+
+// The type of an entry; the entries with the keys of the first robot files may leave it out
+std::string sensor_type(const std::string &key, const json &entry)
+{
+    if (entry.contains("type"))
+    {
+        return entry.at("type").get<std::string>();
+    }
+    static const std::unordered_map<std::string, std::string> by_key{
+        {"front-sonar", "ultrasonic-range"},
+        {"rear-sonar", "ultrasonic-range"},
+        {"line-sensor", "infrared-array"},
+        {"imu", "imu"},
+    };
+    const auto it = by_key.find(key);
+    if (it == by_key.end())
+    {
+        throw std::logic_error("The sensor " + key + " of the robot file has no type");
+    }
+    return it->second;
+}
+
+// The robot loads the camera itself
+const std::string CAMERA_TYPE = "downward-camera";
+
+} // namespace
+
+void CHRONO_DiffDriveRobot::RobotSensorManager::register_type(const std::string &type,
+                                                              SensorFactory factory)
+{
+    if (!factory)
+    {
+        throw std::invalid_argument("RobotSensorManager: no factory for the sensor type " + type);
+    }
+    if (type == CAMERA_TYPE)
+    {
+        throw std::invalid_argument("RobotSensorManager: the robot loads the " + CAMERA_TYPE +
+                                    " itself");
+    }
+    sensor_factories()[type] = std::move(factory);
+}
+
+bool CHRONO_DiffDriveRobot::RobotSensorManager::is_registered(const std::string &type)
+{
+    return sensor_factories().count(type) > 0;
+}
 
 template <>
 void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
                                                      std::shared_ptr<chrono::ChBody> body)
 {
-    const auto &sensors = j.at("sensors");
+    clear();
+    front_sonar_.reset();
+    rear_sonar_.reset();
+    line_sensor_.reset();
+    imu_.reset();
 
-    // Ultrasonic sensors that look ahead and behind
-    for (const char *key : {"front-sonar", "rear-sonar"})
+    for (const auto &[key, entry] : j.at("sensors").items())
     {
-        const auto *sonar = enabled_sensor(sensors, key);
-        if (sonar == nullptr)
+        if (!entry.is_object() || !entry.value("enable", true))
         {
             continue;
         }
-        auto sensor = sensors::UltrasonicSensor::create(sonar->at("backend").get<std::string>(),
-                                                        sonar->value("name", std::string(key)));
-        auto backend = sensor->range_backend();
-        backend->load(*sonar);
-        backend->set_chrono_body(body);
-
-        auto properties = visual_properties(*sonar);
-        const auto pos = sonar->value("frame_pos", std::vector<real_t>{0.0, 0.0, 0.0});
-        properties["chrono::ChFrame<>"] =
-            chrono::ChFrame<>(chrono::ChVector3d(pos.at(0), pos.at(1), pos.at(2)));
-        backend->add_visual_shape(properties);
-
-        sensor->init();
-        sensor_manager_.add(sensor);
-        (std::string(key) == "front-sonar" ? front_sonar_ : rear_sonar_) = sensor;
-    }
-
-    // Infrared elements that look at the floor
-    if (const auto *line = enabled_sensor(sensors, "line-sensor"))
-    {
-        auto sensor = sensors::InfraredSensor::create(line->at("backend").get<std::string>(),
-                                                      line->value("name", "line-sensor"));
-        auto backend = sensor->infrared_backend();
-        backend->load(*line);
-        backend->set_chrono_body(body);
-        backend->add_visual_shape(visual_properties(*line));
-        if (line->contains("threshold"))
+        const auto type = sensor_type(key, entry);
+        if (type == CAMERA_TYPE)
         {
-            sensor->set_threshold(line->at("threshold").get<real_t>());
+            continue;
+        }
+        const auto factory = sensor_factories().find(type);
+        if (factory == sensor_factories().end())
+        {
+            throw std::logic_error("The sensor " + key + " of the robot file has the type " + type +
+                                   ", which has no factory: register one with "
+                                   "RobotSensorManager::register_type before loading the robot");
         }
 
-        sensor->init();
-        sensor_manager_.add(sensor);
-        line_sensor_ = sensor;
-    }
-
-    // An accelerometer and a gyroscope
-    if (const auto *imu = enabled_sensor(sensors, "imu"))
-    {
-        auto sensor = sensors::IMUSensor::create(imu->at("backend").get<std::string>(),
-                                                 imu->value("name", "imu"));
-        auto backend = sensor->imu_backend();
-        backend->load(*imu);
-        backend->set_chrono_body(body);
-        backend->add_visual_shape(visual_properties(*imu));
-
-        sensor->init();
-        sensor_manager_.add(sensor);
-        imu_ = sensor;
-    }
-}
-
-std::shared_ptr<sensors::SensorBase>
-CHRONO_DiffDriveRobot::RobotSensorManager::get(const std::string &name) const
-{
-    for (const auto &sensor : sensor_manager_)
-    {
-        if (sensor->sensor_name() == name)
+        auto sensor = factory->second(entry, body);
+        if (!sensor)
         {
-            return sensor;
+            throw std::logic_error("The factory of the sensor type " + type +
+                                   " built no sensor for " + key);
+        }
+        if (sensor->sensor_name() == consts::INVALID_STR)
+        {
+            sensor->set_sensor_name(key);
+        }
+        if (entry.contains("update_rate"))
+        {
+            sensor->set_update_rate(entry.at("update_rate").get<real_t>());
+        }
+        add(sensor);
+
+        // The sensors that the robot has getters for
+        if (key == "front-sonar")
+        {
+            front_sonar_ = std::dynamic_pointer_cast<sensors::UltrasonicSensor>(sensor);
+        }
+        else if (key == "rear-sonar")
+        {
+            rear_sonar_ = std::dynamic_pointer_cast<sensors::UltrasonicSensor>(sensor);
+        }
+        else if (key == "line-sensor")
+        {
+            line_sensor_ = std::dynamic_pointer_cast<sensors::InfraredSensor>(sensor);
+        }
+        else if (key == "imu")
+        {
+            imu_ = std::dynamic_pointer_cast<sensors::IMUSensor>(sensor);
         }
     }
-    return nullptr;
 }
 
 void CHRONO_DiffDriveRobot::load(const std::filesystem::path &filename)
