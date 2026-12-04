@@ -16,7 +16,10 @@
  * - bfs_grid(): breadth-first search, and theta_star_grid(): any-angle search, both on an
  *   OccupancyGrid;
  * - RRT: a rapidly exploring random tree, which samples the free space instead of cutting it
- *   into cells.
+ *   into cells;
+ * - PotentialField: an artificial potential field over a BoxWorld, the goal pulling and the
+ *   obstacles pushing, and a planner that follows its force and walks out of local minima at
+ *   random.
  */
 
 #endif // BITSIM_PLANNING_PLANNING_MODULE_H

@@ -84,8 +84,8 @@ brake that grows with the speed.
 
 The models of this example are in bitsim: \ref bitsim::actuators::BLDCMotorParameters "BLDCMotorParameters",
 `dc_equivalent_step`, \ref bitsim::actuators::BLDCMotor "BLDCMotor",
-\ref bitsim::actuators::BLDCRotor "BLDCRotor" and the speed controller,
-\ref bitsim::control::PIController "PIController".
+\ref bitsim::actuators::BLDCRotor "BLDCRotor". The speed controller is a
+\ref bitsim::control::PIDController "PIDController" with no derivative term, that is a PI controller.
 
 We integrate the DC model with the explicit Euler method. The step of 1 \f$\mu\f$s is more than 600
 times smaller than the fastest time constant, which is what makes such a simple method accurate here.
@@ -250,7 +250,8 @@ does not have to build up 15 V in its integral after every change of the setpoin
 
 @code{.cpp}
 const real_t feedforward = use_feedforward ? m.Ke * setpoint(t) : 0.0;
-V = controller.update(setpoint(t) - rotor.w, steps_per_control * dt, feedforward);
+V = controller.compute_ctrl_signal(rotor.w, setpoint(t), steps_per_control * dt,
+                                   feedforward);
 @endcode
 
 The controller runs at 10 kHz and the motor model at 1 MHz. The motor first runs at 300 rad/s, then a
