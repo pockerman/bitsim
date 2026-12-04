@@ -1,12 +1,14 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/sensors/downward_camera.h"
+#include "bitsim/sensors/sensor_manager.h"
 
 #include <gtest/gtest.h>
 #include <opencv2/imgproc.hpp>
 
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 namespace
@@ -133,4 +135,42 @@ TEST(TestDownwardCamera, ReadsItsConfigAndRejectsBadOnes)
     config.view_width = 0.0;
     EXPECT_THROW(DownwardCamera{config}, std::logic_error);
     EXPECT_THROW(FloorImage(cv::Mat(), 1.0), std::logic_error);
+}
+
+TEST(TestDownwardCamera, IsASensorThatAManagerReads)
+{
+    DownwardCamera::Config config;
+    config.image_width = 40;
+    config.image_height = 30;
+    config.update_rate = 10.0;
+    auto camera = std::make_shared<DownwardCamera>(config, "Camera");
+    camera->init();
+    EXPECT_EQ(camera->sensor_name(), "Camera");
+    EXPECT_EQ(camera->sensor_type(), DownwardCamera::SENSOR_TYPE);
+    EXPECT_DOUBLE_EQ(camera->update_rate(), 10.0);
+    EXPECT_EQ(camera->last_read_values().size(), 40u * 30u);
+    EXPECT_TRUE(camera->last_image().empty());
+
+    // Without a floor and a pose it cannot be read
+    EXPECT_THROW(camera->read_values(), std::logic_error);
+    cv::Mat image(100, 100, CV_8UC1, cv::Scalar(255));
+    image.colRange(0, 50).setTo(cv::Scalar(0)); // the floor is black where x < 0
+    camera->set_floor(std::make_shared<FloorImage>(image, 4.0));
+    EXPECT_THROW(camera->read_values(), std::logic_error);
+
+    // At the origin facing +x it sees white; facing -x, black
+    real_t yaw = 0.0;
+    camera->set_pose([&yaw]() { return std::array<real_t, 3>{0.0, 0.0, yaw}; });
+
+    bitsim::sensors::SensorManager manager;
+    manager.add(camera);
+    ASSERT_EQ(manager.update(0.0).size(), 1u);
+    EXPECT_EQ(camera->last_image().cols, 40);
+    EXPECT_DOUBLE_EQ(camera->last_read_values().at(0), 1.0);
+
+    yaw = M_PI;
+    EXPECT_TRUE(manager.update(0.05).empty()); // not due before 0.1 s
+    EXPECT_DOUBLE_EQ(camera->last_read_values().at(0), 1.0);
+    ASSERT_EQ(manager.update(0.1).size(), 1u);
+    EXPECT_DOUBLE_EQ(camera->last_read_values().at(0), 0.0);
 }

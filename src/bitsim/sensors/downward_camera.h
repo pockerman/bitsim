@@ -5,13 +5,16 @@
 
 #ifdef BITSIM_OPENCV
 
+#include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
+#include "bitsim/sensors/sensor_base.h"
 
 #include <opencv2/core.hpp>
 
 #include <array>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -108,9 +111,25 @@ class FloorImage
 /// near edge, and the columns from the robot's left, column 0, to its right,
 /// as a camera that faces forward and tilts down would show them.
 ///
-class DownwardCamera
+/// The camera is a SensorBase, so a SensorManager reads it at its update rate. To be read it
+/// needs a floor to look at, set_floor(), and where the robot is, set_pose(); a
+/// CHRONO_DiffDriveRobot sets the pose of its camera itself. Each read takes a view, last_image(),
+/// and its values are the brightness of the pixels, from 0 for black to 1 for white, row by row.
+/// view() takes a view of any floor from any pose, without changing what the camera last read.
+///
+class DownwardCamera : public SensorBase
 {
   public:
+    ///
+    /// @brief The type of the sensor, SensorBase::sensor_type
+    ///
+    static const std::string SENSOR_TYPE;
+
+    ///
+    /// @brief Where the robot is: {x, y, yaw} of its reference point [m, m, rad]
+    ///
+    using PoseSource = std::function<std::array<real_t, 3>()>;
+
     ///
     /// @brief The camera's mounting and image
     ///
@@ -155,9 +174,49 @@ class DownwardCamera
     ///
     DownwardCamera();
 
-    explicit DownwardCamera(const Config &config);
+    ///
+    /// @brief A camera named name, read config.update_rate times a second
+    ///
+    explicit DownwardCamera(const Config &config,
+                            const std::string &name = bitsim::consts::INVALID_STR);
 
     const Config &config() const noexcept { return config_; }
+
+    ///
+    /// @brief Enable the camera; its values are a white image until the first read
+    ///
+    void init() override;
+
+    ///
+    /// @brief Take a view of the floor from where the pose source says the robot is
+    /// @return The brightness of each pixel, 0 to 1, row by row
+    /// @throws std::logic_error if the camera has no floor or no pose source
+    ///
+    const std::vector<real_t> &read_values() override;
+
+    std::string backend_type_str() const override { return "SIMULATION"; }
+    std::string sensor_units() const override { return "brightness"; }
+
+    ///
+    /// @brief Set the floor the camera looks at
+    ///
+    void set_floor(std::shared_ptr<const FloorImage> floor) { floor_ = std::move(floor); }
+
+    ///
+    /// @return The floor the camera looks at; null if it has none
+    ///
+    std::shared_ptr<const FloorImage> floor() const noexcept { return floor_; }
+
+    ///
+    /// @brief Set where the robot is when the camera is read
+    ///
+    void set_pose(PoseSource pose) { pose_ = std::move(pose); }
+
+    ///
+    /// @return The image of the last read, 8 bit grey or BGR as the floor is; empty before the
+    /// first read
+    ///
+    const cv::Mat &last_image() const noexcept { return image_; }
 
     ///
     /// @brief What the camera sees with the robot at (x, y) heading yaw
@@ -194,6 +253,9 @@ class DownwardCamera
 
   private:
     Config config_;
+    std::shared_ptr<const FloorImage> floor_;
+    PoseSource pose_;
+    cv::Mat image_;
 };
 
 } // namespace sensors
