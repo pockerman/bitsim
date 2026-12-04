@@ -13,12 +13,18 @@ namespace control
 /**
  * @class PIDController
  * @ingroup bitsim_control
- * @brief A PID controller, \f$u = K_p e + K_i \int e\, dt + K_d \dot e\f$ with
- * \f$e\f$ = target - current, and optional limits on its output.
+ * @brief A PID controller, \f$u = u_{ff} + K_p e + K_i \int e\, dt + K_d \dot e\f$ with
+ * \f$e\f$ = target - current, optional limits on its output, and an optional feedforward term.
  *
  * The first call after construction or reset() has no derivative term: there is no earlier error
- * to take it from, and taking it from 0 would kick the output. With limits, the integral stops
- * growing while the output is at a limit, so that it does not wind up; see PIController.
+ * to take it from, and taking it from 0 would kick the output.
+ *
+ * With limits, the integral stops growing while the output is at a limit. Otherwise it would wind
+ * up and make the controller overshoot once the error changes sign.
+ *
+ * The feedforward \f$u_{ff}\f$ is the part of the output that can be predicted without feedback,
+ * such as the voltage a motor needs for a speed; the feedback then only corrects the rest. With
+ * \f$K_d = 0\f$ this is a PI controller.
  */
 class PIDController
 {
@@ -49,9 +55,11 @@ class PIDController
     /// @param current The value the controlled system has now
     /// @param target The value it should have
     /// @param dt The time since the last call [s], positive
+    /// @param feedforward Added to the output before it is limited
     /// @return The control signal
     ///
-    ctrl_signal_type compute_ctrl_signal(real_t current, real_t target, real_t dt);
+    ctrl_signal_type compute_ctrl_signal(real_t current, real_t target, real_t dt,
+                                         real_t feedforward = 0.0);
 
     ///
     /// @brief Forget the integral and the last error
