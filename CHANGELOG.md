@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.6.0](https://github.com/pockerman/bitsim/compare/v5.5.0...v5.6.0) (2026-12-05)
+
+
+### Features
+
+* **runtime:** run the same robot application in the simulation and on the board ([#279](https://github.com/pockerman/bitsim/issues/279)) ([1179c80](https://github.com/pockerman/bitsim/commit/1179c80169fd9a1c8101042f6d28acc0a568b3d3))
+* sensor manager ([#277](https://github.com/pockerman/bitsim/issues/277)) ([0246582](https://github.com/pockerman/bitsim/commit/0246582d447a40c70146d9f2dac1463e8e932eca))
+
 ## [5.5.0](https://github.com/pockerman/bitsim/compare/v5.4.1...v5.5.0) (2026-12-04)
 
 
