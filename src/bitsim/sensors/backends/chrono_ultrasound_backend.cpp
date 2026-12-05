@@ -3,6 +3,7 @@
 #ifdef BITSIM_CHRONO
 
 #include "bitsim/bitsim_consts.h"
+#include "bitsim/sensors/backends/chrono_ray_cast.h"
 #include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
 
 #include <chrono/collision/ChCollisionSystem.h>
@@ -19,15 +20,6 @@ namespace bitsim
 {
 namespace sensors::backends
 {
-namespace
-{
-// How far past a hit on the sensor's own body the ray starts again [m]
-const real_t SELF_HIT_STEP = 1.0e-4;
-
-// The ray gives up after passing through the sensor's own body this often
-const uint_t MAX_SELF_HITS = 4;
-} // namespace
-
 const std::string CHRONO_UltrasonicBackend::BACKEND_TYPE = "SIMULATION";
 
 CHRONO_UltrasonicBackend::CHRONO_UltrasonicBackend()
@@ -76,34 +68,6 @@ void CHRONO_UltrasonicBackend::load(const nlohmann::json &j)
 #endif
 }
 
-real_t CHRONO_UltrasonicBackend::cast_(const chrono::ChCollisionSystem &collision_sys,
-                                       const chrono::ChVector3d &start,
-                                       const chrono::ChVector3d &dir) const
-{
-    const chrono::ChVector3d end = start + dir * this->max_distance();
-    chrono::ChVector3d from = start;
-    for (uint_t i = 0; i <= MAX_SELF_HITS; ++i)
-    {
-        chrono::ChCollisionSystem::ChRayhitResult hit;
-        if (!collision_sys.RayHit(from, end, hit))
-        {
-            return this->max_distance();
-        }
-
-        const bool own_body = hit.hitModel && hit.hitModel->GetContactable() ==
-                                                  static_cast<chrono::ChContactable *>(body_.get());
-        if (!own_body)
-        {
-            return (hit.abs_hitPoint - start).Length();
-        }
-
-        // The ray starts inside the sensor's own body: go on from where it
-        // leaves it
-        from = hit.abs_hitPoint + dir * SELF_HIT_STEP;
-    }
-    return this->max_distance();
-}
-
 std::vector<real_t> CHRONO_UltrasonicBackend::read_values()
 {
     if (!body_)
@@ -138,7 +102,9 @@ std::vector<real_t> CHRONO_UltrasonicBackend::read_values()
             (n_rays_ == 1 ? 0.0 : beam_angle_ * (static_cast<real_t>(r) / (n_rays_ - 1) - 0.5));
         const chrono::ChVector3d local_dir(std::cos(angle), std::sin(angle), 0.0);
         const chrono::ChVector3d dir = frame.TransformDirectionLocalToParent(local_dir);
-        nearest = std::min(nearest, cast_(*collision_sys, start, dir.GetNormalized()));
+        const auto hit = chrono_ray_cast(*collision_sys, start, dir.GetNormalized(),
+                                         this->max_distance(), body_.get());
+        nearest = std::min(nearest, hit.distance);
     }
 
     return {this->clamp_distance(nearest)};

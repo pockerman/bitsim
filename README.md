@@ -56,7 +56,7 @@ Reinforcement learning, its environments included, is in
 | Dynamics | differential drive, bicycle and quadrotor models with their Jacobians, a 6-DOF fixed wing aircraft with its landing gear, its trim and its flight modes, a double pendulum |
 | Trajectories and planning | time scaling, waypoint trajectories; on occupancy grids breadth-first search, Dijkstra, A* and any-angle Theta*; RRT; a world of box obstacles that both kinds of planner share |
 | Mapping | occupancy grids built from range scans, each cell the probability that it is occupied; landmark maps built with EKF-SLAM, with landmark ids or by data association on the Mahalanobis distance |
-| Sensors | ultrasonic, infrared reflectance, IMU, a downward camera, MJPEG camera streams and wheel encoders, each simulated or real over MQTT |
+| Sensors | ultrasonic, infrared reflectance, IMU, a 2D lidar, a downward camera, MJPEG camera streams and wheel encoders, each simulated or real over MQTT (the lidar simulated only, for now) |
 | Actuators and boards | DC and BLDC motors, Arduino boards over USB, WiFi and MQTT, RC links |
 | Simulation | robots and rigid bodies in <a href="https://projectchrono.org/">Project Chrono</a>, drawn with Irrlicht |
 | Parallel and distributed | a thread pool and parallel loops; robots simulated by participants in several processes, in lockstep or keeping pace with real robots; co-simulation of coupled subsystems, loose or strong, in one process or several |

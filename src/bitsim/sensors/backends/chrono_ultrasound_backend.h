@@ -112,13 +112,6 @@ class CHRONO_UltrasonicBackend final : public RangeSensorBackendBase
     real_t yaw() const noexcept { return yaw_; }
 
   private:
-    ///
-    /// @brief The distance along one ray to the first body that is not the
-    /// sensor's own, or max_distance()
-    ///
-    real_t cast_(const chrono::ChCollisionSystem &collision_sys, const chrono::ChVector3d &start,
-                 const chrono::ChVector3d &dir) const;
-
     /**
      * @brief The system the rays are cast in, if given explicitly
      */
