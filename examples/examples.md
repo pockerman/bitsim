@@ -78,7 +78,8 @@ What a robot can work out about itself from its sensors.
 ## 9. Hardware in the loop {#bitsim_examples_hil}
 
 Real boards and sensors, and the simulated robot with real parts: motors on a board, a camera on
-a Raspberry Pi.
+a Raspberry Pi. Then the controller leaves the simulation: the same application runs the simulated
+robot and, on a Raspberry Pi, the real one.
 
 - \ref bitsim_example_arduino_usb
 - \ref bitsim_example_arduino_wifi
@@ -86,6 +87,7 @@ a Raspberry Pi.
 - \ref bitsim_example_mqtt_camera
 - \ref bitsim_example_real_dc_motors
 - \ref bitsim_example_pi_camera_line_following
+- \ref bitsim_example_sim_to_board_line_following
 
 ## 10. Control {#bitsim_examples_control}
 

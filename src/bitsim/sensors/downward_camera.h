@@ -8,6 +8,7 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
+#include "bitsim/sensors/backends/camera_backend_base.h"
 #include "bitsim/sensors/sensor_base.h"
 
 #include <opencv2/core.hpp>
@@ -188,13 +189,17 @@ class DownwardCamera : public SensorBase
     void init() override;
 
     ///
-    /// @brief Take a view of the floor from where the pose source says the robot is
+    /// @brief Take an image: with a backend, its latest frame, resized to the camera's image size;
+    /// without one, a view of the floor from where the pose source says the robot is
     /// @return The brightness of each pixel, 0 to 1, row by row
-    /// @throws std::logic_error if the camera has no floor or no pose source
+    /// @throws std::logic_error without a backend, if the camera has no floor or no pose source
     ///
     const std::vector<real_t> &read_values() override;
 
-    std::string backend_type_str() const override { return "SIMULATION"; }
+    ///
+    /// @return The type of the backend; SIMULATION without one
+    ///
+    std::string backend_type_str() const override;
     std::string sensor_units() const override { return "brightness"; }
 
     ///
@@ -211,6 +216,27 @@ class DownwardCamera : public SensorBase
     /// @brief Set where the robot is when the camera is read
     ///
     void set_pose(PoseSource pose) { pose_ = std::move(pose); }
+
+    ///
+    /// @brief Take the images from a real camera, mounted so that its picture shows the rectangle
+    /// of the floor that the Config describes, instead of from a floor and a pose. Until the
+    /// backend has a frame the camera sees a white image
+    ///
+    void set_backend(std::shared_ptr<backends::CameraBackendBase> backend)
+    {
+        backend_ = std::move(backend);
+    }
+
+    ///
+    /// @return The backend the images come from; null for a simulated camera
+    ///
+    std::shared_ptr<backends::CameraBackendBase> backend() const noexcept { return backend_; }
+
+    ///
+    /// @return The backend's index of the frame of the last read; 0 before the first frame and
+    /// for a simulated camera
+    ///
+    uint_t frame_index() const noexcept { return frame_index_; }
 
     ///
     /// @return The image of the last read, 8 bit grey or BGR as the floor is; empty before the
@@ -255,6 +281,8 @@ class DownwardCamera : public SensorBase
     Config config_;
     std::shared_ptr<const FloorImage> floor_;
     PoseSource pose_;
+    std::shared_ptr<backends::CameraBackendBase> backend_;
+    uint_t frame_index_{0};
     cv::Mat image_;
 };
 
