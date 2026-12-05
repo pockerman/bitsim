@@ -1,0 +1,35 @@
+{
+  "name": "Odysseus on the board",
+  "description": "The robot of the sim_to_board_line_following example as it really is: the same robot as bitsim_diff_drive_robot.json, read by a BoardDiffDriveRobot on the Raspberry Pi. Only the backends differ: the motors are on an Arduino that talks MQTT, the camera is the Pi camera. Put the measurements of your robot in robot-data and front-camera",
+  "robot-data": {
+    "description": "wheel_radius and axle_length in metres, max_speed in m/s, measured on the real robot",
+    "max_speed": 0.5,
+    "wheel_radius": 0.1,
+    "axle_length": 0.4
+  },
+  "motors": {
+    "description": "The two wheel motors, channels left and right of the Arduino board of the real_dc_motors example, which drives them and reports their encoders over MQTT. bandwidth [rad/s] is how quickly the estimate of each wheel's angle follows the reports",
+    "backend": "MQTT",
+    "bandwidth": 30.0
+  },
+  "sensors": {
+    "description": "The sensors on the board. Each has a type and a real backend: a board has no simulation",
+    "sensors": {
+      "front-camera": {
+        "description": "The Pi camera, looking straight down at the floor ahead. Its picture must show the rectangle of floor that offset, view_length and view_width describe, in metres: offset is how far ahead of the axle centre the middle of the picture is. Measure them on your robot. The frames come from the MJPEG stream at url, the Pi's camera server; the picture is resized to image_width x image_height pixels",
+        "enable": true,
+        "type": "downward-camera",
+        "name": "FrontCamera",
+        "offset": 0.35,
+        "view_length": 0.3,
+        "view_width": 0.4,
+        "image_width": 160,
+        "image_height": 120,
+        "update_rate": 20.0,
+        "backend": "MJPEG_HTTP",
+        "url": "http://localhost:8000/odysseus/camera",
+        "timeout": 1.0
+      }
+    }
+  }
+}

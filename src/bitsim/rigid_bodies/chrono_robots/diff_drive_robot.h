@@ -7,8 +7,10 @@
 
 #include "bitsim/actuators/dc_motor.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/rigid_bodies/chrono_robots/chrono_robot_pose.h"
+#include "bitsim/runtime/diff_drive_io.h"
 #include "bitsim/sensors/backends/chrono_infrared_backend.h"
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/imu_sensor.h"
@@ -28,6 +30,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace bitsim
 {
@@ -48,8 +51,12 @@ namespace rb::bitsim_chrono
  *
  * The motors come from the "motors" section of the robot file. Without one, or
  * to use real motors, attach them with set_motor() before or after add_to_sys().
+ *
+ * It is a runtime::DiffDriveIO, so a runtime::Runner can run a robot application on it: the
+ * application sees the robot's sensors, commands its velocity, and knows where it is from the
+ * odometry of the motors' encoders, as on a real robot.
  */
-class CHRONO_DiffDriveRobot
+class CHRONO_DiffDriveRobot : public runtime::DiffDriveIO
 {
   public:
     using json = nlohmann::json;
@@ -234,7 +241,7 @@ class CHRONO_DiffDriveRobot
     /// @brief Drive with a forward speed v [m/s] and a turning rate omega
     /// [rad/s], positive to the left
     ///
-    void set_velocity(real_t v, real_t omega);
+    void set_velocity(real_t v, real_t omega) override;
 
     ///
     /// @brief Advance the motors by dt and pass their output to the wheels.
@@ -363,6 +370,23 @@ class CHRONO_DiffDriveRobot
     /// to read each sensor at its own rate
     ///
     RobotSensorManager &get_sensor_manager() { return sensor_manager_; }
+
+    ///
+    /// @brief The sensors, for a robot application: get_sensor_manager()
+    ///
+    sensors::SensorManager &sensors() override { return sensor_manager_; }
+
+    ///
+    /// @brief Bring the odometry up to date with the motors' encoders. A runtime::Runner calls it
+    /// at every tick; update() and DoStepDynamics() move the robot in between
+    ///
+    void sync(real_t t) override;
+
+    ///
+    /// @brief Where the robot is from its encoders, as of the last sync(): from the origin,
+    /// heading along x, where it was at the first sync() after it was loaded
+    ///
+    Pose odometry() const override;
     const RobotSensorManager &get_sensor_manager() const { return sensor_manager_; }
 
     /// @brief Explicitly set the world position of the chassis. It moves the
@@ -400,6 +424,9 @@ class CHRONO_DiffDriveRobot
     CHRONO_RobotPose pose_;
     RobotData data_;
     RobotSensorManager sensor_manager_;
+
+    /// The odometry of the encoders; made at the first sync()
+    std::optional<estimation::DiffDriveOdometry> odometry_;
 
     bool is_loaded_{false};
 };

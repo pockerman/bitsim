@@ -140,23 +140,46 @@ void DownwardCamera::init()
 {
     values_.assign(config_.image_width * config_.image_height, 1.0);
     image_.release();
+    frame_index_ = 0;
     enable();
+}
+
+std::string DownwardCamera::backend_type_str() const
+{
+    return backend_ ? backend_->backend_type_str() : std::string("SIMULATION");
 }
 
 const std::vector<real_t> &DownwardCamera::read_values()
 {
-    if (!floor_)
+    if (backend_)
     {
-        throw std::logic_error("DownwardCamera " + sensor_name() +
-                               " has no floor to look at: call set_floor first");
+        const int width = static_cast<int>(config_.image_width);
+        const int height = static_cast<int>(config_.image_height);
+        if (const auto frame = backend_->latest_frame(); frame && !frame->image.empty())
+        {
+            cv::resize(frame->image, image_, cv::Size(width, height), 0.0, 0.0, cv::INTER_AREA);
+            frame_index_ = frame->index;
+        }
+        else if (image_.empty())
+        {
+            image_ = cv::Mat(height, width, CV_8UC1, cv::Scalar(255));
+        }
     }
-    if (!pose_)
+    else
     {
-        throw std::logic_error("DownwardCamera " + sensor_name() +
-                               " does not know where the robot is: call set_pose first");
+        if (!floor_)
+        {
+            throw std::logic_error("DownwardCamera " + sensor_name() +
+                                   " has no floor to look at: call set_floor first");
+        }
+        if (!pose_)
+        {
+            throw std::logic_error("DownwardCamera " + sensor_name() +
+                                   " does not know where the robot is: call set_pose first");
+        }
+        const auto [x, y, yaw] = pose_();
+        image_ = view(*floor_, x, y, yaw);
     }
-    const auto [x, y, yaw] = pose_();
-    image_ = view(*floor_, x, y, yaw);
 
     cv::Mat gray;
     if (image_.channels() == 3)

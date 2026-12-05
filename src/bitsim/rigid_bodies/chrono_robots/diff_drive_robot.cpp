@@ -397,6 +397,7 @@ void CHRONO_DiffDriveRobot::load(const json &j)
     // read the sensors
     sensor_manager_.read(j.at("sensors"), chassis_);
 
+    odometry_.reset();
     is_loaded_ = true;
 
 #ifdef BITSIM_OPENCV
@@ -478,6 +479,7 @@ void CHRONO_DiffDriveRobot::set_motor(uint_t m, std::shared_ptr<actuators::DCMot
     }
 
     motors_[m] = motor;
+    odometry_.reset();
     motors_[m]->set_max_speed(data_.max_speed / data_.wheel_radius);
     build_wheel_link_(m);
 }
@@ -537,6 +539,27 @@ void CHRONO_DiffDriveRobot::update(real_t dt)
             wheel_angles_[m]->SetSetpoint(motor->angle() - angle_offsets_[m], time + dt);
         }
     }
+}
+
+void CHRONO_DiffDriveRobot::sync(real_t)
+{
+    check_loaded_();
+
+    // The encoders measure how far each wheel turned, as on a real robot
+    const real_t left = motors_[LEFT]->encoder_angle();
+    const real_t right = motors_[RIGHT]->encoder_angle();
+    if (!odometry_)
+    {
+        odometry_.emplace(data_.wheel_radius, data_.axle_length);
+        odometry_->reset({}, left, right);
+        return;
+    }
+    odometry_->update(left, right);
+}
+
+runtime::DiffDriveIO::Pose CHRONO_DiffDriveRobot::odometry() const
+{
+    return odometry_ ? odometry_->pose() : Pose{};
 }
 
 std::shared_ptr<chrono::ChBody> CHRONO_DiffDriveRobot::get_wheel(uint_t m) const
