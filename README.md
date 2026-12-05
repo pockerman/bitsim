@@ -62,6 +62,8 @@ Reinforcement learning, its environments included, is in
 | Parallel and distributed | a thread pool and parallel loops; robots simulated by participants in several processes, in lockstep or keeping pace with real robots; co-simulation of coupled subsystems, loose or strong, in one process or several |
 | Estimation | odometry, gyro heading, Kalman and extended Kalman filters, a filter that fuses every sensor of the robot |
 | Control | PID controllers, with limits, anti-windup and feedforward, a line follower, a quadrotor flight controller, a fixed wing autopilot that takes off, flies waypoints and lands |
+| Robot applications | one application, run by the same runner, drives the robot in the simulation and on a board with real motors and a real camera |
+| ROS 2 | [bitsim_ros2](https://github.com/pockerman/bitsim_ros2), a separate package, runs a bitsim robot as a ROS 2 simulator: `cmd_vel` in; odometry, TF, sensors and `/clock` out |
 
 A real sensor or motor and its simulated twin have the same interface, so the code that drives a
 simulated robot drives a real one too.
