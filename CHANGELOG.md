@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.7.0](https://github.com/pockerman/bitsim/compare/v5.6.1...v5.7.0) (2026-12-06)
+
+
+### Features
+
+* **sensors:** a 2D lidar, simulated in Chrono, and a mapping example ([#282](https://github.com/pockerman/bitsim/issues/282)) ([e80394a](https://github.com/pockerman/bitsim/commit/e80394a529095db0109187555066c68301373c41))
+
 ## [5.6.1](https://github.com/pockerman/bitsim/compare/v5.6.0...v5.6.1) (2026-12-05)
 
 
