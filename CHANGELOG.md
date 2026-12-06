@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.8.0](https://github.com/pockerman/bitsim/compare/v5.7.0...v5.8.0) (2026-12-06)
+
+
+### Features
+
+* **examples:** watch the lidar mapping example in a window with --render ([#284](https://github.com/pockerman/bitsim/issues/284)) ([7dd4ffe](https://github.com/pockerman/bitsim/commit/7dd4ffe8c86f88ce84339b6575697dafeedaf2ba))
+
 ## [5.7.0](https://github.com/pockerman/bitsim/compare/v5.6.1...v5.7.0) (2026-12-06)
 
 
