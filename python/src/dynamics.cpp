@@ -35,6 +35,12 @@ RealVec rotor_vector(const std::vector<real_t> &w)
 
 void bind_quadrotor(py::module_ &m)
 {
+    py::enum_<QuadrotorLayout>(m, "QuadrotorLayout",
+                               "PLUS: rotor 1 front, 2 right, 3 back, 4 left. X: PX4's numbering, "
+                               "1 front-right, 2 rear-left, 3 front-left, 4 rear-right")
+        .value("PLUS", QuadrotorLayout::PLUS)
+        .value("X", QuadrotorLayout::X);
+
     py::class_<QuadrotorDynamicsConfig>(
         m, "QuadrotorDynamicsConfig",
         "The quadrotor: mass [kg], arm length l [m], thrust coefficient k_1 [N s^2] and drag "
@@ -42,7 +48,7 @@ void bind_quadrotor(py::module_ &m)
         "[kg m^2] and the time step dt [s]")
         .def(py::init(
                  [](real_t mass, real_t l, real_t k_1, real_t k_2, real_t Jx, real_t Jy, real_t Jz,
-                    real_t dt, real_t drag, bool use_gravity)
+                    real_t dt, real_t drag, bool use_gravity, QuadrotorLayout layout)
                  {
                      QuadrotorDynamicsConfig c;
                      c.mass = mass;
@@ -55,11 +61,12 @@ void bind_quadrotor(py::module_ &m)
                      c.dt = dt;
                      c.drag = drag;
                      c.use_gravity = use_gravity;
+                     c.layout = layout;
                      return c;
                  }),
              py::kw_only(), py::arg("mass"), py::arg("l"), py::arg("k_1"), py::arg("k_2"),
              py::arg("Jx"), py::arg("Jy"), py::arg("Jz"), py::arg("dt"), py::arg("drag") = 0.0,
-             py::arg("use_gravity") = true)
+             py::arg("use_gravity") = true, py::arg("layout") = QuadrotorLayout::PLUS)
         .def_readwrite("mass", &QuadrotorDynamicsConfig::mass)
         .def_readwrite("l", &QuadrotorDynamicsConfig::l)
         .def_readwrite("k_1", &QuadrotorDynamicsConfig::k_1)
@@ -70,6 +77,7 @@ void bind_quadrotor(py::module_ &m)
         .def_readwrite("Jy", &QuadrotorDynamicsConfig::Jy)
         .def_readwrite("Jz", &QuadrotorDynamicsConfig::Jz)
         .def_readwrite("use_gravity", &QuadrotorDynamicsConfig::use_gravity)
+        .def_readwrite("layout", &QuadrotorDynamicsConfig::layout)
         .def("__repr__",
              [](const QuadrotorDynamicsConfig &c)
              {
@@ -85,6 +93,13 @@ void bind_quadrotor(py::module_ &m)
                       {"dt", &QuadrotorDynamicsConfig::dt},
                       {"drag", &QuadrotorDynamicsConfig::drag}});
              });
+
+    m.def(
+        "quadrotor_torques",
+        [](const QuadrotorDynamicsConfig &config, const std::vector<real_t> &w)
+        { return quadrotor_torques(config, rotor_vector(w)); },
+        py::arg("config"), py::arg("rotor_speeds"),
+        "Body torques [N m] about x, y, z (FRD) of the rotors at the speeds [rad/s]");
 
     py::class_<QuadrotorDynamics>(
         m, "QuadrotorDynamics",

@@ -10,12 +10,12 @@ from bitsim.control import (
     MissionPhase, MissionWaypoint, PIDController, QPStatus, QuadrotorFlightController, RCCommand,
     Runway, discretise, dlqr, lqr, quadrotor_mixer)
 from bitsim.dynamics import (FixedWingDynamics, FixedWingParameters, QuadrotorDynamics,
-                             QuadrotorDynamicsConfig, fw)
+                             QuadrotorDynamicsConfig, QuadrotorLayout, fw, quadrotor_torques)
 
 
-def quadrotor_config():
+def quadrotor_config(layout=QuadrotorLayout.PLUS):
     return QuadrotorDynamicsConfig(mass=0.468, l=0.225, k_1=2.980e-6, k_2=1.140e-7, Jx=4.856e-3,
-                                   Jy=4.856e-3, Jz=8.801e-3, dt=0.001, drag=0.25)
+                                   Jy=4.856e-3, Jz=8.801e-3, dt=0.001, drag=0.25, layout=layout)
 
 
 def test_pid_drives_a_first_order_plant_to_the_target():
@@ -111,3 +111,16 @@ def test_mission_takes_off_flies_the_route_and_lands():
     assert phases[-1] == MissionPhase.STOPPED
     assert MissionPhase.FLARE in phases
     assert mission.touchdown is not None and abs(mission.touchdown.across) < 1.0
+
+
+def test_x_layout_mixer_inverts_the_torques_and_flies():
+    c = quadrotor_config(QuadrotorLayout.X)
+    tau = np.array([0.01, -0.02, 0.003])
+    w = quadrotor_mixer(c, 5.0, tau, 2000.0)
+    np.testing.assert_allclose(quadrotor_torques(c, w), tau, atol=1.0e-12)
+    q = QuadrotorDynamics(c)
+    fc = QuadrotorFlightController(c)
+    stick = RCCommand(throttle=fc.hover_throttle, roll=0.5, pitch=0.5, armed=True)
+    for _ in range(1000):
+        q.integrate(fc.rotor_speeds(stick, q))
+    assert q.position[0] > 0.1 and q.position[1] > 0.1  # ahead and to the right
