@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.9.0](https://github.com/pockerman/bitsim/compare/v5.8.0...v5.9.0) (2026-12-06)
+
+
+### Features
+
+* **dynamics:** X layout for the quadrotor, with PX4's rotor numbering ([#288](https://github.com/pockerman/bitsim/issues/288)) ([35c6c4f](https://github.com/pockerman/bitsim/commit/35c6c4f66d9fc16411c0b4214a37462aa51356d9))
+* **python:** Python bindings of bitsim's core with pybind11 ([#287](https://github.com/pockerman/bitsim/issues/287)) ([5663932](https://github.com/pockerman/bitsim/commit/5663932328edd164887a0339a387ebfa40e9881d))
+
 ## [5.8.0](https://github.com/pockerman/bitsim/compare/v5.7.0...v5.8.0) (2026-12-06)
 
 
