@@ -1,6 +1,10 @@
 #ifndef BITSIM_NETWORK_MQTT_PUBLISHER_H
 #define BITSIM_NETWORK_MQTT_PUBLISHER_H
 
+#include "bitsim/bitsim_config.h"
+
+#ifdef BITSIM_MQTT
+
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 
@@ -50,4 +54,5 @@ class MqttPublisher
 } // namespace network
 } // namespace bitsim
 
+#endif
 #endif // BITSIM_NETWORK_MQTT_PUBLISHER_H

@@ -1,3 +1,7 @@
+#include "bitsim/bitsim_config.h"
+
+#ifdef BITSIM_MQTT
+
 //
 // Created by alex on 11/23/25.
 //
@@ -82,3 +86,5 @@ void MqttSubscriber::publish(const nlohmann::json &payload, int_t qos, bool reta
 
 } // namespace network
 } // namespace bitsim
+
+#endif

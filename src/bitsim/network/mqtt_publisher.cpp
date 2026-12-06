@@ -1,3 +1,7 @@
+#include "bitsim/bitsim_config.h"
+
+#ifdef BITSIM_MQTT
+
 #include "bitsim/network/mqtt_publisher.h"
 
 #include <mqtt/message.h>
@@ -51,3 +55,5 @@ void MqttPublisher::publish(const nlohmann::json &payload, int_t qos, bool retai
 
 } // namespace network
 } // namespace bitsim
+
+#endif
