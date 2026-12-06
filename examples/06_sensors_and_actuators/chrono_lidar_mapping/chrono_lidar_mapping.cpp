@@ -10,7 +10,9 @@
 // Theta* on the known warehouse, and receives the lidar's scans as the robot's sensor manager
 // reads them. The maps are written as pictures.
 //
-// Usage: chrono_lidar_mapping [--time-limit s] [--frames dir]
+// Usage: chrono_lidar_mapping [--render] [--time-limit s] [--frames dir]
+//
+// --render shows the warehouse in a window, in real time, with the tour and the lidar's last scan.
 
 #include "bitsim/bitsim_config.h"
 
@@ -32,6 +34,13 @@
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
 
+#ifdef BITSIM_IRRLICHT
+#include "bitsim/utils/render/irrlicht_scene.h"
+#include "bitsim/utils/render/irrlicht_utils.h"
+
+#include <chrono_irrlicht/ChVisualSystemIrrlicht.h>
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -42,6 +51,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -87,6 +97,7 @@ struct Options
 {
     real_t time_limit{std::numeric_limits<real_t>::infinity()};
     std::string frames_dir;
+    bool render{false};
 };
 
 // The warehouse in Chrono: a floor, the four outer walls, the shelves and the inner wall
@@ -95,12 +106,14 @@ void build_warehouse(chrono::ChSystemNSC &system, const BoxWorld &world)
     auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
     material->SetFriction(0.8f);
 
+    chrono::ChColor colour(0.85f, 0.85f, 0.8f);
     auto add_box = [&](real_t x0, real_t y0, real_t x1, real_t y1, real_t z0, real_t z1)
     {
         auto box = chrono_types::make_shared<chrono::ChBodyEasyBox>(x1 - x0, y1 - y0, z1 - z0,
                                                                     1000.0, true, true, material);
         box->SetPos(chrono::ChVector3d((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0));
         box->SetFixed(true);
+        box->GetVisualShape(0)->SetColor(colour);
         system.Add(box);
     };
 
@@ -108,10 +121,12 @@ void build_warehouse(chrono::ChSystemNSC &system, const BoxWorld &world)
     const real_t h = world.height();
     const real_t t = WALL_THICKNESS;
     add_box(-1.0, -1.0, w + 1.0, h + 1.0, -0.1, 0.0); // the floor
+    colour = chrono::ChColor(0.55f, 0.55f, 0.6f);     // the walls
     add_box(-t, -t, w + t, 0.0, 0.0, WALL_HEIGHT);
     add_box(-t, h, w + t, h + t, 0.0, WALL_HEIGHT);
     add_box(-t, 0.0, 0.0, h, 0.0, WALL_HEIGHT);
     add_box(w, 0.0, w + t, h, 0.0, WALL_HEIGHT);
+    colour = chrono::ChColor(0.9f, 0.55f, 0.2f); // the shelves and the inner wall
     for (const auto &b : world.obstacles())
     {
         add_box(b.x0, b.y0, b.x1, b.y1, 0.0, WALL_HEIGHT);
@@ -384,6 +399,76 @@ Score score(const ProbabilityGrid &map, const BoxWorld &world)
     return s;
 }
 
+#ifdef BITSIM_IRRLICHT
+// The warehouse in a window: the tour on the floor, and a ray to every second beam of the lidar's
+// last scan that struck something
+class Window
+{
+  public:
+    Window(chrono::ChSystemNSC &system, const std::vector<Point> &route) : route_(route)
+    {
+        vis_.AttachSystem(&system);
+        vis_.SetWindowSize(1280, 800);
+        vis_.SetWindowTitle("bitsim: mapping a warehouse with a lidar");
+        vis_.SetCameraVertical(chrono::CameraVerticalDir::Z);
+        vis_.Initialize();
+        vis_.AddCamera({4.0, -2.6, 6.2}, {4.0, 2.2, 0.0});
+        // A soft light: the typical lights wash the colours out
+        vis_.AddLightDirectional(60.0, 60.0, chrono::ChColor(0.45f, 0.45f, 0.45f),
+                                 chrono::ChColor(0.05f, 0.05f, 0.05f),
+                                 chrono::ChColor(0.55f, 0.55f, 0.55f));
+    }
+
+    // Returns false once the window is closed
+    bool show(real_t t, const CHRONO_DiffDriveRobot &robot,
+              const bitsim::sensors::LidarSensor &lidar, uint_t n_scans)
+    {
+        if (!vis_.Run())
+        {
+            return false;
+        }
+        vis_.BeginScene();
+        vis_.Render();
+
+        for (uint_t i = 1; i < route_.size(); ++i)
+        {
+            bitsim::utils::render::irr_draw_line(
+                vis_, chrono::ChVector3d(route_[i - 1][0], route_[i - 1][1], 0.01),
+                chrono::ChVector3d(route_[i][0], route_[i][1], 0.01),
+                chrono::ChColor(0.8f, 0.1f, 0.1f));
+        }
+
+        const auto &backend = *lidar.lidar_backend();
+        const auto &ranges = lidar.last_read_values();
+        const auto &frame = robot.get_chassis()->GetFrameRefToAbs();
+        const auto &p = backend.position();
+        const auto start = frame.TransformPointLocalToParent(chrono::ChVector3d(p[0], p[1], p[2]));
+        for (uint_t i = 0; i < ranges.size(); i += 2)
+        {
+            if (!backend.is_valid(ranges[i]) || ranges[i] >= backend.max_range())
+            {
+                continue;
+            }
+            const real_t a = backend.angle(i);
+            const auto dir = frame.TransformDirectionLocalToParent(
+                chrono::ChVector3d(std::cos(a), std::sin(a), 0.0));
+            bitsim::utils::render::irr_draw_line(vis_, start, start + dir * ranges[i],
+                                                 chrono::ChColor(0.1f, 0.75f, 0.2f), 1.0);
+        }
+
+        std::ostringstream text;
+        text << std::fixed << std::setprecision(1) << "t " << t << " s    scans " << n_scans;
+        bitsim::utils::render::draw_status_bar(vis_, text.str());
+        vis_.EndScene();
+        return true;
+    }
+
+  private:
+    const std::vector<Point> &route_;
+    chrono::irrlicht::ChVisualSystemIrrlicht vis_;
+};
+#endif
+
 int run(const Options &options)
 {
     const BoxWorld world = BoxWorld::warehouse();
@@ -454,13 +539,26 @@ int run(const Options &options)
 
     MappingApp app(route, true_pose, odometry_pose, lidar, lidar_offset, truth_map, odometry_map);
 
-    bitsim::runtime::SimulationClock clock(STEP_SIZE,
-                                           [&](real_t dt)
-                                           {
-                                               robot.update(dt);
-                                               system.DoStepDynamics(dt);
-                                           });
+    bitsim::runtime::SimulationClock clock(
+        STEP_SIZE,
+        [&](real_t dt)
+        {
+            robot.update(dt);
+            system.DoStepDynamics(dt);
+        },
+        options.render ? 1.0 : 0.0);
     bitsim::runtime::DiffDriveRunner runner(clock, robot);
+
+#ifdef BITSIM_IRRLICHT
+    // The visual system takes in the shapes of the bodies when it starts: all are there by now
+    std::optional<Window> window;
+    if (options.render)
+    {
+        window.emplace(system, route);
+        runner.add_observer([&](real_t t, bitsim::runtime::DiffDriveIO &)
+                            { return window->show(t, robot, *lidar, app.n_scans()); });
+    }
+#endif
 
     real_t next_frame = 0.0;
     uint_t n_frames = 0;
@@ -543,7 +641,15 @@ int main(int argc, char **argv)
                 }
                 return argv[++i];
             };
-            if (arg == "--time-limit")
+            if (arg == "--render")
+            {
+#ifdef BITSIM_IRRLICHT
+                options.render = true;
+#else
+                throw std::invalid_argument("--render needs bitsim built with Irrlicht");
+#endif
+            }
+            else if (arg == "--time-limit")
             {
                 options.time_limit = std::stod(value());
             }
@@ -561,7 +667,7 @@ int main(int argc, char **argv)
     catch (const std::exception &e)
     {
         std::cerr << "Error: " << e.what() << "\n\nUsage: " << argv[0]
-                  << " [--time-limit s] [--frames dir]" << std::endl;
+                  << " [--render] [--time-limit s] [--frames dir]" << std::endl;
         return 1;
     }
 }

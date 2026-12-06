@@ -79,9 +79,17 @@ return, so the scan read at the very start adds nothing to the maps.
 
 @code{.sh}
 ./chrono_lidar_mapping                  # the whole tour, about 70 s of simulated time
+./chrono_lidar_mapping --render         # watch it in a window, in real time
 ./chrono_lidar_mapping --time-limit 10  # the first 10 s
 ./chrono_lidar_mapping --frames frames  # also a picture of the map every second
 @endcode
+
+`--render` needs bitsim built with Irrlicht. The window shows the warehouse, the tour in red on the
+floor, and a green ray to every second beam of the lidar's last scan that struck something. The
+mouse moves the camera, and closing the window ends the run. The simulation is paced to real time,
+or runs as fast as the computer can when that is slower; the maps come out the same either way.
+
+![The warehouse in the window: the tour in red, the lidar's last scan in green](chrono_lidar_mapping_window.png)
 
 ## Output
 
