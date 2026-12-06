@@ -18,14 +18,27 @@ RealVec quadrotor_mixer(const dynamics::QuadrotorDynamicsConfig &config, real_t 
     const real_t l = config.l;
 
     const real_t base = thrust / (4.0 * k1);
-    const real_t roll = tau[0] / (2.0 * l * k1);
-    const real_t pitch = tau[1] / (2.0 * l * k1);
     const real_t yaw = tau[2] / (4.0 * k2);
 
     const real_t s_max = max_rotor_speed * max_rotor_speed;
     const auto speed = [s_max](real_t s) { return std::sqrt(std::clamp(s, 0.0, s_max)); };
 
     RealVec w(4);
+    if (config.layout == dynamics::QuadrotorLayout::X)
+    {
+        // the inverse of quadrotor_torques for X: rotors on the diagonals, d = l / sqrt(2)
+        const real_t d = l / std::sqrt(2.0);
+        const real_t roll = tau[0] / (4.0 * d * k1);
+        const real_t pitch = tau[1] / (4.0 * d * k1);
+        w[0] = speed(base - roll + pitch + yaw); // front-right
+        w[1] = speed(base + roll - pitch + yaw); // rear-left
+        w[2] = speed(base + roll + pitch - yaw); // front-left
+        w[3] = speed(base - roll - pitch - yaw); // rear-right
+        return w;
+    }
+
+    const real_t roll = tau[0] / (2.0 * l * k1);
+    const real_t pitch = tau[1] / (2.0 * l * k1);
     w[0] = speed(base + pitch + yaw); // front
     w[1] = speed(base - roll - yaw);  // right
     w[2] = speed(base - pitch + yaw); // back

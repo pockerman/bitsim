@@ -105,6 +105,62 @@ TEST(TestQuadrotorMixer, ClampsTheRotorSpeeds)
     EXPECT_LE(w[3], 700.0);
 }
 
+TEST(TestQuadrotorMixer, XLayoutGivesTheThrustAndTheTorques)
+{
+    auto config = make_config();
+    config.layout = bitsim::dynamics::QuadrotorLayout::X;
+    const RealColVec3d tau(0.01, -0.02, 0.003);
+    const RealVec w = bitsim::control::quadrotor_mixer(config, 5.0, tau, 2000.0);
+    const RealVec s = w.cwiseProduct(w);
+    EXPECT_NEAR(config.k_1 * s.sum(), 5.0, 1.0e-9);
+    const RealColVec3d back = bitsim::dynamics::quadrotor_torques(config, w);
+    EXPECT_NEAR((back - tau).norm(), 0.0, 1.0e-9);
+}
+
+TEST(TestQuadrotorMixer, XLayoutTorquesFollowTheRotorPositions)
+{
+    // PX4 numbering in FRD: 1 front-right, 2 rear-left, 3 front-left, 4 rear-right
+    auto config = make_config();
+    config.layout = bitsim::dynamics::QuadrotorLayout::X;
+    const real_t d = config.l / std::sqrt(2.0);
+    const std::array<std::array<real_t, 2>, 4> xy{{{d, d}, {-d, -d}, {d, -d}, {-d, d}}};
+    const std::array<real_t, 4> spin{1.0, 1.0, -1.0, -1.0}; // +1: counter-clockwise from above
+    RealVec w(4);
+    w << 500.0, 600.0, 700.0, 800.0;
+    RealColVec3d expected = RealColVec3d::Zero();
+    for (int i = 0; i < 4; ++i)
+    {
+        const real_t thrust = config.k_1 * w[i] * w[i];
+        // r x F with F = (0, 0, -thrust): (-y T, x T, 0)
+        expected[0] += -xy[i][1] * thrust;
+        expected[1] += xy[i][0] * thrust;
+        expected[2] += spin[i] * config.k_2 * w[i] * w[i];
+    }
+    const RealColVec3d tau = bitsim::dynamics::quadrotor_torques(config, w);
+    EXPECT_NEAR((tau - expected).norm(), 0.0, 1.0e-12);
+}
+
+TEST(TestQuadrotorFlightController, FliesAnXQuadrotorTheSameWay)
+{
+    auto config = make_config();
+    config.layout = bitsim::dynamics::QuadrotorLayout::X;
+    auto state = level_state();
+    QuadrotorDynamics quadrotor(config, state);
+    const QuadrotorFlightController controller(config);
+
+    fly(quadrotor, controller, hover(controller), 2.0);
+    EXPECT_NEAR(quadrotor.get_position().norm(), 0.0, 1.0e-9);
+
+    RCCommand command = hover(controller);
+    command.roll = 0.5;
+    command.pitch = 0.5;
+    fly(quadrotor, controller, command, 1.0);
+    EXPECT_NEAR(quadrotor.phi(), 0.5 * controller.parameters().max_tilt, 0.01);
+    EXPECT_NEAR(quadrotor.theta(), -0.5 * controller.parameters().max_tilt, 0.01);
+    EXPECT_GT(quadrotor.get_position()[0], 0.1); // ahead
+    EXPECT_GT(quadrotor.get_position()[1], 0.1); // and to the right
+}
+
 TEST(TestSIMRCLink, FailsafeBeforeTheFirstCommandAndAfterTheTimeout)
 {
     SIM_RCLink link(0.5);

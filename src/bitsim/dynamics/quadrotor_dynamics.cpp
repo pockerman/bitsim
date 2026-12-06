@@ -113,12 +113,38 @@ void QuadrotorDynamics::update_rotation_matrix_()
     rotation_mat_(2, 2) = c_phi * c_theta;
 }
 
+RealColVec3d quadrotor_torques(const QuadrotorDynamicsConfig &config, const RealVec &motor_w)
+{
+    const real_t s1 = bitsim::maths::sqr(motor_w[0]);
+    const real_t s2 = bitsim::maths::sqr(motor_w[1]);
+    const real_t s3 = bitsim::maths::sqr(motor_w[2]);
+    const real_t s4 = bitsim::maths::sqr(motor_w[3]);
+    const real_t k_1 = config.k_1;
+    const real_t k_2 = config.k_2;
+
+    RealColVec3d tau;
+    if (config.layout == QuadrotorLayout::X)
+    {
+        // rotor i at (x_i, y_i) pushes up, -z in FRD: tau_x = -sum y_i T_i, tau_y = sum x_i T_i
+        const real_t d = config.l / std::sqrt(2.0);
+        tau[0] = d * k_1 * (-s1 + s2 + s3 - s4);
+        tau[1] = d * k_1 * (s1 - s2 + s3 - s4);
+        tau[2] = k_2 * (s1 + s2 - s3 - s4);
+    }
+    else
+    {
+        // tau_phi = l*K_T*((omeag_4)^2 - (omeag_2)^2), tau_theta = l*K_T*((omeag_1)^2 -
+        // (omeag_3)^2), tau_psi = Kd((omega_1)^2 - (omega_2)^2 + (omega_3)^2 - (omega_4)^2)
+        tau[0] = config.l * k_1 * (s4 - s2);
+        tau[1] = config.l * k_1 * (s1 - s3);
+        tau[2] = k_2 * (s1 - s2 + s3 - s4);
+    }
+    return tau;
+}
+
 void QuadrotorDynamics::rotational_dynamics(const RealVec &motor_w)
 {
 
-    const auto l = config_.l;
-    const auto k_1 = config_.k_1;
-    const auto k_2 = config_.k_2;
     const auto dt = config_.dt;
 
     RealColVec3d old_omega = get_angular_velocity_from_state_();
@@ -136,21 +162,9 @@ void QuadrotorDynamics::rotational_dynamics(const RealVec &motor_w)
     omega_cross_h[1] = ((Jz - Jx) / Jy) * p * r;
     omega_cross_h[2] = ((Jx - Jy) / Jz) * p * q;
 
-    // the torque vector
-    RealColVec3d tau = RealColVec3d::Zero(3);
-
-    // tau_phi = l*K_T*((omeag_4)^2 - (omeag_2)^2)
-    tau[0] = l * k_1 * (bitsim::maths::sqr(motor_w[3]) - bitsim::maths::sqr(motor_w[1]));
-    tau[0] *= 1.0 / Jx;
-
-    // tau_theta = l*K_T*((omeag_1)^2 - (omeag_3)^2)
-    tau[1] = l * k_1 * (bitsim::maths::sqr(motor_w[0]) - bitsim::maths::sqr(motor_w[2]));
-    tau[1] *= 1.0 / Jy;
-
-    // tau_psi = Kd((omega_1)^2 - (omega_2)^2 + (omega_3)^2 - (omega_4)^2)
-    tau[2] = k_2 * (bitsim::maths::sqr(motor_w[0]) - bitsim::maths::sqr(motor_w[1]) +
-                    bitsim::maths::sqr(motor_w[2]) - bitsim::maths::sqr(motor_w[3]));
-    tau[2] *= 1.0 / Jz;
+    // the angular accelerations the rotors give
+    const RealColVec3d torques = quadrotor_torques(config_, motor_w);
+    const RealColVec3d tau(torques[0] / Jx, torques[1] / Jy, torques[2] / Jz);
 
     // Euler's equations, J dw/dt = -w x (J w) + tau, one explicit Euler step
     RealColVec3d omega = old_omega + dt * (omega_cross_h + tau);

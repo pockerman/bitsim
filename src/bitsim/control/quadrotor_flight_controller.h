@@ -12,14 +12,24 @@ namespace control
 
 ///
 /// @ingroup bitsim_control
-/// @brief The rotor speeds [rad/s] of a plus quadrotor (see dynamics::QuadrotorDynamics) that give
-/// the thrust T [N] and the torques tau [N m] about the body's x, y and z axes.
+/// @brief The rotor speeds [rad/s] of a quadrotor (see dynamics::QuadrotorDynamics) that give
+/// the thrust T [N] and the torques tau [N m] about the body's x, y and z axes: the inverse of
+/// dynamics::quadrotor_torques for the config's layout.
 ///
-/// The thrust and torques are linear in the squares of the speeds, \f$s_i = \omega_i^2\f$:
+/// The thrust and torques are linear in the squares of the speeds, \f$s_i = \omega_i^2\f$. For
+/// the plus layout
 ///
 /// \f[
 /// s_{1,3} = \frac{T}{4k_1} \pm \frac{\tau_\theta}{2lk_1} + \frac{\tau_\psi}{4k_2}, \qquad
 /// s_{2,4} = \frac{T}{4k_1} \mp \frac{\tau_\phi}{2lk_1} - \frac{\tau_\psi}{4k_2}
+/// \f]
+///
+/// and for the X layout, with the rotors at \f$d = l/\sqrt 2\f$ along x and y, \f$a = T/4k_1\f$,
+/// \f$r = \tau_\phi/4dk_1\f$, \f$p = \tau_\theta/4dk_1\f$ and \f$y = \tau_\psi/4k_2\f$,
+///
+/// \f[
+/// s_1 = a - r + p + y, \quad s_2 = a + r - p + y, \quad s_3 = a + r + p - y, \quad
+/// s_4 = a - r - p - y
 /// \f]
 ///
 /// Each \f$s_i\f$ is clamped to \f$[0, \omega_{max}^2]\f$: a rotor cannot push down, nor spin
