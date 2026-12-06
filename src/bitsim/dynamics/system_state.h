@@ -411,7 +411,7 @@ template <int dim> template <typename Container> void SysState<dim>::set(const C
             std::to_string(dim));
     }
 
-    uint counter = 0;
+    uint_t counter = 0;
     std::for_each(values_.begin(), values_.end(),
                   [&](auto &arg) { arg.second = container[counter++]; });
 }
