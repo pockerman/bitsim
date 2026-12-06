@@ -2,6 +2,10 @@
 // Created by alex on 11/23/25.
 //
 
+#include "bitsim/bitsim_config.h"
+
+#ifdef BITSIM_OPENCV
+
 #include "camera.h"
 #include <boost/beast/core/detail/base64.hpp>
 #include <vector>
@@ -38,3 +42,5 @@ std::optional<CameraMessage> CameraMessage::parse(const std::string &base64jpeg)
 
 } // namespace sensors
 } // namespace bitsim
+
+#endif

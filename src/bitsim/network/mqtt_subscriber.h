@@ -5,6 +5,10 @@
 #ifndef BITSIM_NETWORK_MQTT_SUBSCRIBER_H
 #define BITSIM_NETWORK_MQTT_SUBSCRIBER_H
 
+#include "bitsim/bitsim_config.h"
+
+#ifdef BITSIM_MQTT
+
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/utils/concurrency/concurrent_queue.h"
@@ -65,4 +69,5 @@ class MqttSubscriber : public virtual mqtt::callback
 } // namespace network
 } // namespace bitsim
 
+#endif
 #endif // BITSIM_NETWORK_MQTT_SUBSCRIBER_H
