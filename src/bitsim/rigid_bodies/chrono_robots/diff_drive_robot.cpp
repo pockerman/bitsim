@@ -6,6 +6,7 @@
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
+#include "bitsim/sensors/lidar_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
 
 #include <chrono/collision/ChCollisionShapeSphere.h>
@@ -203,6 +204,21 @@ std::shared_ptr<sensors::SensorBase> build_imu(const json &j, std::shared_ptr<ch
     return sensor;
 }
 
+// A 2D lidar, drawn as a puck at frame_pos
+std::shared_ptr<sensors::SensorBase> build_lidar(const json &j,
+                                                 std::shared_ptr<chrono::ChBody> body)
+{
+    auto sensor = sensors::LidarSensor::create(j.at("backend").get<std::string>(),
+                                               j.value("name", consts::INVALID_STR));
+    auto backend = sensor->lidar_backend();
+    backend->load(j);
+    backend->set_chrono_body(body);
+    backend->add_visual_shape(visual_properties(j));
+
+    sensor->init();
+    return sensor;
+}
+
 // The type of the camera entries
 const std::string CAMERA_TYPE = "downward-camera";
 
@@ -227,6 +243,7 @@ std::unordered_map<std::string, SensorFactory> &sensor_factories()
         {"ultrasonic-range", build_ultrasonic_range},
         {"infrared-array", build_infrared_array},
         {"imu", build_imu},
+        {"lidar", build_lidar},
 #ifdef BITSIM_OPENCV
         {CAMERA_TYPE, build_downward_camera},
 #endif
@@ -281,6 +298,7 @@ void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
     rear_sonar_.reset();
     line_sensor_.reset();
     imu_.reset();
+    lidar_.reset();
 #ifdef BITSIM_OPENCV
     camera_.reset();
 #endif
@@ -336,6 +354,10 @@ void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
         else if (key == "imu")
         {
             imu_ = std::dynamic_pointer_cast<sensors::IMUSensor>(sensor);
+        }
+        else if (key == "lidar")
+        {
+            lidar_ = std::dynamic_pointer_cast<sensors::LidarSensor>(sensor);
         }
 #ifdef BITSIM_OPENCV
         else if (key == "front-camera")

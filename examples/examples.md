@@ -51,6 +51,7 @@ What a robot measures with, and what it moves with.
 
 - \ref bitsim_example_chrono_ultrasonic_sensor
 - \ref bitsim_example_sensor_manager
+- \ref bitsim_example_chrono_lidar_mapping
 - \ref bitsim_example_bldc_motor
 
 ## 7. Simulation {#bitsim_examples_simulation}

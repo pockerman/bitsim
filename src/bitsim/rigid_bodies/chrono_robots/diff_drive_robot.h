@@ -15,6 +15,7 @@
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
+#include "bitsim/sensors/lidar_sensor.h"
 #include "bitsim/sensors/sensor_base.h"
 #include "bitsim/sensors/sensor_manager.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
@@ -95,6 +96,7 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveIO
     /// - `ultrasonic-range`, an ultrasonic range sensor, sensors::UltrasonicSensor
     /// - `infrared-array`, infrared elements that look at the floor, sensors::InfraredSensor
     /// - `imu`, an accelerometer and a gyroscope, sensors::IMUSensor
+    /// - `lidar`, a 2D scanning lidar, sensors::LidarSensor
     /// - `downward-camera`, a camera that looks down at the floor ahead, sensors::DownwardCamera,
     ///   when bitsim is built with OpenCV; without it these entries are left out
     ///
@@ -102,7 +104,8 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveIO
     /// sonar on each side; each is found by its name with get() or get<T>(). The sensors with the
     /// keys `front-sonar`, `rear-sonar`, `line-sensor` and `imu` are also the robot's
     /// get_sonar(), get_rear_sonar(), get_line_sensor() and get_imu(), and an entry with one of
-    /// these keys may leave out its type. The `front-camera` is the robot's get_camera().
+    /// these keys may leave out its type. The `front-camera` is the robot's get_camera(), and the
+    /// `lidar` its get_lidar().
     ///
     /// The `update_rate` of an entry, in Hz, is how often update() reads the sensor.
     ///
@@ -172,6 +175,11 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveIO
         ///
         std::shared_ptr<sensors::IMUSensor> imu() const noexcept { return imu_; }
 
+        ///
+        /// @return The lidar of the robot file, or null if it has none
+        ///
+        std::shared_ptr<sensors::LidarSensor> lidar() const noexcept { return lidar_; }
+
 #ifdef BITSIM_OPENCV
         ///
         /// @return The front-camera of the robot file, or null if it has none
@@ -184,6 +192,7 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveIO
         std::shared_ptr<sensors::UltrasonicSensor> rear_sonar_;
         std::shared_ptr<sensors::InfraredSensor> line_sensor_;
         std::shared_ptr<sensors::IMUSensor> imu_;
+        std::shared_ptr<sensors::LidarSensor> lidar_;
 #ifdef BITSIM_OPENCV
         std::shared_ptr<sensors::DownwardCamera> camera_;
 #endif
@@ -328,6 +337,14 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveIO
     /// robot file. Null if the robot has none
     ///
     std::shared_ptr<sensors::IMUSensor> get_imu() const noexcept { return sensor_manager_.imu(); }
+
+    ///
+    /// @return The 2D lidar, the lidar of the robot file. Null if the robot has none
+    ///
+    std::shared_ptr<sensors::LidarSensor> get_lidar() const noexcept
+    {
+        return sensor_manager_.lidar();
+    }
 
     ///
     /// @brief Set the floor that a simulated line-sensor looks at
