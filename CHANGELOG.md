@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.6.1](https://github.com/pockerman/bitsim/compare/v5.6.0...v5.6.1) (2026-12-05)
+
+
+### Documentation
+
+* robot applications and the ROS 2 bridge in the README ([#280](https://github.com/pockerman/bitsim/issues/280)) ([197dba6](https://github.com/pockerman/bitsim/commit/197dba6e295cb5ab314f591ff780cc9dd59055c7))
+
 ## [5.6.0](https://github.com/pockerman/bitsim/compare/v5.5.0...v5.6.0) (2026-12-05)
 
 
