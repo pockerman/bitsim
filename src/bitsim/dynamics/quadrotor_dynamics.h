@@ -9,6 +9,25 @@
 namespace bitsim::dynamics
 {
 
+///
+/// \brief Where the rotors are. The body frame is FRD: x forward, y right, z down.
+///
+/// PLUS: rotor 1 front, 2 right, 3 back, 4 left, at the arm length l from the centre. Seen from
+/// above, rotors 1 and 3 spin counter-clockwise, 2 and 4 clockwise.
+///
+/// X: the PX4 numbering, rotor 1 front-right, 2 rear-left, 3 front-left, 4 rear-right, at l from
+/// the centre on the diagonals. Seen from above, rotors 1 and 2 spin counter-clockwise, 3 and 4
+/// clockwise.
+///
+/// A propeller that spins counter-clockwise seen from above turns the body the other way, a
+/// positive yaw (to the right) in FRD.
+///
+enum class QuadrotorLayout
+{
+    PLUS,
+    X
+};
+
 struct QuadrotorDynamicsConfig
 {
     ///
@@ -43,6 +62,11 @@ struct QuadrotorDynamicsConfig
     /// calculating torques
     ///
     real_t k_2;
+
+    ///
+    /// \brief Where the rotors are, see QuadrotorLayout
+    ///
+    QuadrotorLayout layout{QuadrotorLayout::PLUS};
 
     ///
     /// \brief Linear air drag [kg/s]: a force of -drag * v on the body. 0, the default, leaves it
@@ -129,6 +153,12 @@ struct QuadrotorDynamicsConfig
 /// pitch of 90 degrees. integrate() takes one semi-implicit Euler step of dt: the velocities
 /// first, then the angles and the position with the new velocities.
 ///
+///
+/// \brief The body torques [N m], about x, y and z of the FRD body frame, of the rotors spinning
+/// at motor_w [rad/s]: k_1 w^2 thrust each, k_2 w^2 drag torque each, laid out as config.layout
+///
+RealColVec3d quadrotor_torques(const QuadrotorDynamicsConfig &config, const RealVec &motor_w);
+
 class QuadrotorDynamics
     : public MotionModelDynamicsBase<SysState<12>, DynamicsMatrixDescriptor, RealVec>
 {
