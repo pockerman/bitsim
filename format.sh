@@ -18,6 +18,7 @@ fi
 mapfile -t files < <(
     find src -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \) ! -path "*/extern/*"
     find examples -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \)
+    find python/src -type f \( -name "*.cpp" -o -name "*.h" \)
 )
 
 if [ "${1:-}" = "--check" ]; then

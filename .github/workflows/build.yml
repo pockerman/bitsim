@@ -45,6 +45,29 @@ jobs:
       - name: Check the install
         run: ./ci/check_install.sh build
 
+  python:
+    # The Python module: pip install . builds the core of bitsim, without Chrono,
+    # OpenCV or MQTT, into it. Only the core's dependencies are installed, so
+    # this also checks that the core builds without the others
+    name: Python
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: >
+          sudo apt-get update &&
+          sudo apt-get install -y build-essential cmake libboost-dev libeigen3-dev
+          libspdlog-dev python3-venv
+
+      - name: Build and install
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install ".[test]"
+
+      - name: Test
+        run: .venv/bin/python -m pytest python/tests
+
   docs:
     # The example and doc pages that the documentation site, bitsim_bitrl_docs,
     # pulls in from here

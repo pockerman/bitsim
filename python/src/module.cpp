@@ -1,0 +1,19 @@
+// The Python module bitsim._bitsim. The package bitsim re-exports its submodules as
+// bitsim.dynamics, bitsim.control and so on
+#include "common.h"
+
+PYBIND11_MODULE(_bitsim, m)
+{
+    namespace bp = bitsim::python;
+    m.doc() = "pybind11 bindings of bitsim's core: dynamics, control, estimation, planning, "
+              "trajectories and actuators";
+    m.attr("__version__") = BITSIM_PYTHON_VERSION;
+
+    bp::bind_dynamics(m.def_submodule("dynamics", "Motion models of robots and aircraft"));
+    bp::bind_control(m.def_submodule("control", "Controllers: PID, LQR, MPC, flight control"));
+    bp::bind_trajectory(m.def_submodule("trajectory", "Time scaling and track shapes"));
+    bp::bind_estimation(
+        m.def_submodule("estimation", "State estimation: odometry, EKFs, EKF-SLAM"));
+    bp::bind_planning(m.def_submodule("planning", "Grids, graph search, RRT, potential fields"));
+    bp::bind_actuators(m.def_submodule("actuators", "DC and BLDC motors"));
+}

@@ -5,6 +5,10 @@
 #ifndef BITSIM_SENSORS_MESSAGES_CAMERA_H
 #define BITSIM_SENSORS_MESSAGES_CAMERA_H
 
+#include "bitsim/bitsim_config.h"
+
+#ifdef BITSIM_OPENCV
+
 #include <opencv2/opencv.hpp>
 #include <optional>
 #include <string>
@@ -21,4 +25,5 @@ struct CameraMessage
 } // namespace sensors
 } // namespace bitsim
 
+#endif
 #endif // BITSIM_SENSORS_MESSAGES_CAMERA_H

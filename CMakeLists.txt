@@ -41,6 +41,18 @@ OPTION(BITSIM_LOG "Log various messages from the library" ON)
 OPTION(BITSIM_IRRLICHT "Use Irrlicht for visualization. Requires ENABLE_CHRONO" ON)
 OPTION(BITSIM_WERROR "Treat compiler warnings as errors in Debug builds" OFF)
 OPTION(BITSIM_SANITIZE "Build bitsim, its tests and examples with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+OPTION(BITSIM_PYTHON "Build the Python module (python/), with pybind11" OFF)
+
+# pip install . builds the Python module with scikit-build-core, which sets SKBUILD: the core of
+# bitsim, without Chrono, OpenCV or MQTT, linked statically into the module
+IF(SKBUILD)
+	SET(BITSIM_PYTHON ON)
+	SET(ENABLE_EXAMPLES OFF)
+	SET(ENABLE_TESTS OFF)
+	SET(ENABLE_CHRONO OFF)
+	SET(ENABLE_OPENCV OFF)
+	SET(ENABLE_MQTT OFF)
+ENDIF()
 
 IF(NOT ENABLE_CHRONO)
 	SET(BITSIM_IRRLICHT OFF)
@@ -172,7 +184,12 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/utils/render/*.cpp
    )
 
-ADD_LIBRARY(bitsimlib SHARED ${SRCS})
+# Static for the Python module, which then carries all of bitsim that it uses
+IF(BITSIM_PYTHON)
+	ADD_LIBRARY(bitsimlib STATIC ${SRCS})
+ELSE()
+	ADD_LIBRARY(bitsimlib SHARED ${SRCS})
+ENDIF()
 
 # The files that use Eigen's sparse matrices keep the Eigen code they instantiate inside bitsim:
 # shared, it would replace the same code in Chrono, which may be compiled with other vector
@@ -239,6 +256,9 @@ ENDIF()
 
 SET(BITSIM_CMAKE_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/bitsim)
 
+# A wheel holds only the Python module
+IF(NOT SKBUILD)
+
 INSTALL(TARGETS bitsimlib EXPORT bitsimTargets
 	LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 	ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -275,6 +295,11 @@ INSTALL(FILES
 	${PROJECT_BINARY_DIR}/bitsimConfig.cmake
 	${PROJECT_BINARY_DIR}/bitsimConfigVersion.cmake
 	DESTINATION ${BITSIM_CMAKE_INSTALL_DIR})
+ENDIF()
+
+IF(BITSIM_PYTHON)
+	ADD_SUBDIRECTORY(python)
+ENDIF()
 
 IF(ENABLE_TESTS)
 	# Before the examples, which add smoke tests of their own

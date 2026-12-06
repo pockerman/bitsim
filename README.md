@@ -101,9 +101,16 @@ Irrlicht takes 1 to 1.5 GB to compile, so on a machine with 16 GB give it a numb
 | ``BITSIM_LOG`` | ``ON`` | Compile in the library's log messages. Their level is set at run time, see [logging](doc/install.md#logging-bitsim_install_logging) |
 | ``BITSIM_WERROR`` | ``OFF`` | Treat warnings as errors in Debug builds |
 | ``BITSIM_SANITIZE`` | ``OFF`` | Build with AddressSanitizer and UndefinedBehaviorSanitizer |
+| ``BITSIM_PYTHON`` | ``OFF`` | Build the Python module, see below |
 
 With ``ENABLE_TESTS=ON``, ``ctest -L examples`` runs every example that needs no hardware, server
 or window.
+
+### Python
+
+``pip install .`` builds the core of bitsim, without Chrono, OpenCV or MQTT, into the Python
+module ``bitsim``: the dynamics, control, estimation, planning, trajectory and actuator classes,
+with NumPy arrays for vectors and matrices. See [python/README.md](python/README.md).
 
 ## Contributing
 

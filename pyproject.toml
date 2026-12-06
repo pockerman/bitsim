@@ -1,0 +1,41 @@
+# The Python module bitsim: pip install . builds the core of bitsim, without Chrono, OpenCV or
+# MQTT, and its pybind11 bindings (python/). It needs a C++20 compiler, CMake, Boost, Eigen and
+# spdlog, as bitsim does
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.11"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "bitsim"
+dynamic = ["version"]
+description = "Python bindings of bitsim: robot and aircraft dynamics, control, estimation and planning"
+readme = "python/README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.22"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.urls]
+Source = "https://github.com/pockerman/bitsim"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.22"
+build.verbose = false
+# Each compile job needs about 1 GB of memory: on a small machine, limit them with
+# CMAKE_BUILD_PARALLEL_LEVEL=2 pip install .
+build.targets = ["_bitsim"]
+wheel.packages = ["python/bitsim"]
+sdist.exclude = ["build*", "install", "tmp", "cmake-build-*", "examples", "doc"]
+
+[tool.scikit-build.cmake.define]
+CMAKE_BUILD_TYPE = "Release"
+
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.regex"
+input = "version.txt"
+regex = '^(?P<value>\d+\.\d+\.\d+)'
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
