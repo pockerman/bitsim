@@ -280,4 +280,13 @@ and a wider push would close the door to it altogether.
 
 ## The code
 
-\include potential_field.cpp
+The Python version, `potential_field.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>; run it with `python potential_field.py`. It prints the same as the C++ version.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include potential_field.cpp
+- <b class="tab-title">Python</b>
+  \include potential_field.py
+
+</div>

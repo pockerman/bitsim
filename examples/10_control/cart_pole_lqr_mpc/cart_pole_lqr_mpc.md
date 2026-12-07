@@ -150,4 +150,13 @@ bound, takes about 1 ms here, 170 iterations of the solver on average.
   LQR's cost at its end.
 ## The code
 
-\include cart_pole_lqr_mpc.cpp
+The Python version, `cart_pole_lqr_mpc.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>; run it with `python cart_pole_lqr_mpc.py`. It prints the same as the C++ version. Without OpenCV it has no `--record`.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include cart_pole_lqr_mpc.cpp
+- <b class="tab-title">Python</b>
+  \include cart_pole_lqr_mpc.py
+
+</div>

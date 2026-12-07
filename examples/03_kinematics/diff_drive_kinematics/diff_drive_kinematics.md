@@ -65,4 +65,13 @@ works the other way round: it works out the motion from how far the wheels turne
 
 ## The code
 
-\include diff_drive_kinematics.cpp
+The Python version, `diff_drive_kinematics.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>; run it with `python diff_drive_kinematics.py`. It prints the same as the C++ version.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include diff_drive_kinematics.cpp
+- <b class="tab-title">Python</b>
+  \include diff_drive_kinematics.py
+
+</div>

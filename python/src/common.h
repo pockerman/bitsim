@@ -25,6 +25,7 @@ void bind_estimation(py::module_ m);
 void bind_planning(py::module_ m);
 void bind_trajectory(py::module_ m);
 void bind_actuators(py::module_ m);
+void bind_random(py::module_ m);
 
 /// A SysState as a dict, name -> value, in the order of the state
 template <int dim> py::dict to_dict(const dynamics::SysState<dim> &state)
