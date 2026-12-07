@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.1.1](https://github.com/pockerman/bitsim/compare/v7.1.0...v7.1.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* the Kalman filter example's noise, and the Python examples in CI ([#303](https://github.com/pockerman/bitsim/issues/303)) ([99a6975](https://github.com/pockerman/bitsim/commit/99a6975026bd51deb14e730b75975b0c8e5b2f33))
+
 ## [7.1.0](https://github.com/pockerman/bitsim/compare/v7.0.1...v7.1.0) (2026-12-07)
 
 
