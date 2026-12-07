@@ -1,4 +1,4 @@
-[![Build bitsim](https://github.com/pockerman/bitsim/actions/workflows/build.yml/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/build.yml)
+[![Build bitsim](https://github.com/pockerman/bitsim/actions/workflows/build.yml/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/build.yml) [![Release](https://github.com/pockerman/bitsim/actions/workflows/release.yml/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/release.yml)
 # bitsim
 
 ```bitsim``` is a C++20 library to model, simulate, estimate and control robots, from the maths of
