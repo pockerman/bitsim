@@ -1,5 +1,16 @@
 # Changelog
 
+## [7.0.0](https://github.com/pockerman/bitsim/compare/v6.0.0...v7.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **io:** one printing module, print_utils.h ([#296](https://github.com/pockerman/bitsim/issues/296))
+
+### Refactoring
+
+* **io:** one printing module, print_utils.h ([#296](https://github.com/pockerman/bitsim/issues/296)) ([25c194a](https://github.com/pockerman/bitsim/commit/25c194aff395f9ec9f0b5ee2cae52a10dc972da4))
+
 ## [6.0.0](https://github.com/pockerman/bitsim/compare/v5.9.1...v6.0.0) (2026-12-07)
 
 
