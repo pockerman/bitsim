@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.2.0](https://github.com/pockerman/bitsim/compare/v7.1.1...v7.2.0) (2026-12-07)
+
+
+### Features
+
+* **geometry:** rotations without Chrono, bitsim.geometry, and rotation_matrices split in two ([#305](https://github.com/pockerman/bitsim/issues/305)) ([3b69a30](https://github.com/pockerman/bitsim/commit/3b69a302c7b400f2b63cc1921a878a6e81292055))
+
 ## [7.1.1](https://github.com/pockerman/bitsim/compare/v7.1.0...v7.1.1) (2026-12-07)
 
 
