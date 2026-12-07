@@ -91,19 +91,9 @@ using RealMat3d = Eigen::Matrix3<real_t>;
 using RealMat4d = Eigen::Matrix4<real_t>;
 
 ///
-/// \brief 3×3 matrix of type float.
-///
-using FloatMat3d = Eigen::Matrix3<float_t>;
-
-///
 /// \brief Dynamically sized row vector
 ///
 template <typename T> using DynVec = Eigen::RowVectorX<T>;
-
-///
-/// \brief single precision floating point vector
-///
-using FloatVec = DynVec<float_t>;
 
 ///
 /// \brief double precision floating point vector
@@ -122,11 +112,6 @@ template <typename T> using ColVec = Eigen::VectorX<T>;
 using RealColVec = ColVec<real_t>;
 
 ///
-/// \brief Dynamically sized column vector
-///
-using FoatColVec = ColVec<float_t>;
-
-///
 /// \brief 2D column vector
 ///
 using RealColVec2d = Eigen::Vector2d;
@@ -142,51 +127,11 @@ using RealColVec3d = Eigen::Vector3d;
 using RealColVec4d = Eigen::Vector4d;
 
 ///
-/// \brief 3D column vector
-///
-using FloatColVec3d = Eigen::Vector3f;
-
-///
-/// \struct IntegralRange
-/// \brief A range of integer values in
-/// [s, e]
-///
-template <uint_t s, uint_t e> struct IntegralRange
-{
-    using value_type = uint_t;
-    static constexpr uint_t S = s;
-    static constexpr uint_t E = e;
-    static constexpr uint_t size = e - s;
-};
-
-///
-/// \struct RealRange
-/// \brief A range of double precision floating point values
-///
-template <real_t s, real_t e> struct RealRange
-{
-    using value_type = real_t;
-    static constexpr real_t S = s;
-    static constexpr real_t E = e;
-    static constexpr real_t size = e - s;
-};
-
-///
 /// \struct Null
 /// \brief Null placeholder
 ///
 struct Null
 {
-};
-
-/// \enum DeviceType
-/// \brief Enumeration of various device types.
-///
-enum class DeviceType
-{
-    INVALID_TYPE = 0,
-    CPU = 1,
-    GPU = 2
 };
 
 } // namespace bitsim
