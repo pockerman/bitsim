@@ -78,8 +78,9 @@ print(quad.euler_angles, quad.position)
 Twelve of bitsim's examples have a Python version next to the C++ one, `examples/<section>/<name>/<name>.py`:
 diff_drive_kinematics, grid_planning, occupancy_mapping, potential_field, rrt, ekf_slam,
 ekf_slam_data_association, kalman_filter, extended_kalman_filter, quadrotor_dynamics,
-cart_pole_lqr_mpc and fixed_wing_lqr_mpc. Each prints what its C++ version prints, except
-kalman_filter, which draws its noise with NumPy. `ci/run_python_examples.sh` runs them all.
+cart_pole_lqr_mpc and fixed_wing_lqr_mpc. Each prints what its C++ version prints; those with
+noise draw it with `bitsim.random`, as the C++ ones draw it. `ci/run_python_examples.sh` runs
+them all.
 
 ## What is not here
 

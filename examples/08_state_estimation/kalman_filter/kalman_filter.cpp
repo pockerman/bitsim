@@ -59,7 +59,8 @@ const uint_t MotionModel::VEC_SIZE = 1;
 struct ObservationModel : public KFModelBase<DynMat<real_t>>
 {
     const static uint_t VEC_SIZE;
-    static DynVec<real_t> sensors();
+    // a measurement of the voltage, MU with normal noise of STD, drawn with the generator
+    static DynVec<real_t> sensors(std::normal_distribution<real_t> &noise, std::mt19937 &generator);
 };
 
 const uint_t ObservationModel::VEC_SIZE = 1;
@@ -67,13 +68,12 @@ const uint_t ObservationModel::VEC_SIZE = 1;
 const real_t STD = 0.1;
 const real_t MU = -0.37727;
 
-DynVec<real_t> ObservationModel::sensors()
+DynVec<real_t> ObservationModel::sensors(std::normal_distribution<real_t> &noise,
+                                         std::mt19937 &generator)
 {
     DynVec<real_t> all_sensors(1);
 
-    std::normal_distribution<real_t> d{MU, STD};
-    std::mt19937 generator; //(42);
-    all_sensors << d(generator);
+    all_sensors << noise(generator);
     return all_sensors;
 }
 
@@ -141,6 +141,10 @@ int main()
         std::vector<state_type> rows;
         rows.reserve(n_steps);
 
+        // the noise of the measurements, from one generator for the whole run
+        std::mt19937 generator(42);
+        std::normal_distribution<real_t> noise{MU, STD};
+
         auto current_time = 0.0;
         while (current_time <= SIM_TIME)
         {
@@ -148,7 +152,7 @@ int main()
             auto u = Cmd::cmd();
             auto w = DynVec<real_t>(u.size());
             w << 0.0;
-            auto z = ObservationModel::sensors();
+            auto z = ObservationModel::sensors(noise, generator);
 
             kf_input["u"] = u;
             kf_input["w"] = w;
