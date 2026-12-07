@@ -103,7 +103,7 @@ void print_value(const std::string &label, real_t value, const std::string &unit
 namespace detail
 {
 std::string vector_string(const RealColVec3d &v);
-void print_vector(const std::string &label, const RealColVec3d &v, int width);
+void print_line(const std::string &label, const std::string &text, int width);
 void print_matrix(const std::string &label, const RealMat3d &R);
 } // namespace detail
 
@@ -116,17 +116,27 @@ template <typename Derived> std::string to_string(const MatExpr<Derived> &v)
     return detail::vector_string(v);
 }
 
+#ifdef BITSIM_CHRONO
 ///
-/// @brief The label and the 3-vector as "(x, y, z)"
+/// @brief A chrono::ChVector3d as "(x, y, z)" with 3 decimals
 ///
-template <typename Derived>
-void print_vector(const std::string &label, const MatExpr<Derived> &v, int width = 26)
+std::string to_string(const chrono::ChVector3d &v);
+#endif
+
+///
+/// @brief The label and the 3-vector as "(x, y, z)", the vector given as to_string() takes it: a
+/// RealColVec3d, a column of a matrix or any other 3-vector of Eigen, or, in bitsim built with
+/// Chrono, a chrono::ChVector3d
+///
+template <typename Vector>
+void print_vector(const std::string &label, const Vector &v, int width = 26)
 {
-    detail::print_vector(label, v, width);
+    detail::print_line(label, to_string(v), width);
 }
 
 ///
-/// @brief The label on a line of its own, then the three rows of the 3 x 3 matrix
+/// @brief The label on a line of its own, then the three rows of the 3 x 3 matrix: a RealMat3d, a
+/// product of matrices or any other 3 x 3 matrix of Eigen, chrono::ChMatrix33d included
 ///
 template <typename Derived> void print_matrix(const std::string &label, const MatExpr<Derived> &R)
 {
@@ -134,21 +144,6 @@ template <typename Derived> void print_matrix(const std::string &label, const Ma
 }
 
 #ifdef BITSIM_CHRONO
-
-///
-/// @brief "(x, y, z)" with 3 decimals
-///
-std::string to_string(const chrono::ChVector3d &v);
-
-///
-/// @brief The label and the vector as "(x, y, z)"
-///
-void print_vector(const std::string &label, const chrono::ChVector3d &v, int width = 26);
-
-///
-/// @brief The label on a line of its own, then the three rows of the matrix
-///
-void print_matrix(const std::string &label, const chrono::ChMatrix33d &R);
 
 ///
 /// @brief The label, the origin of the frame and its three axes, as seen from its parent: the
