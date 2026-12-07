@@ -6,7 +6,7 @@
  * \brief Print labelled values, one per line, as the examples do: two spaces, the label padded
  * to a width, and the value. Numbers smaller than 5e-4 print as 0, so that round-off does not
  * show as -0.000. The overloads for Chrono vectors, matrices and frames need bitsim built with
- * Chrono; those for RealColVec3d and RealMat3d do not. print_vector(out, values) and
+ * Chrono; those for RealColVec3d and RealMat3d do not. write_vector(out, values) and
  * print_time_point write on a stream instead.
  */
 
@@ -35,7 +35,7 @@ namespace io
 /// @brief Write the values on one line, separated by commas, then a newline; "[]" if there are
 /// none
 ///
-template <typename T> std::ostream &print_vector(std::ostream &out, const std::vector<T> &values)
+template <typename T> std::ostream &write_vector(std::ostream &out, const std::vector<T> &values)
 {
     if (values.empty())
     {
@@ -50,15 +50,15 @@ template <typename T> std::ostream &print_vector(std::ostream &out, const std::v
 }
 
 ///
-/// @brief Write the vectors one per line, as print_vector does each; nested deeper, each
+/// @brief Write the vectors one per line, as write_vector does each; nested deeper, each
 /// innermost vector gets a line
 ///
 template <typename T>
-std::ostream &print_vector(std::ostream &out, const std::vector<std::vector<T>> &values)
+std::ostream &write_vector(std::ostream &out, const std::vector<std::vector<T>> &values)
 {
     for (const auto &v : values)
     {
-        print_vector(out, v);
+        write_vector(out, v);
     }
     return out;
 }
