@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.0.0](https://github.com/pockerman/bitsim/compare/v5.9.1...v6.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* move the RL types to bitrl and drop unused aliases ([#294](https://github.com/pockerman/bitsim/issues/294))
+
+### Refactoring
+
+* **maths:** one RK4 step, maths::rk4_step, for the cart-pole, fixed wing and co-simulation ([#293](https://github.com/pockerman/bitsim/issues/293)) ([ad0dfeb](https://github.com/pockerman/bitsim/commit/ad0dfeb018556eef414ad54d99f4515a278049e1))
+* move the RL types to bitrl and drop unused aliases ([#294](https://github.com/pockerman/bitsim/issues/294)) ([189ce98](https://github.com/pockerman/bitsim/commit/189ce98f97ed50ba7242d926a40c24fa0c67757f))
+
 ## [5.9.1](https://github.com/pockerman/bitsim/compare/v5.9.0...v5.9.1) (2026-12-07)
 
 
