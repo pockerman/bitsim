@@ -216,7 +216,7 @@ std::string draw_sensor(chrono::irrlicht::ChVisualSystemIrrlicht &vis,
 
     irr_draw_label(vis, name, robot_position + ChVector3d(-0.3, -0.3, 0.0));
 
-    return name + "\n\n" + matrix_text(R_RS) + "\nbeam " + to_string(beam);
+    return name + "\n\n" + matrix_text(R_RS) + "\nbeam " + bitsim::utils::io::to_string(beam);
 }
 
 irr::gui::IGUIStaticText *add_readout(chrono::irrlicht::ChVisualSystemIrrlicht &vis, int left,
