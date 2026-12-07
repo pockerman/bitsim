@@ -38,6 +38,7 @@ BITSIM_ADD_TEST(test_odometry_message)
 BITSIM_ADD_TEST(test_fixed_wing)
 BITSIM_ADD_TEST(test_sensor_manager)
 BITSIM_ADD_TEST(test_runtime)
+BITSIM_ADD_TEST(test_math_utils)
 
 IF(BITSIM_OPENCV)
 	BITSIM_ADD_TEST(test_downward_camera)

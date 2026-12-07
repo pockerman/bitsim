@@ -1,5 +1,7 @@
 #include "bitsim/cosim/cosim_subsystem.h"
+#include "bitsim/maths/math_utils.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -38,7 +40,7 @@ void OdeSubsystem::do_step(real_t t, real_t H, const std::vector<real_t> &u_begi
     }
     const real_t h = H / static_cast<real_t>(n_substeps_);
     const std::size_t n = x_.size();
-    std::vector<real_t> u(n_inputs_), tmp(n);
+    std::vector<real_t> u(n_inputs_), x_of_f(n);
 
     // the inputs at time s of the macro step
     auto inputs_at = [&](real_t s)
@@ -50,27 +52,23 @@ void OdeSubsystem::do_step(real_t t, real_t H, const std::vector<real_t> &u_begi
         }
         return u;
     };
-    auto add = [&](const std::vector<real_t> &k, real_t c)
+    // f on a vector that maths::rk4_step can do arithmetic with
+    auto f = [&](real_t s, const RealColVec &x)
     {
-        for (std::size_t j = 0; j < n; ++j)
-        {
-            tmp[j] = x_[j] + c * k[j];
-        }
-        return tmp;
+        std::copy(x.begin(), x.end(), x_of_f.begin());
+        const auto dx = f_(s, x_of_f, inputs_at(s));
+        RealColVec k(static_cast<index_t>(n));
+        std::copy(dx.begin(), dx.end(), k.begin());
+        return k;
     };
 
+    RealColVec x(static_cast<index_t>(n));
+    std::copy(x_.begin(), x_.end(), x.begin());
     for (uint_t s = 0; s < n_substeps_; ++s)
     {
-        const real_t ts = t + s * h;
-        const auto k1 = f_(ts, x_, inputs_at(ts));
-        const auto k2 = f_(ts + 0.5 * h, add(k1, 0.5 * h), inputs_at(ts + 0.5 * h));
-        const auto k3 = f_(ts + 0.5 * h, add(k2, 0.5 * h), inputs_at(ts + 0.5 * h));
-        const auto k4 = f_(ts + h, add(k3, h), inputs_at(ts + h));
-        for (std::size_t j = 0; j < n; ++j)
-        {
-            x_[j] += h / 6.0 * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]);
-        }
+        x = maths::rk4_step(f, t + s * h, x, h);
     }
+    std::copy(x.begin(), x.end(), x_.begin());
 }
 
 } // namespace cosim

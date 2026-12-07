@@ -1,5 +1,6 @@
 #include "bitsim/dynamics/fixed_wing_dynamics.h"
 #include "bitsim/bitsim_consts.h"
+#include "bitsim/maths/math_utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -231,11 +232,8 @@ void FixedWingDynamics::step(const FixedWingControls &controls, real_t dt)
     const real_t h = dt / n;
     for (int i = 0; i < n; ++i)
     {
-        const FixedWingState k1 = derivative(state_, u);
-        const FixedWingState k2 = derivative(state_ + 0.5 * h * k1, u);
-        const FixedWingState k3 = derivative(state_ + 0.5 * h * k2, u);
-        const FixedWingState k4 = derivative(state_ + h * k3, u);
-        state_ += h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+        state_ = maths::rk4_step([&](real_t, const FixedWingState &x) { return derivative(x, u); },
+                                 time_ + i * h, state_, h);
         state_[fw::PSI] = std::remainder(state_[fw::PSI], 2.0 * PI);
         state_[fw::PHI] = std::remainder(state_[fw::PHI], 2.0 * PI);
     }

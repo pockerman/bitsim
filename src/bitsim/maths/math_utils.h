@@ -66,6 +66,26 @@ template <typename T> T sqr(const T &v) { return v * v; }
 inline real_t wrap_angle(real_t angle) { return std::atan2(std::sin(angle), std::cos(angle)); }
 
 ///
+/// \brief One step of the classical fourth order Runge-Kutta method for \f$\dot x = f(t, x)\f$
+/// \param f the derivative, called as f(t, x) and returning a State
+/// \param t the time at the start of the step
+/// \param x the state at t
+/// \param h the step
+/// \return the state at t + h
+///
+/// State is any type with + and scalar *, such as an Eigen vector.
+///
+template <typename State, typename Derivative>
+State rk4_step(const Derivative &f, real_t t, const State &x, real_t h)
+{
+    const State k1 = f(t, x);
+    const State k2 = f(t + 0.5 * h, State(x + 0.5 * h * k1));
+    const State k3 = f(t + 0.5 * h, State(x + 0.5 * h * k2));
+    const State k4 = f(t + h, State(x + h * k3));
+    return x + h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+}
+
+///
 /// \brief Returns the index of the element that has the maximum
 /// value in the array. Implementation taken from
 /// http://www.jclay.host/dev-journal/simple_cpp_argmax_argmin.html
