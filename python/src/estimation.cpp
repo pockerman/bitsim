@@ -2,11 +2,20 @@
 // EKF-SLAM
 #include "common.h"
 
+#include "bitsim/dynamics/diff_drive_dynamics.h"
 #include "bitsim/estimation/diff_drive_ekf.h"
 #include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/estimation/ekf_slam.h"
 #include "bitsim/estimation/extended_kalman_filter.h"
 #include "bitsim/estimation/gyro_heading.h"
+#include "bitsim/estimation/kalman_filter.h"
+#include "bitsim/estimation/kf_model_base.h"
+
+#include <pybind11/functional.h>
+
+#include <functional>
+#include <memory>
+#include <optional>
 
 namespace bitsim::python
 {
@@ -198,12 +207,163 @@ void bind_ekfs(py::module_ &m)
         .def_property_readonly("parameters", &EKFSlam::parameters);
 }
 
+/// A linear Kalman filter with the models it keeps pointers to
+class PyKalmanFilter
+{
+  public:
+    using Motion = KFMotionModelBase<DynMat<real_t>, DynVec<real_t>>;
+    using Observation = KFModelBase<DynMat<real_t>>;
+    using Filter = KalmanFilter<Motion, Observation>;
+
+    PyKalmanFilter(DynMat<real_t> F, DynMat<real_t> H, const DynVec<real_t> &x0,
+                   const DynMat<real_t> &P, const DynMat<real_t> &Q, const DynMat<real_t> &R,
+                   const std::optional<DynMat<real_t>> &B)
+    {
+        if (F.rows() != x0.size() || F.cols() != x0.size() || H.cols() != x0.size())
+        {
+            throw std::invalid_argument(
+                "KalmanFilter: F must be n x n and H m x n for a state of n");
+        }
+        motion_.add_matrix("F", F);
+        motion_.set_state(x0);
+        observation_.add_matrix("H", H);
+        KalmanFilterConfig<Motion, Observation> config;
+        config.motion_model = &motion_;
+        config.observation_model = &observation_;
+        config.B = B ? *B : DynMat<real_t>::Zero(x0.size(), 1);
+        config.P = P;
+        config.Q = Q;
+        config.K = DynMat<real_t>::Zero(x0.size(), H.rows());
+        config.R = R;
+        filter_ = std::make_unique<Filter>(config);
+    }
+
+    void predict(const std::optional<DynVec<real_t>> &u, const std::optional<DynVec<real_t>> &w)
+    {
+        const auto n = motion_.get_state().size();
+        const auto m = (*filter_)["B"].cols();
+        filter_->predict({{"u", std::any(u ? *u : DynVec<real_t>::Zero(m))},
+                          {"w", std::any(w ? *w : DynVec<real_t>::Zero(n))}});
+    }
+
+    void update(const DynVec<real_t> &z) { filter_->update({{"z", std::any(z)}}); }
+
+    const DynVec<real_t> &state() const { return filter_->get_state(); }
+    const DynMat<real_t> &matrix(const std::string &name) const { return (*filter_)[name]; }
+
+  private:
+    Motion motion_;
+    Observation observation_;
+    std::unique_ptr<Filter> filter_;
+};
+
+/// An observation model of the extended Kalman filter made of Python functions: h(x), the
+/// predicted measurement, and its Jacobian; optionally M, the Jacobian with respect to the noise
+class PyObservationModel
+{
+  public:
+    using input_type = DynVec<real_t>;
+    using Function = std::function<DynVec<real_t>(const DynVec<real_t> &)>;
+    using Jacobian = std::function<DynMat<real_t>(const DynVec<real_t> &)>;
+
+    PyObservationModel(Function h, Jacobian jacobian, std::optional<DynMat<real_t>> M)
+        : h_(std::move(h)), jacobian_(std::move(jacobian)), M_(std::move(M))
+    {
+    }
+
+    DynVec<real_t> evaluate(const DynVec<real_t> &x) const
+    {
+        H_ = jacobian_(x);
+        return h_(x);
+    }
+
+    bool has_matrix(const std::string &name) const
+    {
+        return name == "H" || (name == "M" && M_.has_value());
+    }
+
+    const DynMat<real_t> &get_matrix(const std::string &name) const
+    {
+        if (name == "H")
+        {
+            return H_;
+        }
+        if (name == "M" && M_)
+        {
+            return *M_;
+        }
+        throw std::invalid_argument("ObservationModel: no matrix " + name);
+    }
+
+  private:
+    Function h_;
+    Jacobian jacobian_;
+    std::optional<DynMat<real_t>> M_;
+    mutable DynMat<real_t> H_;
+};
+
+void bind_filters(py::module_ &m)
+{
+    py::class_<PyKalmanFilter>(
+        m, "KalmanFilter",
+        "A linear Kalman filter: x = F x + B u + w with covariance Q, measured as z = H x with "
+        "noise covariance R. Vectors are 1-D arrays")
+        .def(py::init<DynMat<real_t>, DynMat<real_t>, const DynVec<real_t> &,
+                      const DynMat<real_t> &, const DynMat<real_t> &, const DynMat<real_t> &,
+                      const std::optional<DynMat<real_t>> &>(),
+             py::arg("F"), py::arg("H"), py::arg("x0"), py::arg("P"), py::arg("Q"), py::arg("R"),
+             py::arg("B") = py::none())
+        .def("predict", &PyKalmanFilter::predict, py::arg("u") = py::none(),
+             py::arg("w") = py::none(),
+             "Predict one step with the input u and the noise w, 0 if "
+             "not given")
+        .def("update", &PyKalmanFilter::update, py::arg("z"), "Correct with the measurement z")
+        .def_property_readonly("state", &PyKalmanFilter::state)
+        .def_property_readonly("P", [](const PyKalmanFilter &f) { return f.matrix("P"); })
+        .def_property_readonly("K", [](const PyKalmanFilter &f) { return f.matrix("K"); });
+
+    py::class_<PyObservationModel>(
+        m, "ObservationModel",
+        "What a sensor measures, for ExtendedKalmanFilter: h(x), the predicted measurement, its "
+        "Jacobian H(x), and optionally M, the Jacobian with respect to the noise")
+        .def(py::init<PyObservationModel::Function, PyObservationModel::Jacobian,
+                      std::optional<DynMat<real_t>>>(),
+             py::arg("h"), py::arg("jacobian"), py::arg("M") = py::none());
+
+    using EKF = ExtendedKalmanFilter<dynamics::DiffDriveDynamics, PyObservationModel>;
+    py::class_<EKF>(m, "ExtendedKalmanFilter",
+                    "The extended Kalman filter of a DiffDriveDynamics motion model, corrected "
+                    "with an ObservationModel. Both must outlive it; the filter keeps them")
+        .def(py::init<dynamics::DiffDriveDynamics &, const PyObservationModel &>(),
+             py::arg("motion_model"), py::arg("observation_model"), py::keep_alive<1, 2>(),
+             py::keep_alive<1, 3>())
+        .def(
+            "predict",
+            [](EKF &self, const py::kwargs &kwargs)
+            {
+                auto input = to_any_map(kwargs);
+                input.try_emplace("errors", std::array<real_t, 2>{0.0, 0.0});
+                self.predict(input);
+            },
+            "Predict one step: the keywords are the motion model's input, e.g. v, w and errors")
+        .def(
+            "update", [](EKF &self, const DynVec<real_t> &z) { return self.update(z); },
+            py::arg("z"), "Correct with the measurement z and the R set with set_matrix")
+        .def("set_matrix", &EKF::set_matrix, py::arg("name"), py::arg("matrix"), "Set P, Q or R")
+        .def(
+            "matrix", [](const EKF &self, const std::string &name) { return self[name]; },
+            py::arg("name"))
+        .def_property_readonly("state", &EKF::state_vector)
+        .def("get", &EKF::get, py::arg("name"), "A component of the state: X, Y or Theta");
+}
+
 } // namespace
 
 void bind_estimation(py::module_ m)
 {
     bind_odometry(m);
     bind_ekfs(m);
+    bind_filters(m);
 }
 
 } // namespace bitsim::python

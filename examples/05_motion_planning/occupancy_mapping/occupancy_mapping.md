@@ -189,4 +189,13 @@ pays to know what a grid does to a reading that falls on its boundary.
 
 ## The code
 
-\include occupancy_mapping.cpp
+The Python version, `occupancy_mapping.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>; run it with `python occupancy_mapping.py`. It prints the same as the C++ version.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include occupancy_mapping.cpp
+- <b class="tab-title">Python</b>
+  \include occupancy_mapping.py
+
+</div>

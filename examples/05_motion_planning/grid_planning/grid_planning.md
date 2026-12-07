@@ -174,4 +174,13 @@ the door, and A* says there is no path.
 
 ## The code
 
-\include grid_planning.cpp
+The Python version, `grid_planning.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>; run it with `python grid_planning.py`. It prints the same as the C++ version.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include grid_planning.cpp
+- <b class="tab-title">Python</b>
+  \include grid_planning.py
+
+</div>

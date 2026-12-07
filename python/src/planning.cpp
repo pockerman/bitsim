@@ -67,6 +67,10 @@ void bind_grids(py::module_ &m)
         .def("to_world", &OccupancyGrid::to_world, py::arg("cell"), "The centre of the cell")
         .def("neighbours", &OccupancyGrid::neighbours, py::arg("cell"), py::arg("diagonal") = true)
         .def_property_readonly("n_occupied", &OccupancyGrid::n_occupied)
+        .def("__copy__", [](const OccupancyGrid &g) { return OccupancyGrid(g); })
+        .def(
+            "__deepcopy__", [](const OccupancyGrid &g, py::dict) { return OccupancyGrid(g); },
+            py::arg("memo"))
         .def(
             "to_array",
             [](const OccupancyGrid &g)

@@ -5,8 +5,9 @@ import math
 import numpy as np
 import pytest
 
+from bitsim.dynamics import DiffDriveDynamics
 from bitsim.estimation import (Box2d, DiffDriveEKF, DiffDriveMap, DiffDriveOdometry, EKFSlam,
-                               GyroHeading)
+                               ExtendedKalmanFilter, GyroHeading, KalmanFilter, ObservationModel)
 from bitsim.trajectory import RoundedRectangle
 
 
@@ -65,3 +66,41 @@ def test_ekf_slam_maps_landmarks_and_shrinks_its_uncertainty():
         assert slam.landmark(i) == pytest.approx([lx, ly], abs=0.05)
     assert slam.pose.x == pytest.approx(1.0, abs=0.05)
     assert slam.landmark_covariance(3).shape == (2, 2)
+
+
+def test_kalman_filter_predicts_and_updates_a_state_of_two_elements():
+    # position and velocity, with the position measured: the numbers of the C++ test
+    dt = 0.5
+    kf = KalmanFilter(F=np.array([[1.0, dt], [0.0, 1.0]]), H=np.array([[1.0, 0.0]]),
+                      x0=np.array([1.0, 2.0]), P=np.eye(2), Q=np.zeros((2, 2)),
+                      R=np.array([[1.0]]), B=np.array([[0.0], [dt]]))
+    kf.predict(u=np.array([2.0]))
+    assert kf.state == pytest.approx([2.0, 3.0])
+    assert kf.P == pytest.approx(np.array([[1.25, 0.5], [0.5, 1.0]]))
+    kf.update(z=np.array([3.0]))
+    assert kf.state == pytest.approx([2.0 + 1.25 / 2.25, 3.0 + 0.5 / 2.25])
+
+
+def test_kalman_filter_rejects_matrices_of_the_wrong_size():
+    with pytest.raises(ValueError):
+        KalmanFilter(F=np.eye(3), H=np.array([[1.0, 0.0]]), x0=np.zeros(2), P=np.eye(2),
+                     Q=np.zeros((2, 2)), R=np.eye(1))
+
+
+def test_extended_kalman_filter_follows_a_measured_position():
+    # a robot believed at the origin, measured at (1, 0.5): the estimate moves towards it
+    model = DiffDriveDynamics(dt=0.1)
+    model.matrix_updates = True
+    model.initialize_matrices(v=1.0, w=0.0)
+    position = ObservationModel(h=lambda x: x[:2],
+                                jacobian=lambda x: np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]))
+    ekf = ExtendedKalmanFilter(model, position)
+    ekf.set_matrix("P", np.eye(3))
+    ekf.set_matrix("Q", 1e-3 * np.eye(2))
+    ekf.set_matrix("R", 0.1 * np.eye(2))
+    ekf.predict(v=0.0, w=0.0)
+    result = ekf.update(np.array([1.0, 0.5]))
+    assert result.accepted
+    x, y, theta = ekf.state
+    assert 0.8 < x < 1.0 and 0.4 < y < 0.5 and theta == pytest.approx(0.0)
+    assert ekf.get("X") == pytest.approx(x)

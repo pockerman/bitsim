@@ -16,4 +16,6 @@ PYBIND11_MODULE(_bitsim, m)
         m.def_submodule("estimation", "State estimation: odometry, EKFs, EKF-SLAM"));
     bp::bind_planning(m.def_submodule("planning", "Grids, graph search, RRT, potential fields"));
     bp::bind_actuators(m.def_submodule("actuators", "DC and BLDC motors"));
+    bp::bind_random(m.def_submodule(
+        "random", "The C++ standard random generators, to draw what the C++ examples draw"));
 }

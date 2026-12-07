@@ -68,6 +68,9 @@ jobs:
       - name: Test
         run: .venv/bin/python -m pytest python/tests
 
+      - name: Run the Python examples
+        run: ./ci/run_python_examples.sh .venv/bin/python
+
   docs:
     # The example and doc pages that the documentation site, bitsim_bitrl_docs,
     # pulls in from here

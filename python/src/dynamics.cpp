@@ -443,6 +443,19 @@ void bind_ground_vehicles(py::module_ &m)
                 self.integrate(input);
             },
             "One time step dt")
+        .def(
+            "initialize_matrices",
+            [](DiffDriveDynamics &self, const py::kwargs &kwargs)
+            {
+                auto input = to_any_map(kwargs);
+                input.try_emplace("errors", std::array<real_t, 2>{0.0, 0.0});
+                self.initialize_matrices(input);
+            },
+            "Set up the Jacobians F and L for the input, as ExtendedKalmanFilter needs")
+        .def_property("matrix_updates", &DiffDriveDynamics::allows_matrix_updates,
+                      &DiffDriveDynamics::set_matrix_update_flag,
+                      "Whether integrate() also updates the Jacobians F and L; "
+                      "ExtendedKalmanFilter needs them")
         .def_property("dt", &DiffDriveDynamics::get_time_step, &DiffDriveDynamics::set_time_step)
         .def_property("x", &DiffDriveDynamics::get_x_position, &DiffDriveDynamics::set_x_position)
         .def_property("y", &DiffDriveDynamics::get_y_position, &DiffDriveDynamics::set_y_position)

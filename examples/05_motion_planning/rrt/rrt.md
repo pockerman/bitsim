@@ -114,4 +114,13 @@ but near obstacles most of them are blocked.
 
 ## The code
 
-\include rrt.cpp
+The Python version, `rrt.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>; run it with `python rrt.py`. It prints the same as the C++ version.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include rrt.cpp
+- <b class="tab-title">Python</b>
+  \include rrt.py
+
+</div>

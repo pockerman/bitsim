@@ -104,4 +104,13 @@ beyond 25 degrees would need its weights tuned until it happens not to, for this
 
 ## The code
 
-\include fixed_wing_lqr_mpc.cpp
+The Python version, `fixed_wing_lqr_mpc.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>; run it with `python fixed_wing_lqr_mpc.py`. It prints the same as the C++ version. Without OpenCV it has no `--record`.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include fixed_wing_lqr_mpc.cpp
+- <b class="tab-title">Python</b>
+  \include fixed_wing_lqr_mpc.py
+
+</div>

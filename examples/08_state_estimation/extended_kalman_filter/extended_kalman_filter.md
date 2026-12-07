@@ -92,4 +92,13 @@ each other:
 
 ## The code
 
-\include extended_kalman_filter.cpp
+The Python version, `extended_kalman_filter.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>; run it with `python extended_kalman_filter.py`. It prints the same as the C++ version.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include extended_kalman_filter.cpp
+- <b class="tab-title">Python</b>
+  \include 08_state_estimation/extended_kalman_filter/extended_kalman_filter.py
+
+</div>
