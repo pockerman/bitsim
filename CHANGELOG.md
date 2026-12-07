@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.9.1](https://github.com/pockerman/bitsim/compare/v5.9.0...v5.9.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **distributed:** in lockstep, leave() waits until the peers have the last step ([#291](https://github.com/pockerman/bitsim/issues/291)) ([0aacec2](https://github.com/pockerman/bitsim/commit/0aacec286a559badc266af50c740f7b279752e7a))
+
 ## [5.9.0](https://github.com/pockerman/bitsim/compare/v5.8.0...v5.9.0) (2026-12-06)
 
 
