@@ -2,7 +2,9 @@
 
 This example accompanies the second lesson of the robotics course and builds on
 \ref bitsim_example_frames. There we used frames and let Chrono handle the orientation. Now we
-open up that part. You need _bitsim_ configured with Chrono support to run it.
+open up that part. The rotations are `bitsim::geometry`'s, on bitsim's own matrices, so this example
+needs no Chrono, and it has a Python version. \ref bitsim_example_visualising_rotations shows the
+same rotations in a window, and a body that Chrono turns.
 
 ## What a rotation matrix is
 
@@ -28,12 +30,16 @@ R_z(\theta) = \begin{bmatrix} c & -s & 0 \\ s & c & 0 \\ 0 & 0 & 1 \end{bmatrix}
 
 with \f$c = \cos\theta\f$ and \f$s = \sin\theta\f$. A positive angle turns counterclockwise when the axis
 points at you. Notice that each matrix leaves its own axis unchanged, and that the signs in \f$R_y\f$
-are the other way around compared to the other two. The example writes these out by hand and checks
-them against Chrono, which builds the same matrices from an angle and an axis:
+are the other way around compared to the other two. The example checks each against the
+axis-angle (Rodrigues) formula, which builds the turn by an angle \f$\theta\f$ about any unit axis
+\f$n\f$:
 
-@code{.cpp}
-const ChMatrix33d R(30.0 * DEG, ChVector3d(0.0, 0.0, 1.0));
-@endcode
+\f[
+R = I + \sin\theta \, K + (1 - \cos\theta) \, K^2, \qquad
+K = \begin{bmatrix} 0 & -n_z & n_y \\ n_z & 0 & -n_x \\ -n_y & n_x & 0 \end{bmatrix}
+\f]
+
+\f$K v = n \times v\f$ is the cross product with the axis.
 
 @code
 1. Elementary rotations
@@ -49,7 +55,7 @@ const ChMatrix33d R(30.0 * DEG, ChVector3d(0.0, 0.0, 1.0));
       0.866  -0.500   0.000 
       0.500   0.866   0.000 
       0.000   0.000   1.000 
-  same as Chrono             true
+  same as axis-angle         true
 @endcode
 
 ## What makes a matrix a rotation
@@ -73,9 +79,9 @@ Inverting a rotation is just a transpose, and `R_RW` is `R_WR.transpose()`. bits
 example are in `bitsim/geometry/rotations.h` too.
 
 @code{.cpp}
-bool is_rotation(const ChMatrix33d &R, real_t tolerance = 1.0e-9)
+bool is_rotation(const RealMat3d &R, real_t tolerance = 1.0e-9)
 {
-    const bool orthogonal = (R.transpose() * R - ChMatrix33d(1.0)).norm() < tolerance;
+    const bool orthogonal = (R.transpose() * R - RealMat3d::Identity()).norm() < tolerance;
     return orthogonal && std::abs(R.determinant() - 1.0) < tolerance;
 }
 @endcode
@@ -136,13 +142,13 @@ by the previous one:
 The same two rotations give a different result. Chaining rotations works exactly as for frames:
 
 @code{.cpp}
-const ChMatrix33d R_RS = rot_z(90.0 * DEG) * rot_y(30.0 * DEG);
-const ChMatrix33d R_WS = R_WR * R_RS;
-const ChVector3d beam_in_world = R_WS * ChVector3d(1.0, 0.0, 0.0);
+const RealMat3d R_RS = rot_z(90.0 * DEG) * rot_y(30.0 * DEG);
+const RealMat3d R_WS = R_WR * R_RS;
+const RealColVec3d beam_in_world = R_WS * RealColVec3d(1.0, 0.0, 0.0);
 @endcode
 
 The beam is the \f$x\f$ axis of the sensor. Knowing its direction in the world, and the sensor position
-from the previous lesson, we can work out where it hits the floor. Try this by hand: the sensor is 0.1 m
+from the previous lesson, \f$p_W = p_{robot} + R_{WR} \, p_R\f$, we can work out where it hits the floor. Try this by hand: the sensor is 0.1 m
 high and the beam drops 0.5 m per metre travelled along it, so the range is 0.2 m.
 
 @code
@@ -162,9 +168,6 @@ high and the beam drops 0.5 m per metre travelled along it, so the range is 0.2 
   sensor in W                (1.800, 1.000, 0.100)
   beam hits the floor at     (1.627, 1.000, 0.000)
 @endcode
-
-@note Eigen evaluates `A * B` lazily, and Chrono's matrix-vector `operator*` needs an actual matrix, so
-`A * B * v` does not compile. Store the product in a `ChMatrix33d` first, as above.
 
 ## Yaw, pitch and roll
 
@@ -188,7 +191,7 @@ These formulas break down at \f$\theta = \pm 90^\circ\f$. This is **gimbal lock*
 \f$90^\circ\f$ the yaw and the roll turn around the same axis and only their difference matters, so the
 angles \f$(30, 90, 0)\f$ and \f$(50, 90, 20)\f$ give exactly the same matrix. The rotation itself is fine,
 it is the three-angle description that fails. That is one reason why simulators store orientation as a
-quaternion, as Chrono does.
+quaternion, as Chrono does. \ref bitsim_example_visualising_rotations shows gimbal lock on a gimbal.
 
 @code
 5. Yaw, pitch and roll
@@ -197,82 +200,15 @@ quaternion, as Chrono does.
       0.985   0.015   0.173 
      -0.174   0.086   0.981 
   recovered from R           yaw=90.0 pitch=10.0 roll=5.0
-  same as Chrono quaternion  true
   gimbal lock: same matrix   true
-@endcode
-
-@warning Angle conventions differ between libraries, so always verify them. We build the matrix by
-composing elementary rotations because the conventions of the Chrono 9.0.1 helpers are easy to get
-wrong. `ChQuaternion::SetFromCardanAnglesZYX` matches the formula above but takes its angles in the
-order `(pitch, roll, yaw)`, and `ChQuaternion::GetCardanAnglesZYX` returns them in that order too.
-`ChMatrix33::SetFromCardanAnglesZYX` and `QuatFromAngleSet` with `CARDAN_ANGLES_ZYX` do not produce
-\f$R_z R_y R_x\f$ at all: for an input \f$(a, b, c)\f$ they give \f$R_y(-a) R_x(b) R_z(c)\f$.
-
-## The rotation matrix of a moving body
-
-`CHRONO_RobotPose::rotation_matrix()` gives the current `R_WR` of a body. It changes as the simulation
-advances, but `R_RS` does not because the sensor is rigidly mounted. After turning the robot by
-\f$90^\circ\f$ the beam points somewhere else, and the matrix is still a proper rotation.
-
-@code{.cpp}
-bitsim::rb::bitsim_chrono::CHRONO_RobotPose pose(robot);
-
-const ChMatrix33d &R_WR = pose.rotation_matrix();
-const ChMatrix33d R_WS = R_WR * R_RS;
-@endcode
-
-@code
-6. The rotation matrix of a moving body
-  t = 0.0 s
-  R_WR
-      0.000  -1.000   0.000 
-      1.000   0.000   0.000 
-      0.000   0.000   1.000 
-  R_WR is a rotation         true
-  beam in W                  (-0.866, 0.000, -0.500)
-  t = 1.0 s
-  R_WR
-     -1.000   0.000   0.000 
-      0.000  -1.000   0.000 
-      0.000   0.000   1.000 
-  R_WR is a rotation         true
-  beam in W                  (0.000, -0.866, -0.500)
 @endcode
 
 ## Running the example
 
 @code
 ./rotation_matrices
-./rotation_matrices --render
-./rotation_matrices --gimbal
+python rotation_matrices.py
 @endcode
-
-With `--render` an Irrlicht window shows the two orders of section 4 side by side, and repeats the
-motion. Both start from the same pose and both end up with the same two rotations applied, but only one
-of them reaches the floor. The panels show the matrix \f$R_{RS}\f$ as it is built, so you can check that
-its first column is the beam.
-
-- The red, green and blue axes are the sensor frame, and the yellow line is the beam, which is its
-  \f$x\f$ axis. A circle marks where the beam hits the floor.
-- The purple line is the axis of the current rotation. See how the first rotation moves the axis of the
-  second one: this is what reading the product from left to right means.
-
-In this scene the sensor sits on a 0.6 m mast, since at 0.1 m the beam hits the floor too close to the
-robot to see. The robots face along the world \f$x\f$ axis, so what you see is \f$R_{RS}\f$ alone.
-
-With `--gimbal` the window shows gimbal lock on a real gimbal: three nested rings, each spinning around
-the axis of its colour. The blue ring is the yaw around \f$z\f$, the green ring is the pitch around
-\f$y\f$ and the red ring is the roll around \f$x\f$. The body in the middle is the small frame.
-
-Both gimbals start from a yaw of \f$30^\circ\f$. The left one pitches to \f$30^\circ\f$ and the right
-one to \f$90^\circ\f$. Then both add \f$20^\circ\f$ of yaw, and finally \f$20^\circ\f$ of roll, which
-takes the right one from \f$(30, 90, 0)\f$ to \f$(50, 90, 20)\f$ as in section 5.
-
-- The white line is the yaw axis and the purple line is the roll axis. On the right they are the same
-  line, and the blue and green rings lie in the same plane.
-- On the left the roll moves the body somewhere new. On the right it simply undoes the yaw, and the
-  matrix goes back to what it was. The gimbal has lost a degree of freedom: in this position none of
-  the rings can start turning the body around the axis perpendicular to the blue and green rings.
 
 ## Exercises
 
@@ -281,3 +217,16 @@ takes the right one from \f$(30, 90, 0)\f$ to \f$(50, 90, 20)\f$ as in section 5
 3. Try `to_yaw_pitch_roll` with the gimbal lock matrix `A`. What do you get, and why?
 4. Multiply a 1 degree rotation by itself a million times and check `is_rotation` with a tight tolerance.
    Rounding errors accumulate. How would you repair the matrix?
+
+## The code
+
+The Python version, `rotation_matrices.py`, uses bitsim's <a href="https://github.com/pockerman/bitsim/tree/master/python">Python package</a>, `bitsim.geometry` for the rotations; run it with `python rotation_matrices.py`. It prints the same as the C++ version.
+
+<div class="tabbed">
+
+- <b class="tab-title">C++</b>
+  \include rotation_matrices.cpp
+- <b class="tab-title">Python</b>
+  \include rotation_matrices.py
+
+</div>

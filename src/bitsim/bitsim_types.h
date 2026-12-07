@@ -127,6 +127,12 @@ using RealColVec3d = Eigen::Vector3d;
 using RealColVec4d = Eigen::Vector4d;
 
 ///
+/// \brief Any Eigen matrix or vector expression, such as a product or a column, for functions that
+/// take one without evaluating it into a matrix first
+///
+template <typename Derived> using MatExpr = Eigen::MatrixBase<Derived>;
+
+///
 /// \struct Null
 /// \brief Null placeholder
 ///
