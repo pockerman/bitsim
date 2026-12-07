@@ -1,4 +1,4 @@
-[![Build bitsim](https://github.com/pockerman/bitsim/actions/workflows/build.yml/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/build.yml) [![Release](https://github.com/pockerman/bitsim/actions/workflows/release.yml/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/release.yml)[![pages-build-deployment](https://github.com/pockerman/bitsim/actions/workflows/pages/pages-build-deployment/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/pages/pages-build-deployment)
+[![Build bitsim](https://github.com/pockerman/bitsim/actions/workflows/build.yml/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/build.yml) [![Release](https://github.com/pockerman/bitsim/actions/workflows/release.yml/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/release.yml) [![pages-build-deployment](https://github.com/pockerman/bitsim/actions/workflows/pages/pages-build-deployment/badge.svg)](https://github.com/pockerman/bitsim/actions/workflows/pages/pages-build-deployment)
 
 # bitsim
 
