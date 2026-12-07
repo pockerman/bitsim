@@ -5,6 +5,11 @@
 set -euo pipefail
 
 python="${1:-python3}"
+# a path, such as .venv/bin/python, made absolute, as the examples run elsewhere. Not resolved:
+# a virtual environment's python is a link, and is only that environment's under its own name
+if [[ "$python" == */* ]]; then
+    python="$(cd "$(dirname "$python")" && pwd)/$(basename "$python")"
+fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
