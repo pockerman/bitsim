@@ -1,5 +1,16 @@
 # Changelog
 
+## [8.0.0](https://github.com/pockerman/bitsim/compare/v7.2.0...v8.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **io:** one print_vector and one print_matrix, and write_vector for streams ([#307](https://github.com/pockerman/bitsim/issues/307))
+
+### Refactoring
+
+* **io:** one print_vector and one print_matrix, and write_vector for streams ([#307](https://github.com/pockerman/bitsim/issues/307)) ([8b778f8](https://github.com/pockerman/bitsim/commit/8b778f87900501469112e6192041a221d0d07560))
+
 ## [7.2.0](https://github.com/pockerman/bitsim/compare/v7.1.1...v7.2.0) (2026-12-07)
 
 
