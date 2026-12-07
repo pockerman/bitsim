@@ -232,6 +232,7 @@ TEST(TestSynchroniser, LockstepCarriesValues)
             b_got = b.exchange(0, {}, {1.0, 2.0}).front().values;
         });
     const auto &peers = a.exchange(0, {}, {5.0});
+    a.leave(); // b's leave() waits for a to finish too
     b_thread.join();
     EXPECT_EQ(peers.front().values, std::vector<real_t>({1.0, 2.0}));
     EXPECT_EQ(b_got, std::vector<real_t>({5.0}));
@@ -276,11 +277,67 @@ TEST(TestSynchroniser, LockstepStopsWaitingForAPeerThatLeft)
     const auto &first = a.exchange(0, {});
     ASSERT_EQ(first.size(), 1u);
     EXPECT_DOUBLE_EQ(first[0].bodies.at(0).position[0], 7.0);
-    b_thread.join();
     const auto &after = a.exchange(1, {}); // does not wait for b
+    // b's leave() returns once a has sent a step after b's last
+    b_thread.join();
     ASSERT_EQ(after.size(), 1u);
     EXPECT_TRUE(after[0].left);
     EXPECT_DOUBLE_EQ(after[0].bodies.at(0).position[0], 7.0); // its last state
+}
+
+// loses the first `n` messages it publishes
+class DropFirst final : public Transport
+{
+  public:
+    DropFirst(std::unique_ptr<Transport> inner, int n) : inner_(std::move(inner)), left_(n) {}
+    void publish(const std::string &bytes) override
+    {
+        if (left_ > 0)
+        {
+            --left_;
+            return;
+        }
+        inner_->publish(bytes);
+    }
+    std::optional<std::string> receive(std::chrono::milliseconds timeout) override
+    {
+        return inner_->receive(timeout);
+    }
+
+  private:
+    std::unique_ptr<Transport> inner_;
+    int left_;
+};
+
+TEST(TestSynchroniser, LockstepLastStepSurvivesItsLoss)
+{
+    // a's last step and the two copies of its LEAVE are lost: a must send them again, or b
+    // waits for them in vain
+    InProcessBus bus;
+    DropFirst ta(bus.connect(), 3);
+    auto tb = bus.connect();
+    SynchroniserConfig config;
+    config.timeout = 2.0;
+    config.resend_period = 0.02;
+    config.peers = {"a"};
+    std::vector<real_t> b_got;
+    std::thread b_thread(
+        [&]
+        {
+            Synchroniser b(*tb, "b", config);
+            b_got = b.exchange(0, {}, {1.0}).front().values;
+            b.leave();
+        });
+    // b's step is waiting for a when it starts, so a does not resend while it exchanges
+    std::this_thread::sleep_for(50ms);
+    config.peers = {"b"};
+    {
+        Synchroniser a(ta, "a", config);
+        a.exchange(0, {}, {5.0});
+        a.leave();
+    }
+    b_thread.join();
+    EXPECT_EQ(b_got, std::vector<real_t>({5.0}));
 }
 
 TEST(TestSynchroniser, LockstepPeerThatLeftAfterAStepHasNotLeftAtIt)
@@ -417,6 +474,7 @@ TEST(TestMQTT_Transport, TwoParticipantsInLockstep)
         got_by_a = peers.at(0).bodies.at(0).position[0];
         EXPECT_DOUBLE_EQ(got_by_a, 10.0 + k);
     }
+    a.leave(); // b's leave() waits for a to finish too
     b_thread.join();
 }
 #endif

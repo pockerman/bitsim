@@ -1,6 +1,7 @@
 #include "bitsim/distributed/synchroniser.h"
 
 #include <algorithm>
+#include <exception>
 #include <stdexcept>
 #include <thread>
 
@@ -36,7 +37,8 @@ Synchroniser::~Synchroniser()
 {
     try
     {
-        leave();
+        // while unwinding, the peers have probably failed too: do not wait for them
+        leave_(std::uncaught_exceptions() == 0);
     }
     catch (...)
     {
@@ -69,6 +71,7 @@ void Synchroniser::handle_(const std::string &bytes)
     if (message.kind == StateMessage::Kind::LEAVE)
     {
         left_at_[message.participant] = message.step;
+        ++n_leaves_received_;
     }
 
     if (config_.mode == SyncMode::LOCKSTEP)
@@ -192,6 +195,7 @@ const std::vector<PeerState> &Synchroniser::lockstep_(uint_t step)
             {
                 names += (names.empty() ? "" : ", ") + n;
             }
+            timed_out_ = true;
             throw std::runtime_error("Synchroniser " + participant_ + ": waited " +
                                      std::to_string(config_.timeout) + " s for step " +
                                      std::to_string(step) + " of " + names);
@@ -296,7 +300,9 @@ const std::vector<PeerState> &Synchroniser::wall_clock_(uint_t /*step*/)
     return peers_;
 }
 
-void Synchroniser::leave()
+void Synchroniser::leave() { leave_(true); }
+
+void Synchroniser::leave_(bool wait)
 {
     if (has_left_)
     {
@@ -318,6 +324,73 @@ void Synchroniser::leave()
     // twice, against a lost message
     send_(message);
     send_(message);
+    if (wait && config_.mode == SyncMode::LOCKSTEP && current_ && !timed_out_)
+    {
+        wait_for_peers_to_finish_(message);
+    }
+}
+
+void Synchroniser::wait_for_peers_to_finish_(const StateMessage &leaving)
+{
+    // a peer has finished our last step once it has left, or sent a step after it: it could
+    // not have gone on without our state. One that left before our last step does not need it
+    auto finished = [&](const std::string &peer)
+    {
+        if (left_at_.contains(peer))
+        {
+            return true;
+        }
+        const auto p = pending_.find(peer);
+        return p != pending_.end() && !p->second.empty() &&
+               p->second.rbegin()->first > leaving.step;
+    };
+    auto all_finished = [&]()
+    { return std::all_of(config_.peers.begin(), config_.peers.end(), finished); };
+
+    const auto start = steady::now();
+    auto last_send = start;
+    // when every peer had finished, and how many LEAVEs we had heard then
+    std::optional<steady::time_point> finished_at;
+    uint_t leaves = n_leaves_received_;
+    const auto period = std::chrono::duration<real_t>(config_.resend_period);
+    drain_();
+    while (true)
+    {
+        const auto now = steady::now();
+        if (seconds(now - start) > config_.timeout)
+        {
+            return; // a peer that crashed never finishes
+        }
+        if (!finished_at && all_finished())
+        {
+            finished_at = now;
+            leaves = n_leaves_received_;
+        }
+        if (finished_at && now - *finished_at >= 2 * period)
+        {
+            return;
+        }
+        // waiting, send our LEAVE again every resend_period. Once all have finished, answer the
+        // LEAVEs of the peers that may still be waiting for ours, at most once a resend_period:
+        // the answers of the others to ours are LEAVEs too, which would go on for ever
+        const bool answer = finished_at && n_leaves_received_ != leaves;
+        if ((!finished_at || answer) && now - last_send >= period)
+        {
+            send_(leaving);
+            ++n_resent_;
+            leaves = n_leaves_received_;
+            last_send = now;
+        }
+        // until the next resend, or the end of the wait
+        const auto next = finished_at ? std::min(last_send + period, *finished_at + 2 * period)
+                                      : last_send + period;
+        const auto wait = std::chrono::ceil<std::chrono::milliseconds>(next - now);
+        if (auto bytes = transport_.receive(std::max(wait, std::chrono::milliseconds(1))))
+        {
+            handle_(*bytes);
+            drain_();
+        }
+    }
 }
 
 } // namespace distributed

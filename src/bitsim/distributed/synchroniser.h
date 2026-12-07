@@ -88,7 +88,8 @@ struct PeerState
 /// While it waits it sends its last two steps again every resend_period, so that a peer that
 /// connected late, or lost a message, still gets them; no participant can be more than a step
 /// ahead of another, so two are enough. A peer that leave()s is no longer waited for after its
-/// last step.
+/// last step. Nobody resends a participant's last step once it has stopped, so in lockstep
+/// leave() waits, sending its last state again, until every peer has finished that step.
 ///
 /// In wall-clock mode (SyncMode::WALL_CLOCK) exchange() first waits until the wall clock reaches
 /// the step, step * sync_period / real_time_factor after the first call, or counts an overrun if
@@ -102,7 +103,8 @@ class Synchroniser : private boost::noncopyable
                  const SynchroniserConfig &config);
 
     ///
-    /// \brief Leaves, if leave() was not called
+    /// \brief Leaves, if leave() was not called; while an exception unwinds the stack it does not
+    /// wait for the peers
     ///
     ~Synchroniser();
 
@@ -120,6 +122,14 @@ class Synchroniser : private boost::noncopyable
 
     ///
     /// \brief Tell the others that this participant stops after the last step it exchanged
+    ///
+    /// In lockstep it then waits, up to timeout, until every peer has finished that step: until
+    /// it has left too or sent a later step. Meanwhile it sends its last state again every
+    /// resend_period, so that a peer that lost it is not left waiting for it. Then, as a peer may
+    /// have lost this participant's LEAVE and still be waiting for it, it answers the LEAVEs it
+    /// hears with its own for two more resend_periods, at most once each. It gives up quietly after
+    /// timeout, as a peer that has crashed never finishes. It does not wait if the last
+    /// exchange() timed out.
     ///
     void leave();
 
@@ -149,6 +159,8 @@ class Synchroniser : private boost::noncopyable
     void send_(const StateMessage &message);
     void handle_(const std::string &bytes);
     void drain_();
+    void leave_(bool wait);
+    void wait_for_peers_to_finish_(const StateMessage &leaving);
     const std::vector<PeerState> &lockstep_(uint_t step);
     const std::vector<PeerState> &wall_clock_(uint_t step);
 
@@ -159,6 +171,7 @@ class Synchroniser : private boost::noncopyable
     std::optional<StateMessage> current_;
     std::optional<StateMessage> previous_;
     bool has_left_{false};
+    bool timed_out_{false}; // lockstep: the last exchange() gave up waiting
 
     // lockstep: the states received per peer and step
     std::map<std::string, std::map<uint_t, StateMessage>> pending_;
@@ -174,6 +187,7 @@ class Synchroniser : private boost::noncopyable
     uint_t n_received_{0};
     uint_t n_resent_{0};
     uint_t n_overruns_{0};
+    uint_t n_leaves_received_{0};
     real_t max_wait_{0.0};
 };
 
