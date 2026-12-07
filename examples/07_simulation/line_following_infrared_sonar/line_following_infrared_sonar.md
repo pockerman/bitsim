@@ -35,7 +35,8 @@ nothing reads a stream, so any OpenCV will do. The example needs no network, bro
 | \ref bitsim::control::InfraredLineFollower "InfraredLineFollower" | bitsim | follows the line with the elements |
 | \ref bitsim::trajectory::RoundedRectangle "RoundedRectangle" | bitsim | the track |
 | \ref bitsim::rb::bitsim_chrono::ContactCounter "ContactCounter" | bitsim | counts the contacts with the boxes |
-| `Driver` | `line_following_infrared_sonar.cpp` | follows the line and goes around the boxes |
+| \ref bitsim::rb::bitsim_chrono::CHRONO_LineFollowingWorld "CHRONO_LineFollowingWorld" | bitsim | the track, the boxes on it and the robot, in Chrono |
+| \ref bitsim::control::LineDetourDriver "LineDetourDriver" | bitsim | follows the line and goes around the boxes |
 
 ## The sensors
 
@@ -120,7 +121,7 @@ it is, only on which side, so it wobbles a little, but it is all a three-element
 
 The obstacle avoidance is as simple as it gets, and it relies on one thing the robot knows: the
 track goes counterclockwise, so the outside of the track, where there is room, is on its right.
-The `Driver`:
+bitsim's \ref bitsim::control::LineDetourDriver "LineDetourDriver" does it:
 
 1. **Follow** the line. When the sonar measures less than 0.5 m:
 2. **Turn away**: turn right on the spot by 60 degrees.
@@ -240,10 +241,11 @@ mosquitto_pub -t odysseus/sonar -m '{"distance": 35, "unit": "cm"}'
 
 ## Things to try
 
-1. Make `STOP_DISTANCE` 0.3 m. Does the robot still get around the boxes, and what touches first?
-2. Make `DETOUR_RADIUS` 0.8 m and 1.6 m. How close does the robot pass the box, and how much track
-   does the detour cover?
-3. Move a box 1 m before a corner. The detour comes back onto the corner, not the straight; does
+1. Give the `LineDetourDriver` a `Parameters` with `stop_distance` 0.3 m. Does the robot still get
+   around the boxes, and what touches first?
+2. Make its `detour_radius` 0.8 m and 1.6 m. How close does the robot pass the box, and how much
+   track does the detour cover?
+3. Move a box 1 m before a corner: give the world a `LineFollowingWorldConfig` with the box there. The detour comes back onto the corner, not the straight; does
    the robot still find the line, and which way does it face?
 4. Give the robot five elements, 2 cm apart, in the robot file, and weigh them in \ref bitsim::control::InfraredLineFollower "InfraredLineFollower".
    Does it wobble less?

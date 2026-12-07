@@ -25,25 +25,19 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/infrared_line_follower.h"
+#include "bitsim/control/line_detour_driver.h"
 #include "bitsim/estimation/diff_drive_ekf.h"
 #include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/estimation/gyro_heading.h"
-#include "bitsim/rigid_bodies/chrono_robots/contact_counter.h"
-#include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/rigid_bodies/chrono_robots/line_following_world.h"
 #include "bitsim/sensors/backends/chrono_imu_backend.h"
 #include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
-#include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
-#include "bitsim/trajectory/rounded_rectangle.h"
 #include "bitsim/utils/render/irrlicht_scene.h"
 #include "bitsim/utils/render/irrlicht_utils.h"
 
-#include <chrono/physics/ChBodyEasy.h>
-#include <chrono/physics/ChContactMaterialNSC.h>
-#include <chrono/physics/ChSystemNSC.h>
 #include <chrono_irrlicht/ChVisualSystemIrrlicht.h>
 
 #include <algorithm>
@@ -67,50 +61,33 @@ namespace ekf_sensor_fusion
 
 using bitsim::real_t;
 using bitsim::uint_t;
-using bitsim::control::InfraredLineFollower;
+using bitsim::control::LineDetourDriver;
 using bitsim::estimation::Box2d;
 using bitsim::estimation::DiffDriveEKF;
 using bitsim::estimation::DiffDriveMap;
 using bitsim::estimation::DiffDriveOdometry;
 using bitsim::estimation::GyroHeading;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
-using bitsim::rb::bitsim_chrono::ContactCounter;
-using bitsim::sensors::FloorImage;
 using bitsim::sensors::IMUSensor;
 using bitsim::sensors::InfraredSensor;
 using bitsim::sensors::UltrasonicSensor;
-using bitsim::trajectory::RoundedRectangle;
 using bitsim::utils::render::FrameRecorder;
 using bitsim::utils::render::InsetCamera;
 using bitsim::utils::render::Trail;
 using Command = bitsim::control::DiffDriveCommand;
 using Point = std::array<real_t, 2>;
 
-const std::string ROBOT_FILE = bitsim::consts::ROBOTS_DIR + "/bitsim_diff_drive_robot.json";
+// The track, the boxes on it and the robot of the line following example
+using World = bitsim::rb::bitsim_chrono::CHRONO_LineFollowingWorld;
+using bitsim::rb::bitsim_chrono::LineFollowingWorldConfig;
+
 const std::string WINDOW_TITLE = "Sensor fusion with an extended Kalman filter";
 
 const real_t PI = bitsim::consts::maths::PI;
-const real_t STEP_SIZE = 0.01;   // [s]
 const real_t TIME_LIMIT = 150.0; // [s]
 const real_t PRINT_PERIOD = 1.0; // [s]
 const real_t RENDER_RATE = 30.0; // [frames/s] of simulation in the window
 const real_t RECORD_RATE = 10.0; // [frames/s] of simulation written by --record
-
-// The track: a rounded rectangle, centred on the origin, drawn on paper
-const real_t TRACK_HALF_LENGTH = 2.2;   // [m] along x, to the centre of the line
-const real_t TRACK_HALF_WIDTH = 1.4;    // [m] along y
-const real_t TRACK_CORNER_RADIUS = 0.7; // [m]
-const real_t LINE_WIDTH = 0.05;         // [m]
-const real_t FLOOR_WIDTH = 5.6;         // [m] the paper, along x, with room for detours
-const real_t FLOOR_HEIGHT = 4.6;        // [m] along y
-const real_t METRES_PER_PIXEL = 0.005;  // of the picture of the paper
-const uchar PAPER = 235;                // the brightness of the paper
-const uchar INK = 25;                   // and of the line
-
-// The boxes on the track: where their centres are, and their size
-const std::vector<Point> OBSTACLES{{0.0, -TRACK_HALF_WIDTH}, {-0.2, TRACK_HALF_WIDTH}};
-const real_t OBSTACLE_SIZE = 0.3;   // [m] each side of its base
-const real_t OBSTACLE_HEIGHT = 0.4; // [m]
 
 // The room around the track: walls the ultrasonic sensors can hear
 const real_t ROOM_HALF_LENGTH = 3.0; // [m] along x, to the inside of the walls
@@ -121,22 +98,6 @@ const real_t WALL_HEIGHT = 0.5;      // [m]
 // What the filter takes each sensor's errors to be
 const real_t IR_SIGMA = 0.02;     // [m] of where the line is under the elements, 4 cm apart
 const real_t CAMERA_SIGMA = 0.01; // [m] of a point of the line in the camera's image
-
-// The robot starts on the bottom side of the track and goes counterclockwise
-const Point START{-1.3, -TRACK_HALF_WIDTH};
-
-// Following the line
-const real_t CRUISE_SPEED = 0.3;     // [m/s]
-const real_t LINE_TURN_RATE = 1.6;   // [rad/s] with only an outer element on the line
-const real_t SEARCH_TURN_RATE = 0.8; // [rad/s] while looking for the line
-const real_t LOST_TIME = 3.0;        // [s] without the line before giving up
-
-// Going around an obstacle
-const real_t STOP_DISTANCE = 0.5;               // [m] closer than this, go around
-const real_t TURN_AWAY_ANGLE = 60.0 * PI / 180; // [rad] to the right, before the detour
-const real_t DETOUR_RADIUS = 1.2;               // [m] of the arc back to the line
-const real_t DETOUR_SPEED = 0.25;               // [m/s]
-const real_t PIVOT_RATE = 1.0;                  // [rad/s] turning on the spot
 
 // Working out the heading
 const real_t CALIBRATION_TIME = 1.0; // [s] standing still to measure the gyro's bias
@@ -150,14 +111,32 @@ const int CAMERA_WIDTH = 384;                              // [pixels] in the wi
 const int CAMERA_HEIGHT = 216;
 
 // ---------------------------------------------------------------------------
-// The track
+// The world
 // ---------------------------------------------------------------------------
 
-// The line on the paper
-const RoundedRectangle TRACK(TRACK_HALF_LENGTH, TRACK_HALF_WIDTH, TRACK_CORNER_RADIUS);
+// The world of the line following example, in a room: walls around it, which the robot must
+// not touch either. They come after the boxes on the track
+LineFollowingWorldConfig world_config()
+{
+    LineFollowingWorldConfig config;
+    const real_t L = ROOM_HALF_LENGTH + 0.5 * WALL_THICKNESS;
+    const real_t W = ROOM_HALF_WIDTH + 0.5 * WALL_THICKNESS;
+    const real_t long_side = 2.0 * (ROOM_HALF_LENGTH + WALL_THICKNESS);
+    const real_t short_side = 2.0 * ROOM_HALF_WIDTH;
+    const chrono::ChColor grey(0.6f, 0.6f, 0.65f);
+    for (const auto &[x, y, sx, sy] :
+         std::vector<std::array<real_t, 4>>{{0.0, -W, long_side, WALL_THICKNESS},
+                                            {0.0, W, long_side, WALL_THICKNESS},
+                                            {-L, 0.0, WALL_THICKNESS, short_side},
+                                            {L, 0.0, WALL_THICKNESS, short_side}})
+    {
+        config.obstacles.push_back({x, y, sx, sy, WALL_HEIGHT, grey});
+    }
+    return config;
+}
 
-// What the robot knows of its world: the track, the walls and the boxes
-DiffDriveMap make_map()
+// What the robot knows of its world: the track, the walls and the boxes on the track
+DiffDriveMap make_map(const World &world)
 {
     const real_t L = ROOM_HALF_LENGTH;
     const real_t W = ROOM_HALF_WIDTH;
@@ -166,162 +145,13 @@ DiffDriveMap make_map()
                                  {L, -W - t, L + t, W + t},
                                  {-L, -W - t, L, -W},
                                  {-L, W, L, W + t}};
-    for (const auto &b : OBSTACLES)
+    // the boxes on the track are the world's default obstacles
+    for (const auto &b : LineFollowingWorldConfig{}.obstacles)
     {
-        const real_t h = 0.5 * OBSTACLE_SIZE;
-        obstacles.push_back({b[0] - h, b[1] - h, b[0] + h, b[1] + h});
+        obstacles.push_back({b.x - 0.5 * b.size_x, b.y - 0.5 * b.size_y, b.x + 0.5 * b.size_x,
+                             b.y + 0.5 * b.size_y});
     }
-    return DiffDriveMap(TRACK, obstacles);
-}
-
-// The paper, with the line on it. It is both what the infrared elements look
-// at and the texture of the floor in the window
-FloorImage draw_floor()
-{
-    return FloorImage::draw(
-        FLOOR_WIDTH, FLOOR_HEIGHT, METRES_PER_PIXEL,
-        [](real_t x, real_t y) { return TRACK.distance(x, y) < 0.5 * LINE_WIDTH; }, PAPER, INK);
-}
-
-// ---------------------------------------------------------------------------
-// Following the line
-// ---------------------------------------------------------------------------
-
-// The robot follows the line with bitsim's InfraredLineFollower: the three
-// elements, left to right, say where the line is, and the robot turns towards
-// it, harder the further out it is. With no element on the line it turns on the
-// spot towards where it saw the line last
-const InfraredLineFollower::Parameters FOLLOW_LINE{CRUISE_SPEED, LINE_TURN_RATE, SEARCH_TURN_RATE,
-                                                   LOST_TIME};
-
-// ---------------------------------------------------------------------------
-// Going around obstacles
-// ---------------------------------------------------------------------------
-
-// The simplest detour that works: when the sonar hears a box closer than
-// STOP_DISTANCE, turn right on the spot by TURN_AWAY_ANGLE, then drive an arc
-// to the left. The arc swings out around the box and comes back to the line
-// on the other side of it. When the middle element finds the line, drive on
-// until the wheels are over it, turn right on the spot until the middle
-// element is on it again, and follow the line.
-//
-// The track goes counterclockwise, so the outside of it, where there is room,
-// is always on the right of the robot.
-class Driver
-{
-  public:
-    enum class State
-    {
-        FOLLOW,    // follow the line
-        TURN_AWAY, // turn right on the spot, away from the box
-        DETOUR,    // drive an arc to the left, around the box
-        CROSS,     // drive on until the wheels are over the line
-        ALIGN      // turn right on the spot onto the line
-    };
-
-    // ir_ahead is how far ahead of the axle the infrared elements are
-    explicit Driver(real_t ir_ahead) : ir_ahead_(ir_ahead) {}
-
-    // driven is how far the robot has driven, from its encoders
-    Command command(const InfraredSensor &ir, real_t sonar, real_t driven, real_t heading,
-                    real_t dt)
-    {
-        switch (state_)
-        {
-        case State::FOLLOW:
-            if (sonar < STOP_DISTANCE)
-            {
-                turn_to_ = heading - TURN_AWAY_ANGLE;
-                ++n_detours_;
-                state_ = State::TURN_AWAY;
-                return command(ir, sonar, driven, heading, dt);
-            }
-            return follower_.command(ir, dt);
-
-        case State::TURN_AWAY:
-            if (turn_towards_(heading))
-            {
-                return {0.0, -pivot_rate_(heading)};
-            }
-            state_ = State::DETOUR;
-            [[fallthrough]];
-
-        case State::DETOUR:
-            if (ir.is_dark(middle_(ir)))
-            {
-                cross_from_ = driven;
-                state_ = State::CROSS;
-                return command(ir, sonar, driven, heading, dt);
-            }
-            return {DETOUR_SPEED, DETOUR_SPEED / DETOUR_RADIUS};
-
-        case State::CROSS:
-            // Until the wheels are over the line, by the encoders
-            if (driven - cross_from_ < ir_ahead_)
-            {
-                return {DETOUR_SPEED, 0.0};
-            }
-            state_ = State::ALIGN;
-            [[fallthrough]];
-
-        case State::ALIGN:
-            // Turning right, the elements sweep across the line: first the
-            // right one, then the middle one
-            if (!ir.is_dark(middle_(ir)) || ir.is_dark(ir.n_elements() - 1))
-            {
-                return {0.0, -0.5 * PIVOT_RATE};
-            }
-            state_ = State::FOLLOW;
-            return follower_.command(ir, dt);
-        }
-        return {};
-    }
-
-    State state() const noexcept { return state_; }
-    bool has_given_up() const { return follower_.has_given_up(); }
-    bool is_lost() const { return state_ == State::FOLLOW && follower_.is_lost(); }
-    uint_t n_detours() const noexcept { return n_detours_; }
-
-  private:
-    static uint_t middle_(const InfraredSensor &ir) { return ir.n_elements() / 2; }
-
-    // True while the heading is not yet turn_to_
-    bool turn_towards_(real_t heading) const
-    {
-        return std::abs(std::remainder(turn_to_ - heading, 2.0 * PI)) > 0.02;
-    }
-
-    // Slow down near the heading: the motors take a moment to stop
-    real_t pivot_rate_(real_t heading) const
-    {
-        const real_t error = std::abs(std::remainder(turn_to_ - heading, 2.0 * PI));
-        return std::clamp(2.0 * error, 0.2, PIVOT_RATE);
-    }
-
-    real_t ir_ahead_;
-    InfraredLineFollower follower_{FOLLOW_LINE};
-    State state_{State::FOLLOW};
-    real_t turn_to_{0.0};
-    real_t cross_from_{0.0};
-    uint_t n_detours_{0};
-};
-
-std::string to_string(Driver::State state)
-{
-    switch (state)
-    {
-    case Driver::State::FOLLOW:
-        return "follow";
-    case Driver::State::TURN_AWAY:
-        return "turn away";
-    case Driver::State::DETOUR:
-        return "detour";
-    case Driver::State::CROSS:
-        return "cross";
-    case Driver::State::ALIGN:
-        return "align";
-    }
-    return "";
+    return DiffDriveMap(world.track(), obstacles);
 }
 
 // ---------------------------------------------------------------------------
@@ -340,155 +170,40 @@ std::string to_string(Driver::State state)
 // bitsim's GyroHeading does both
 
 // ---------------------------------------------------------------------------
-// The simulated world
+// The robot as the filter sees it
 // ---------------------------------------------------------------------------
 
-class World
+// A point of the chassis, relative to the centre of the axle: forward and to the left. The
+// sensors are placed on the chassis; the filter tracks the axle
+std::array<real_t, 2> from_axle(const World &world, const chrono::ChVector3d &on_chassis)
 {
-  public:
-    explicit World(const FloorImage &floor)
+    const auto &robot = world.robot();
+    const auto at = robot.get_chassis()->GetFrameRefToAbs().TransformPointLocalToParent(on_chassis);
+    const auto d = at - robot.axle_center();
+    const real_t c = std::cos(world.heading());
+    const real_t s = std::sin(world.heading());
+    return {c * d.x() + s * d.y(), -s * d.x() + c * d.y()};
+}
+
+// An ultrasonic sensor as the filter sees it
+DiffDriveEKF::RangeSensor range_sensor(const World &world, const UltrasonicSensor &sonar)
+{
+    const auto backend =
+        std::dynamic_pointer_cast<bitsim::sensors::backends::CHRONO_UltrasonicBackend>(
+            sonar.range_backend());
+    if (!backend)
     {
-        system_.SetGravitationalAcceleration(
-            chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-        system_.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-        system_.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-        system_.GetSolver()->AsIterative()->SetMaxIterations(40);
-
-        auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-        material->SetFriction(0.8f);
-        material->SetRestitution(0.1f);
-        ground_ = chrono_types::make_shared<chrono::ChBodyEasyBox>(20.0, 20.0, 0.1, 1000.0, true,
-                                                                   true, material);
-        ground_->SetPos(chrono::ChVector3d(0.0, 0.0, -0.05));
-        ground_->SetFixed(true);
-        ground_->GetVisualShape(0)->SetColor(chrono::ChColor(0.45f, 0.45f, 0.42f));
-        system_.Add(ground_);
-
-        for (const auto &p : OBSTACLES)
-        {
-            auto box = chrono_types::make_shared<chrono::ChBodyEasyBox>(
-                OBSTACLE_SIZE, OBSTACLE_SIZE, OBSTACLE_HEIGHT, 500.0, true, true, material);
-            box->SetPos(chrono::ChVector3d(p[0], p[1], 0.5 * OBSTACLE_HEIGHT));
-            box->SetFixed(true);
-            box->GetVisualShape(0)->SetColor(chrono::ChColor(0.85f, 0.45f, 0.1f));
-            system_.Add(box);
-            obstacles_.push_back(box);
-        }
-        // The walls of the room. The robot must not touch them either
-        const real_t L = ROOM_HALF_LENGTH + 0.5 * WALL_THICKNESS;
-        const real_t W = ROOM_HALF_WIDTH + 0.5 * WALL_THICKNESS;
-        const real_t long_side = 2.0 * (ROOM_HALF_LENGTH + WALL_THICKNESS);
-        const real_t short_side = 2.0 * ROOM_HALF_WIDTH;
-        for (const auto &[x, y, sx, sy] :
-             std::vector<std::array<real_t, 4>>{{0.0, -W, long_side, WALL_THICKNESS},
-                                                {0.0, W, long_side, WALL_THICKNESS},
-                                                {-L, 0.0, WALL_THICKNESS, short_side},
-                                                {L, 0.0, WALL_THICKNESS, short_side}})
-        {
-            auto wall = chrono_types::make_shared<chrono::ChBodyEasyBox>(sx, sy, WALL_HEIGHT, 500.0,
-                                                                         true, true, material);
-            wall->SetPos(chrono::ChVector3d(x, y, 0.5 * WALL_HEIGHT));
-            wall->SetFixed(true);
-            wall->GetVisualShape(0)->SetColor(chrono::ChColor(0.6f, 0.6f, 0.65f));
-            system_.Add(wall);
-            obstacles_.push_back(wall);
-        }
-        contacts_ = std::make_shared<ContactCounter>(obstacles_);
-
-        robot_.load(std::filesystem::path(ROBOT_FILE));
-        if (!robot_.get_line_sensor() || !robot_.get_sonar() || !robot_.get_rear_sonar() ||
-            !robot_.get_imu() || !robot_.get_camera())
-        {
-            throw std::runtime_error("The robot file " + ROBOT_FILE +
-                                     " needs a line-sensor, a front-sonar, a rear-sonar, an imu "
-                                     "and a front-camera");
-        }
-        robot_.set_floor([&floor](real_t x, real_t y) { return floor.reflectance(x, y); });
-        robot_.set_world_pose(START[0], START[1], 0.0);
-        robot_.add_to_sys(system_);
+        throw std::runtime_error("The sonars must have the SIMULATION backend");
     }
-
-    void step(const Command &command)
-    {
-        robot_.set_velocity(command.v, command.omega);
-        robot_.update(STEP_SIZE);
-        system_.DoStepDynamics(STEP_SIZE);
-
-        touching_ = contacts_->count(system_) > 0;
-    }
-
-    // Put the paper on the ground, so that the window shows the line: a
-    // rectangle just above the ground with the picture on it. The top left
-    // corner of the picture is the corner of the floor with the smallest x and
-    // the largest y
-    void show_floor(const std::string &texture)
-    {
-        // just above the centre of the ground, which is 0.1 thick
-        bitsim::utils::render::add_floor_texture(*ground_, FLOOR_WIDTH, FLOOR_HEIGHT, 0.051,
-                                                 texture);
-    }
-
-    real_t time() const { return system_.GetChTime(); }
-    Point position() const { return {robot_.axle_center().x(), robot_.axle_center().y()}; }
-    real_t heading() const { return robot_.heading(); }
-    bool is_touching_an_obstacle() const { return touching_; }
-
-    CHRONO_DiffDriveRobot &robot() { return robot_; }
-    const CHRONO_DiffDriveRobot &robot() const { return robot_; }
-    chrono::ChSystemNSC &system() { return system_; }
-
-    // How far ahead of the axle centre the middle infrared element is
-    real_t ir_ahead() const
-    {
-        const auto &elements = robot_.get_line_sensor()->infrared_backend()->elements();
-        const auto &e = elements[elements.size() / 2];
-        const auto chassis = robot_.get_chassis();
-        const auto world = chassis->GetFrameRefToAbs().TransformPointLocalToParent(
-            chrono::ChVector3d(e[0], e[1], e[2]));
-        const auto ahead = world - robot_.axle_center();
-        return ahead.x() * std::cos(heading()) + ahead.y() * std::sin(heading());
-    }
-
-    // A point of the chassis, relative to the centre of the axle: forward and to the left. The
-    // sensors are placed on the chassis; the filter tracks the axle
-    std::array<real_t, 2> from_axle(const chrono::ChVector3d &on_chassis) const
-    {
-        const auto world =
-            robot_.get_chassis()->GetFrameRefToAbs().TransformPointLocalToParent(on_chassis);
-        const auto d = world - robot_.axle_center();
-        const real_t c = std::cos(heading());
-        const real_t s = std::sin(heading());
-        return {c * d.x() + s * d.y(), -s * d.x() + c * d.y()};
-    }
-
-    // An ultrasonic sensor as the filter sees it
-    DiffDriveEKF::RangeSensor range_sensor(const UltrasonicSensor &sonar) const
-    {
-        const auto backend =
-            std::dynamic_pointer_cast<bitsim::sensors::backends::CHRONO_UltrasonicBackend>(
-                sonar.range_backend());
-        if (!backend)
-        {
-            throw std::runtime_error("The sonars must have the SIMULATION backend");
-        }
-        const auto where = from_axle(backend->position());
-        return {where[0],
-                where[1],
-                backend->yaw(),
-                backend->beam_angle(),
-                backend->n_rays(),
-                backend->min_distance(),
-                backend->max_distance()};
-    }
-
-  private:
-    chrono::ChSystemNSC system_;
-    std::shared_ptr<chrono::ChBodyEasyBox> ground_;
-    std::vector<std::shared_ptr<chrono::ChBody>> obstacles_;
-    std::shared_ptr<ContactCounter> contacts_;
-    CHRONO_DiffDriveRobot robot_;
-    bool touching_{false};
-};
+    const auto where = from_axle(world, backend->position());
+    return {where[0],
+            where[1],
+            backend->yaw(),
+            backend->beam_angle(),
+            backend->n_rays(),
+            backend->min_distance(),
+            backend->max_distance()};
+}
 
 // ---------------------------------------------------------------------------
 // The window
@@ -499,16 +214,17 @@ class World
 class Display
 {
   public:
-    Display(World &world, const FloorImage &floor, const std::string &record)
-        : world_(world), recorder_(record, RECORD_RATE)
+    Display(World &world, const std::string &record) : world_(world), recorder_(record, RECORD_RATE)
     {
         // The paper on the ground, as a texture. The visual system takes the
         // shapes of the bodies when it starts, so it goes on first.
         // Irrlicht reads colour pictures more reliably than grey ones
         texture_ = (std::filesystem::temp_directory_path() / "bitsim_ekf_sensor_fusion_floor.png")
                        .string();
-        floor.write_texture(texture_);
-        world_.show_floor(texture_);
+        world_.floor().write_texture(texture_);
+        // just above the centre of the ground, which is 0.1 thick
+        bitsim::utils::render::add_floor_texture(*world_.ground(), world_.config().floor_width,
+                                                 world_.config().floor_height, 0.051, texture_);
 
         vis_.AttachSystem(&world_.system());
         vis_.SetWindowSize(1280, 720);
@@ -528,7 +244,7 @@ class Display
 
     // Returns false once the window is closed
     bool show(real_t sonar, real_t rear_sonar, const DiffDriveOdometry &odometry,
-              const DiffDriveEKF &ekf, const Driver &driver, real_t lap)
+              const DiffDriveEKF &ekf, const LineDetourDriver &driver, real_t lap)
     {
         if (!vis_.Run())
         {
@@ -592,7 +308,7 @@ class Display
     }
 
     void draw_text_(const DiffDriveOdometry &odometry, const DiffDriveEKF &ekf,
-                    const Driver &driver, real_t lap)
+                    const LineDetourDriver &driver, real_t lap)
     {
         const Point p = world_.position();
         const auto e = ekf.pose();
@@ -722,8 +438,16 @@ struct ErrorStats
 
 int run(const Options &options)
 {
-    const FloorImage floor = draw_floor();
-    World world(floor);
+    World world(world_config());
+    const auto &config = world.config();
+    // the boxes on the track; the walls come after them
+    const auto n_boxes = LineFollowingWorldConfig{}.obstacles.size();
+    const auto &r = world.robot();
+    if (!r.get_rear_sonar() || !r.get_imu() || !r.get_camera())
+    {
+        throw std::runtime_error("The robot file " + config.robot_file +
+                                 " needs a rear-sonar, an imu and a front-camera too");
+    }
     auto &robot = world.robot();
     auto &ir = *robot.get_line_sensor();
     auto &sonar = *robot.get_sonar();
@@ -734,10 +458,10 @@ int run(const Options &options)
     std::optional<Display> display;
     if (options.render)
     {
-        display.emplace(world, floor, options.record);
+        display.emplace(world, options.record);
     }
 
-    Driver driver(world.ir_ahead());
+    LineDetourDriver driver(world.ir_ahead());
     GyroHeading heading(world.heading(), options.calibrate ? CALIBRATION_TIME : 0.0);
 
     // Odometry from the encoders with the heading from the gyroscope, as in wheel_odometry, and
@@ -747,17 +471,20 @@ int run(const Options &options)
     const auto &data = robot.get_data();
     const real_t wheel_radius = data.wheel_radius * (1.0 + 0.01 * options.radius_error);
     DiffDriveOdometry odometry(wheel_radius, data.axle_length);
-    odometry.reset({START[0], START[1], 0.0}, left->encoder_angle(), right->encoder_angle());
+    odometry.reset({config.start[0], config.start[1], 0.0}, left->encoder_angle(),
+                   right->encoder_angle());
 
-    DiffDriveEKF ekf(make_map(), {START[0], START[1], 0.0}, DiffDriveEKF::Parameters{});
-    const auto front_range = world.range_sensor(sonar);
-    const auto rear_range = world.range_sensor(rear_sonar);
+    DiffDriveEKF ekf(make_map(world), {config.start[0], config.start[1], 0.0},
+                     DiffDriveEKF::Parameters{});
+    const auto front_range = range_sensor(world, sonar);
+    const auto rear_range = range_sensor(world, rear_sonar);
     real_t last_left = left->encoder_angle();
     real_t last_right = right->encoder_angle();
 
-    std::cout << std::fixed << std::setprecision(2) << "Track " << 2 * TRACK_HALF_LENGTH << " x "
-              << 2 * TRACK_HALF_WIDTH << " m, " << OBSTACLES.size() << " boxes on it, in a room of "
-              << 2 * ROOM_HALF_LENGTH << " x " << 2 * ROOM_HALF_WIDTH << " m\n"
+    std::cout << std::fixed << std::setprecision(2) << "Track " << 2 * config.track_half_length
+              << " x " << 2 * config.track_half_width << " m, " << n_boxes
+              << " boxes on it, in a room of " << 2 * ROOM_HALF_LENGTH << " x "
+              << 2 * ROOM_HALF_WIDTH << " m\n"
               << "Encoders: " << data.wheel_radius
               << " m wheels; odometry and the filter take them "
               << "to be " << std::setprecision(4) << wheel_radius << " m\n"
@@ -785,7 +512,7 @@ int run(const Options &options)
     real_t next_frame = 0.0;
     Command command;
 
-    real_t last_angle = std::atan2(START[1], START[0]);
+    real_t last_angle = std::atan2(config.start[1], config.start[0]);
     real_t travelled_angle = 0.0;
     uint_t n_hits = 0;
     bool was_touching = false;
@@ -839,7 +566,7 @@ int run(const Options &options)
             next_camera += camera_period;
             if (options.use_camera)
             {
-                const auto points = camera.line_points(robot.camera_view(floor));
+                const auto points = camera.line_points(robot.camera_view(world.floor()));
                 camera_usage.count(ekf.update_line(points, CAMERA_SIGMA), !points.empty());
             }
         }
@@ -851,7 +578,8 @@ int run(const Options &options)
             {
                 if (const auto line = ir.line_position())
                 {
-                    const auto p = world.from_axle(chrono::ChVector3d((*line)[0], (*line)[1], 0.0));
+                    const auto p =
+                        from_axle(world, chrono::ChVector3d((*line)[0], (*line)[1], 0.0));
                     ir_usage.count(ekf.update_line({p}, IR_SIGMA), true);
                 }
             }
@@ -864,8 +592,8 @@ int run(const Options &options)
             if (driver.has_given_up())
             {
                 gave_up = true;
-                std::cout << "\nThe robot lost the line for " << LOST_TIME << " s and stops"
-                          << std::endl;
+                std::cout << "\nThe robot lost the line for "
+                          << driver.parameters().follow.lost_time << " s and stops" << std::endl;
                 break;
             }
         }
@@ -945,7 +673,7 @@ int run(const Options &options)
                   : gave_up ? "The robot lost the line"
                             : "The robot did not get around the track")
               << " in " << world.time() << " s of simulation, " << wall_time << " s of wall time\n"
-              << "Detours around boxes: " << driver.n_detours() << " of " << OBSTACLES.size()
+              << "Detours around boxes: " << driver.n_detours() << " of " << n_boxes
               << ", times it touched a box or a wall: " << n_hits << "\n";
 
     const auto imu_backend =

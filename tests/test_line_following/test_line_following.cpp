@@ -4,6 +4,7 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/infrared_line_follower.h"
+#include "bitsim/control/line_detour_driver.h"
 #include "bitsim/estimation/gyro_heading.h"
 #include "bitsim/sensors/backends/infrared_backend_base.h"
 #include "bitsim/sensors/infrared_sensor.h"
@@ -20,6 +21,7 @@ namespace
 {
 using bitsim::real_t;
 using bitsim::control::InfraredLineFollower;
+using bitsim::control::LineDetourDriver;
 using bitsim::estimation::GyroHeading;
 using bitsim::sensors::InfraredSensor;
 using bitsim::trajectory::RoundedRectangle;
@@ -156,4 +158,55 @@ TEST(TestGyroHeading, HeadingStaysWithinHalfATurn)
     heading.update(1.0, 0.5);
     EXPECT_NEAR(heading.heading(), 3.5 - 2.0 * PI, 1.0e-12);
     EXPECT_THROW(GyroHeading(0.0, -1.0), std::invalid_argument);
+}
+
+TEST(TestLineDetourDriver, GoesAroundAnObstacleAndBackToTheLine)
+{
+    using State = LineDetourDriver::State;
+    Line line;
+    const real_t ir_ahead = 0.2;
+    LineDetourDriver driver(ir_ahead);
+    const auto &p = driver.parameters();
+    const real_t far = 2.0 * p.stop_distance;
+    const real_t near = 0.5 * p.stop_distance;
+
+    // on the line, nothing ahead: it follows the line
+    line.see(".#.");
+    auto command = driver.command(line.ir, far, 0.0, 0.0, 0.01);
+    EXPECT_EQ(driver.state(), State::FOLLOW);
+    EXPECT_DOUBLE_EQ(command.v, p.follow.cruise_speed);
+
+    // an obstacle: it turns right on the spot, until it has turned by turn_away_angle
+    command = driver.command(line.ir, near, 0.0, 0.0, 0.01);
+    EXPECT_EQ(driver.state(), State::TURN_AWAY);
+    EXPECT_EQ(driver.n_detours(), 1u);
+    EXPECT_DOUBLE_EQ(command.v, 0.0);
+    EXPECT_LT(command.omega, 0.0);
+
+    // turned: an arc to the left
+    line.see("...");
+    command = driver.command(line.ir, far, 0.0, -p.turn_away_angle, 0.01);
+    EXPECT_EQ(driver.state(), State::DETOUR);
+    EXPECT_DOUBLE_EQ(command.v, p.detour_speed);
+    EXPECT_DOUBLE_EQ(command.omega, p.detour_speed / p.detour_radius);
+
+    // the middle element finds the line: straight on until the wheels are over it
+    line.see(".#.");
+    command = driver.command(line.ir, far, 1.0, 0.0, 0.01);
+    EXPECT_EQ(driver.state(), State::CROSS);
+    EXPECT_DOUBLE_EQ(command.omega, 0.0);
+    command = driver.command(line.ir, far, 1.0 + 0.5 * ir_ahead, 0.0, 0.01);
+    EXPECT_EQ(driver.state(), State::CROSS);
+
+    // over it: turn right on the spot, until the middle element is on the line
+    line.see("...");
+    command = driver.command(line.ir, far, 1.0 + 1.5 * ir_ahead, 0.0, 0.01);
+    EXPECT_EQ(driver.state(), State::ALIGN);
+    EXPECT_DOUBLE_EQ(command.v, 0.0);
+    EXPECT_DOUBLE_EQ(command.omega, -0.5 * p.pivot_rate);
+
+    line.see(".#.");
+    driver.command(line.ir, far, 1.0 + 1.5 * ir_ahead, 0.0, 0.01);
+    EXPECT_EQ(driver.state(), State::FOLLOW);
+    EXPECT_EQ(bitsim::control::to_string(driver.state()), "follow");
 }

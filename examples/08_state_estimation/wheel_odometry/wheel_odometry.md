@@ -66,9 +66,10 @@ Both start from where the robot is placed, as a real robot is placed on its star
 
 After the detour the robot crosses the line and drives on by 0.34 m, the distance from its
 infrared elements to its axle, until the wheels are over the line; then it turns onto it. That
-distance now comes from the encoders: the `Driver` notes
-\ref bitsim::estimation::DiffDriveOdometry::distance "distance()" when the middle element finds the
-line and drives on until it has grown by 0.34 m. Everything else is as in \ref bitsim_example_imu_heading.
+distance now comes from the encoders: the example gives
+\ref bitsim::control::LineDetourDriver "LineDetourDriver" the odometry's
+\ref bitsim::estimation::DiffDriveOdometry::distance "distance()", which it notes when the middle
+element finds the line, and it drives on until that has grown by 0.34 m. Everything else is as in \ref bitsim_example_imu_heading.
 
 ## Why odometry drifts
 
@@ -153,7 +154,7 @@ take their heading from a gyroscope and their distance from their wheels.
    the heading error compare with \f$2\pi\f$ times the error?
 2. Make the odometry's wheel radius 2 % too big. Which odometry suffers now, and why does it hurt
    both?
-3. Lower the friction of the floor in `World` to 0.2 and raise `CRUISE_SPEED`. Do the wheels slip,
+3. Lower the world's `friction` to 0.2 and raise the driver's cruise speed, `follow.cruise_speed`. Do the wheels slip,
    and what does that do to the two odometries?
 4. Use the wheels' heading for the detour's turns instead of the gyroscope's, with and without
    `--axle-error`. Does the robot still find the line behind the boxes?
