@@ -104,7 +104,7 @@ namespace detail
 {
 std::string vector_string(const RealColVec3d &v);
 void print_line(const std::string &label, const std::string &text, int width);
-void print_matrix(const std::string &label, const RealMat3d &R);
+void write_matrix(const std::string &label, const RealMat3d &R);
 } // namespace detail
 
 ///
@@ -140,7 +140,7 @@ void print_vector(const std::string &label, const Vector &v, int width = 26)
 ///
 template <typename Derived> void print_matrix(const std::string &label, const MatExpr<Derived> &R)
 {
-    detail::print_matrix(label, R);
+    detail::write_matrix(label, R);
 }
 
 #ifdef BITSIM_CHRONO

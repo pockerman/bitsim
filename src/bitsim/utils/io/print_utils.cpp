@@ -67,7 +67,7 @@ void print_line(const std::string &label, const std::string &text, int width)
     std::cout << "  " << std::left << std::setw(width) << label << " " << text << "\n";
 }
 
-void print_matrix(const std::string &label, const RealMat3d &R)
+void write_matrix(const std::string &label, const RealMat3d &R)
 {
     std::cout << "  " << label << "\n";
     for (int row = 0; row < 3; ++row)
