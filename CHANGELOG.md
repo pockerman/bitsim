@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.1.0](https://github.com/pockerman/bitsim/compare/v7.0.1...v7.1.0) (2026-12-07)
+
+
+### Features
+
+* **python:** Python versions of twelve examples, shown next to the C++ on their pages ([#301](https://github.com/pockerman/bitsim/issues/301)) ([cf04cfe](https://github.com/pockerman/bitsim/commit/cf04cfe8816c055271c12b2aed647f9245156bfe))
+
 ## [7.0.1](https://github.com/pockerman/bitsim/compare/v7.0.0...v7.0.1) (2026-12-07)
 
 
