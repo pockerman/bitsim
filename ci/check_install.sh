@@ -18,5 +18,12 @@ cmake --build "$work_dir/build"
 
 # Without BITSIM_DATA_DIR the library would use the source tree, which is still
 # here, so point it at the installed robot, sensor and world files
-BITSIM_DATA_DIR="$work_dir/prefix/share/bitsim" "$work_dir/build/install_consumer"
+if ! BITSIM_DATA_DIR="$work_dir/prefix/share/bitsim" "$work_dir/build/install_consumer"; then
+    # where the loader looked: the run paths and the libraries each file needs
+    for file in "$work_dir/build/install_consumer" "$work_dir"/prefix/lib*/libbitsim.so; do
+        echo "== $file"
+        readelf -d "$file" | grep -E "NEEDED|RPATH|RUNPATH" || true
+    done
+    exit 1
+fi
 echo "The installed bitsim works"
