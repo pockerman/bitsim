@@ -320,8 +320,8 @@ void KalmanFilter<MotionModelType, ObservationModelType>::predict(const input_ty
     auto &F = motion_model_ptr_->get_matrix("F");
     auto &B = (*this)["B"];
 
-    // update the state vector
-    x = F * x + B * u + w;
+    // update the state vector. The vectors are rows; the maths is done with columns
+    x = (F * x.transpose() + B * u.transpose() + w.transpose()).transpose();
     // state.set(x);
 
     // predict the covariance matrix
@@ -373,7 +373,7 @@ void KalmanFilter<MotionModelType, ObservationModelType>::update(const input_typ
 
         auto &K = (*this)["K"];
         auto z = bitsim::utils::template resolve<DynVec<real_t>>("z", input);
-        auto innovation = z - H * x;
+        const DynVec<real_t> innovation = z - (H * x.transpose()).transpose();
 
         if (K.cols() != innovation.size())
         {
@@ -382,7 +382,7 @@ void KalmanFilter<MotionModelType, ObservationModelType>::update(const input_typ
                 " not equal to vector size: " + std::to_string(innovation.size()));
         }
 
-        x += K * innovation;
+        x += (K * innovation.transpose()).transpose();
         // state.set(x);
 
         auto I = matrix_type::Identity(x.size(), x.size());
