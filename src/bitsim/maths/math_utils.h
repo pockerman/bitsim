@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <type_traits>
 #include <vector>
 
 namespace bitsim
@@ -14,27 +15,24 @@ namespace maths
 {
 
 ///
-/// \fn sign
-/// \brief Returns the sign of the expression.
-/// The given expression should support the < comparison operator
+/// \brief The sign of x, as a T: -1 if x is negative, 1 otherwise, so that zero counts as positive
+/// \tparam T a signed arithmetic type: a floating point type or a signed integer
 ///
-template <typename T> int_t sign(const T &expr)
+template <typename T>
+requires std::is_arithmetic_v<T> && std::is_signed_v<T>
+constexpr T sign(T x) noexcept { return x < T(0) ? T(-1) : T(1); }
+
+///
+/// \brief The sign of the product x * y, as a T: 1 if either is zero, as sign(0) is. It does not
+/// multiply them, so it cannot overflow
+///
+template <typename T>
+requires std::is_arithmetic_v<T> && std::is_signed_v<T>
+constexpr T sign(T x, T y) noexcept
 {
-
-    if (expr < 0)
-    {
-        return -1;
-    }
-
-    return 1;
+    const bool positive = x == T(0) || y == T(0) || (x < T(0)) == (y < T(0));
+    return positive ? T(1) : T(-1);
 }
-
-///
-/// \fn sign
-/// \brief Returns the sign when the two expressions are multipled
-/// T should support the multiplication operation
-///
-template <typename T> int_t sign(const T &expr1, const T &expr2) { return sign(expr1 * expr2); }
 
 ///
 /// \brief Compute the sum of squares of the elements of the given vector

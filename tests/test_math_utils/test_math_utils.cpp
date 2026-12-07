@@ -4,12 +4,15 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
+#include <type_traits>
 
 namespace
 {
 using bitsim::real_t;
 using bitsim::RealColVec2d;
 using bitsim::maths::rk4_step;
+using bitsim::maths::sign;
 
 TEST(TestRK4, OneStepIsTheTaylorPolynomialOfOrderFour)
 {
@@ -47,6 +50,48 @@ TEST(TestRK4, UsesTheTimeOfEachStage)
     const real_t t = 1.0, h = 0.5;
     const RealColVec2d x = rk4_step(f, t, RealColVec2d(0.0, 0.0), h);
     EXPECT_NEAR(x[0], (std::pow(t + h, 4) - std::pow(t, 4)) / 4.0, 1e-14);
+}
+
+TEST(TestSign, IsMinusOneOrOneOfTheSameType)
+{
+    EXPECT_EQ(sign(-2.5), -1.0);
+    EXPECT_EQ(sign(2.5), 1.0);
+    EXPECT_EQ(sign(-2.5f), -1.0f);
+    EXPECT_EQ(sign(-7), -1);
+    EXPECT_EQ(sign(7L), 1L);
+    static_assert(std::is_same_v<decltype(sign(1.0)), double>);
+    static_assert(std::is_same_v<decltype(sign(1.0f)), float>);
+    static_assert(std::is_same_v<decltype(sign(1)), int>);
+    static_assert(sign(-3) == -1, "usable in constant expressions");
+}
+
+TEST(TestSign, ZeroCountsAsPositive)
+{
+    EXPECT_EQ(sign(0.0), 1.0);
+    EXPECT_EQ(sign(-0.0), 1.0);
+    EXPECT_EQ(sign(0), 1);
+}
+
+TEST(TestSign, OfAProductWithoutMultiplying)
+{
+    EXPECT_EQ(sign(-2.0, 3.0), -1.0);
+    EXPECT_EQ(sign(-2.0, -3.0), 1.0);
+    EXPECT_EQ(sign(0.0, -3.0), 1.0);
+    // the product would overflow an int
+    const int big = std::numeric_limits<int>::max();
+    EXPECT_EQ(sign(big, -big), -1);
+}
+
+template <typename T>
+concept HasSign = requires(T x)
+{
+    sign(x);
+};
+
+TEST(TestSign, TakesOnlySignedNumbers)
+{
+    static_assert(HasSign<double> && HasSign<int>);
+    static_assert(!HasSign<unsigned>, "an unsigned number has no negative sign");
 }
 
 } // namespace
