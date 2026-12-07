@@ -1,5 +1,6 @@
 #include "bitsim/control/fixed_wing_autopilot.h"
 #include "bitsim/bitsim_consts.h"
+#include "bitsim/maths/math_utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,9 +12,8 @@ namespace bitsim::control
 namespace
 {
 namespace fw = dynamics::fw;
+using maths::sign;
 const real_t G = consts::maths::G;
-
-real_t sign(real_t x) { return x < 0.0 ? -1.0 : 1.0; }
 
 // A PI term whose integral stops growing while the output is at a limit
 real_t limited_pi(real_t error, real_t kp, real_t ki, real_t offset, real_t lo, real_t hi,

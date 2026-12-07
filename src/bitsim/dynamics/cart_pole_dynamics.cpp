@@ -1,4 +1,5 @@
 #include "bitsim/dynamics/cart_pole_dynamics.h"
+#include "bitsim/maths/math_utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -48,11 +49,8 @@ real_t CartPoleDynamics::limit(real_t force) const
 void CartPoleDynamics::step(real_t force, real_t dt)
 {
     const real_t F = limit(force);
-    const CartPoleState k1 = derivative(state_, F);
-    const CartPoleState k2 = derivative(state_ + 0.5 * dt * k1, F);
-    const CartPoleState k3 = derivative(state_ + 0.5 * dt * k2, F);
-    const CartPoleState k4 = derivative(state_ + dt * k3, F);
-    state_ += dt / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+    state_ = maths::rk4_step([&](real_t, const CartPoleState &x) { return derivative(x, F); },
+                             time_, state_, dt);
     time_ += dt;
 }
 
