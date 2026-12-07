@@ -206,7 +206,8 @@ SET_TARGET_PROPERTIES(bitsimlib PROPERTIES
 	VERSION ${BITSIM_VERSION}
 	SOVERSION ${BITSIM_VERSION_MAJOR}
 	# The installed library finds the libraries it links to that are not in
-	# a system directory, Chrono for example, where they were at build time
+	# a system directory, Chrono for example, where they were at build time.
+	# CMake leaves out the directories inside the source and build trees
 	INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 BITSIM_SET_WARNINGS(bitsimlib)

@@ -102,7 +102,9 @@ jobs:
     name: Chrono (Release)
     runs-on: ubuntu-24.04
     env:
-      CHRONO_PREFIX: ${{ github.workspace }}/.deps/chrono
+      # outside the checkout: CMake gives the installed bitsim a run path only to
+      # the libraries outside the project, and Chrono must be one of them
+      CHRONO_PREFIX: /home/runner/.deps/chrono
     steps:
       - uses: actions/checkout@v7
 
@@ -142,7 +144,9 @@ jobs:
     name: Sanitizers (Debug)
     runs-on: ubuntu-24.04
     env:
-      CHRONO_PREFIX: ${{ github.workspace }}/.deps/chrono
+      # outside the checkout: CMake gives the installed bitsim a run path only to
+      # the libraries outside the project, and Chrono must be one of them
+      CHRONO_PREFIX: /home/runner/.deps/chrono
       LSAN_OPTIONS: suppressions=${{ github.workspace }}/ci/lsan.supp
       UBSAN_OPTIONS: print_stacktrace=1
     steps:
