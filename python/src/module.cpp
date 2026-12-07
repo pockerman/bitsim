@@ -12,6 +12,7 @@ PYBIND11_MODULE(_bitsim, m)
     bp::bind_dynamics(m.def_submodule("dynamics", "Motion models of robots and aircraft"));
     bp::bind_control(m.def_submodule("control", "Controllers: PID, LQR, MPC, flight control"));
     bp::bind_trajectory(m.def_submodule("trajectory", "Time scaling and track shapes"));
+    bp::bind_geometry(m.def_submodule("geometry", "Rotation matrices and yaw, pitch and roll"));
     bp::bind_estimation(
         m.def_submodule("estimation", "State estimation: odometry, EKFs, EKF-SLAM"));
     bp::bind_planning(m.def_submodule("planning", "Grids, graph search, RRT, potential fields"));

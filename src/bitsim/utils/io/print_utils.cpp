@@ -51,6 +51,38 @@ void print_value(const std::string &label, real_t value, const std::string &unit
               << std::setprecision(precision) << std::setw(10) << value << " " << unit << "\n";
 }
 
+namespace detail
+{
+
+std::string vector_string(const RealColVec3d &v)
+{
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(3) << "(" << clean(v[0]) << ", " << clean(v[1]) << ", "
+        << clean(v[2]) << ")";
+    return out.str();
+}
+
+void print_vector(const std::string &label, const RealColVec3d &v, int width)
+{
+    std::cout << "  " << std::left << std::setw(width) << label << " " << vector_string(v) << "\n";
+}
+
+void print_matrix(const std::string &label, const RealMat3d &R)
+{
+    std::cout << "  " << label << "\n";
+    for (int row = 0; row < 3; ++row)
+    {
+        std::cout << "    " << std::fixed << std::setprecision(3);
+        for (int col = 0; col < 3; ++col)
+        {
+            std::cout << std::right << std::setw(7) << clean(R(row, col)) << " ";
+        }
+        std::cout << "\n";
+    }
+}
+
+} // namespace detail
+
 #ifdef BITSIM_CHRONO
 
 std::string to_string(const chrono::ChVector3d &v)

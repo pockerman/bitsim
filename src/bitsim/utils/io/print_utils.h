@@ -6,7 +6,8 @@
  * \brief Print labelled values, one per line, as the examples do: two spaces, the label padded
  * to a width, and the value. Numbers smaller than 5e-4 print as 0, so that round-off does not
  * show as -0.000. The overloads for Chrono vectors, matrices and frames need bitsim built with
- * Chrono. print_vector(out, values) and print_time_point write on a stream instead.
+ * Chrono; those for RealColVec3d and RealMat3d do not. print_vector(out, values) and
+ * print_time_point write on a stream instead.
  */
 
 #include "bitsim/bitsim_config.h"
@@ -98,6 +99,39 @@ void print_error(const std::string &label, real_t value, int width = 26);
 ///
 void print_value(const std::string &label, real_t value, const std::string &unit, int precision = 3,
                  int width = 30);
+
+namespace detail
+{
+std::string vector_string(const RealColVec3d &v);
+void print_vector(const std::string &label, const RealColVec3d &v, int width);
+void print_matrix(const std::string &label, const RealMat3d &R);
+} // namespace detail
+
+///
+/// @brief A 3-vector, such as a RealColVec3d or a column of a matrix, as "(x, y, z)" with 3
+/// decimals
+///
+template <typename Derived> std::string to_string(const MatExpr<Derived> &v)
+{
+    return detail::vector_string(v);
+}
+
+///
+/// @brief The label and the 3-vector as "(x, y, z)"
+///
+template <typename Derived>
+void print_vector(const std::string &label, const MatExpr<Derived> &v, int width = 26)
+{
+    detail::print_vector(label, v, width);
+}
+
+///
+/// @brief The label on a line of its own, then the three rows of the 3 x 3 matrix
+///
+template <typename Derived> void print_matrix(const std::string &label, const MatExpr<Derived> &R)
+{
+    detail::print_matrix(label, R);
+}
 
 #ifdef BITSIM_CHRONO
 

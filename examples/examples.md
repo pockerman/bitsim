@@ -21,6 +21,7 @@ Where things are, and which way they face.
 
 - \ref bitsim_example_frames
 - \ref bitsim_example_rotation_matrices
+- \ref bitsim_example_visualising_rotations
 
 ## 3. Kinematics {#bitsim_examples_kinematics}
 
