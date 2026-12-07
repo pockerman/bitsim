@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.0.1](https://github.com/pockerman/bitsim/compare/v7.0.0...v7.0.1) (2026-12-07)
+
+
+### Refactoring
+
+* **maths:** sign returns the type it is given, for signed numbers only ([#299](https://github.com/pockerman/bitsim/issues/299)) ([c262400](https://github.com/pockerman/bitsim/commit/c2624004cee06182e7085100decc18b5afdcae47))
+
 ## [7.0.0](https://github.com/pockerman/bitsim/compare/v6.0.0...v7.0.0) (2026-12-07)
 
 
