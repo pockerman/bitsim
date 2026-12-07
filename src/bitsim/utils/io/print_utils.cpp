@@ -1,6 +1,7 @@
 #include "bitsim/utils/io/print_utils.h"
 
 #include <cmath>
+#include <ctime>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -11,6 +12,13 @@ namespace utils
 {
 namespace io
 {
+
+std::ostream &print_time_point(std::ostream &out, const std::chrono::system_clock::time_point &tp)
+{
+    const std::time_t t = std::chrono::system_clock::to_time_t(tp);
+    const std::tm tm = *std::localtime(&t);
+    return out << std::put_time(&tm, "%Y-%m-%d %H:%M:%S");
+}
 
 real_t clean(real_t x, real_t zero) { return std::abs(x) < zero ? 0.0 : x; }
 

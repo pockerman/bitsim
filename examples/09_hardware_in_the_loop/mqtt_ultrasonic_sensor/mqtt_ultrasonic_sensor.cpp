@@ -5,7 +5,7 @@
 #include "bitsim/network/mqtt_subscriber.h"
 #include "bitsim/sensors/backends/mqtt_ultrasound_backend.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
-#include "bitsim/utils/io/io_utils.h"
+#include "bitsim/utils/io/print_utils.h"
 
 #include <chrono>
 #include <iostream>
@@ -40,7 +40,9 @@ void run_mqtt()
 
         std::cout << "Distance received: " << read_message.distance << std::endl;
         std::cout << "Units    received: " << read_message.unit_str << std::endl;
-        std::cout << "Generated      at: " << read_message.source_timestamp << std::endl;
+        utils::io::print_time_point(std::cout << "Generated      at: ",
+                                    read_message.source_timestamp)
+            << std::endl;
         std::this_thread::sleep_for(std::chrono::microseconds(200));
     }
 }

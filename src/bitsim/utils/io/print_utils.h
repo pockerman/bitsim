@@ -6,14 +6,16 @@
  * \brief Print labelled values, one per line, as the examples do: two spaces, the label padded
  * to a width, and the value. Numbers smaller than 5e-4 print as 0, so that round-off does not
  * show as -0.000. The overloads for Chrono vectors, matrices and frames need bitsim built with
- * Chrono.
+ * Chrono. print_vector(out, values) and print_time_point write on a stream instead.
  */
 
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_types.h"
 
+#include <chrono>
 #include <ostream>
 #include <string>
+#include <vector>
 
 #ifdef BITSIM_CHRONO
 #include <chrono/core/ChFrame.h>
@@ -27,6 +29,43 @@ namespace utils
 {
 namespace io
 {
+
+///
+/// @brief Write the values on one line, separated by commas, then a newline; "[]" if there are
+/// none
+///
+template <typename T> std::ostream &print_vector(std::ostream &out, const std::vector<T> &values)
+{
+    if (values.empty())
+    {
+        return out << "[]" << std::endl;
+    }
+    out << std::to_string(values[0]);
+    for (std::size_t i = 1; i < values.size(); ++i)
+    {
+        out << "," << std::to_string(values[i]);
+    }
+    return out << std::endl;
+}
+
+///
+/// @brief Write the vectors one per line, as print_vector does each; nested deeper, each
+/// innermost vector gets a line
+///
+template <typename T>
+std::ostream &print_vector(std::ostream &out, const std::vector<std::vector<T>> &values)
+{
+    for (const auto &v : values)
+    {
+        print_vector(out, v);
+    }
+    return out;
+}
+
+///
+/// @brief Write the time as local time, "YYYY-MM-DD HH:MM:SS"
+///
+std::ostream &print_time_point(std::ostream &out, const std::chrono::system_clock::time_point &tp);
 
 ///
 /// @brief x, or 0 when \f$|x| <\f$ zero
