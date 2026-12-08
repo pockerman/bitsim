@@ -1,9 +1,12 @@
+#include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/control/quadrotor_flight_controller.h"
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 #include "bitsim/dynamics/system_state.h"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <string>
@@ -198,4 +201,111 @@ TEST(TestQuadrotorDynamics, FasterRotorsOneAndThreeYawItClockwise)
     EXPECT_NEAR(dynamics.phi(), 0.0, 1.0e-12);
     EXPECT_NEAR(dynamics.theta(), 0.0, 1.0e-12);
     EXPECT_NEAR(dynamics.get_position().norm(), 0.0, 1.0e-9);
+}
+
+namespace
+{
+
+// The state after one step of the full model from x, with the thrust and torques u mixed into
+// rotor speeds
+bitsim::RealColVec one_step(const QuadrotorDynamicsConfig &config, const bitsim::RealColVec &x,
+                            const bitsim::RealColVec &u)
+{
+    using bitsim::dynamics::quadrotor::STATE_NAMES;
+    std::array<std::pair<std::string, real_t>, 12> values;
+    for (int i = 0; i < 12; ++i)
+    {
+        values[i] = {STATE_NAMES[i], x[i]};
+    }
+    SysState<12> state(std::move(values));
+    QuadrotorDynamics dynamics(config, state);
+    dynamics.integrate(
+        bitsim::control::quadrotor_mixer(config, u[0], RealColVec3d(u[1], u[2], u[3]), 1.0e5));
+    bitsim::RealColVec next(12);
+    for (int i = 0; i < 12; ++i)
+    {
+        next[i] = dynamics.get_state().get(STATE_NAMES[i]);
+    }
+    return next;
+}
+
+} // namespace
+
+// The closed form is the derivative of the simulation at hover: one step from hover moved a
+// little, (x_1 - x_0) / dt, by central differences, with a step small enough that what the
+// explicit step adds of second order is negligible
+TEST(TestQuadrotorHoverModel, IsTheDerivativeOfTheSimulationAtHover)
+{
+    using namespace bitsim::dynamics::quadrotor;
+    for (const auto layout :
+         {bitsim::dynamics::QuadrotorLayout::PLUS, bitsim::dynamics::QuadrotorLayout::X})
+    {
+        auto config = make_config();
+        config.use_gravity = true;
+        config.drag = 0.25;
+        config.layout = layout;
+        config.dt = 1.0e-6;
+        const real_t yaw = 0.7;
+        const auto model = bitsim::dynamics::quadrotor_hover_model(config, yaw);
+        ASSERT_EQ(model.A.rows(), 12);
+        ASSERT_EQ(model.A.cols(), 12);
+        ASSERT_EQ(model.B.rows(), 12);
+        ASSERT_EQ(model.B.cols(), 4);
+
+        bitsim::RealColVec hover = bitsim::RealColVec::Zero(12);
+        hover[X] = 1.0;
+        hover[Y] = -2.0;
+        hover[Z] = -3.0;
+        hover[PSI] = yaw;
+        bitsim::RealColVec u_hover = bitsim::RealColVec::Zero(4);
+        u_hover[THRUST] = config.mass * bitsim::consts::maths::G;
+
+        const real_t h = 1.0e-4;
+        const auto column = [&](const bitsim::RealColVec &x_plus, const bitsim::RealColVec &x_minus,
+                                const bitsim::RealColVec &u_plus, const bitsim::RealColVec &u_minus,
+                                real_t step)
+        {
+            return bitsim::RealColVec(
+                (one_step(config, x_plus, u_plus) - one_step(config, x_minus, u_minus)) /
+                (2.0 * step * config.dt));
+        };
+        for (int j = 0; j < 12; ++j)
+        {
+            bitsim::RealColVec plus = hover;
+            bitsim::RealColVec minus = hover;
+            plus[j] += h;
+            minus[j] -= h;
+            bitsim::RealColVec d = column(plus, minus, u_hover, u_hover, h);
+            d[j] -= 1.0 / config.dt; // x_1 = x_0 + dt * (...): the x_0 term of the difference
+            for (int i = 0; i < 12; ++i)
+            {
+                EXPECT_NEAR(model.A(i, j), d[i], 1.0e-3 * std::max(1.0, std::abs(model.A(i, j))))
+                    << "A(" << i << ", " << j << ")";
+            }
+        }
+        for (int j = 0; j < 4; ++j)
+        {
+            bitsim::RealColVec plus = u_hover;
+            bitsim::RealColVec minus = u_hover;
+            const real_t hu = 1.0e-4 * std::max(1.0, std::abs(u_hover[j]));
+            plus[j] += hu;
+            minus[j] -= hu;
+            const bitsim::RealColVec d = column(hover, hover, plus, minus, hu);
+            for (int i = 0; i < 12; ++i)
+            {
+                EXPECT_NEAR(model.B(i, j), d[i], 1.0e-3 * std::max(1.0, std::abs(model.B(i, j))))
+                    << "B(" << i << ", " << j << ")";
+            }
+        }
+    }
+}
+
+TEST(TestQuadrotorHoverModel, WithoutGravityTheTiltDoesNotPush)
+{
+    using namespace bitsim::dynamics::quadrotor;
+    auto config = make_config(); // without gravity
+    const auto model = bitsim::dynamics::quadrotor_hover_model(config);
+    EXPECT_EQ(model.A(U, THETA), 0.0);
+    EXPECT_EQ(model.A(V, PHI), 0.0);
+    EXPECT_DOUBLE_EQ(model.B(W, THRUST), -1.0 / config.mass);
 }

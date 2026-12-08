@@ -24,10 +24,14 @@ and the Euler angles. Both controllers run at 100 Hz, and the model steps every 
 ## The LQR
 
 The inputs of the LQR are the total thrust and the torques about the three axes, which
-\ref bitsim::control::quadrotor_mixer "quadrotor_mixer" turns into the four rotor speeds. The example
-linearises one control period of the model, 10 steps with the inputs held, at hover: level, still, with
-the thrust carrying the weight. It does it by central differences of the model itself, so the linear
-model is that of the simulation, \f$x_{k+1} = A x_k + B u_k\f$ for the deviations from hover.
+\ref bitsim::control::quadrotor_mixer "quadrotor_mixer" turns into the four rotor speeds. The model is
+linearised at hover: level, still, with the thrust carrying the weight.
+\ref bitsim::dynamics::quadrotor_hover_model "quadrotor_hover_model()" gives it in closed form,
+\f$\dot x = A x + B u\f$ for the deviations from hover: tilted by a small angle, the thrust pushes the
+drone sideways by \f$g\f$ times the angle, each torque turns it about its axis, and the thrust's change
+moves it up and down. \ref bitsim::control::discretise "discretise()" holds the inputs over a control
+period, \f$x_{k+1} = A_d x_k + B_d u_k\f$. The library's tests check the closed form against the
+simulation itself, differentiated at hover.
 
 The weights follow Bryson's rule: each is one over the square of how much of it is acceptable, 0.5 m of
 position, 1 m/s, 2 rad/s, 0.3 rad of tilt, 2 N of thrust and 0.05 N m of torque.
@@ -120,6 +124,8 @@ are balanced against one another by the same cost.
 
 | Class or function | What it does |
 | ----------------- | ------------ |
+| \ref bitsim::dynamics::quadrotor_hover_model "quadrotor_hover_model" | the quadrotor linearised about hover, in closed form |
+| \ref bitsim::control::discretise "discretise" | the linear model held over a control period |
 | \ref bitsim::control::dlqr "dlqr" | the gain of a discrete LQR, from the discrete Riccati equation |
 | \ref bitsim::control::quadrotor_mixer "quadrotor_mixer" | the rotor speeds for a thrust and three torques |
 | \ref bitsim::control::QuadrotorFlightController "QuadrotorFlightController" | the angle mode flight controller of the cascade |

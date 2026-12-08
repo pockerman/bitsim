@@ -8,7 +8,8 @@ import pytest
 from bitsim.dynamics import (
     BicycleVehicleModelDynamics, BicycleVehicleModelDynamicsConfig, CartPoleDynamics,
     CartPoleParameters, DiffDriveDynamics, FixedWingControls, FixedWingDynamics,
-    FixedWingParameters, QuadrotorDynamics, QuadrotorDynamicsConfig, flight_modes, fw, linearise,
+    FixedWingParameters, PlanarQuadrotorDynamics, QuadrotorDynamics, QuadrotorDynamicsConfig,
+    flight_modes, fw, linearise, quadrotor_hover_model, to_planar_state, to_quadrotor_state,
     trim_level_flight)
 
 
@@ -121,3 +122,38 @@ def test_bicycle_drives_straight():
         b.integrate(v=2.0, delta=0.0)
     assert b.state["X"] == pytest.approx(2.0)
     assert b.state["Y"] == pytest.approx(0.0)
+
+
+def test_the_quadrotor_hover_model_tilts_the_thrust_sideways():
+    # x, y, z, u, v, w, p, q, r, phi, theta, psi; the input is the thrust and three torques
+    c = quadrotor_config(drag=0.25)
+    model = quadrotor_hover_model(c)
+    assert model.A.shape == (12, 12) and model.B.shape == (12, 4)
+    assert model.A[4, 9] == pytest.approx(9.81)  # rolled right, it goes right
+    assert model.A[3, 10] == pytest.approx(-9.81)  # nose up, it goes back
+    assert model.A[3, 3] == pytest.approx(-0.25 / c.mass)
+    assert model.B[5, 0] == pytest.approx(-1.0 / c.mass)  # more thrust, up: -z
+    assert model.B[6, 1] == pytest.approx(1.0 / c.Jx)
+    # facing east, the body's x is the world's y
+    assert quadrotor_hover_model(c, yaw=math.pi / 2).A[1, 3] == pytest.approx(1.0)
+
+
+def test_the_planar_quadrotor_hovers_and_rolls_east():
+    c = quadrotor_config()
+    planar = PlanarQuadrotorDynamics(c, np.array([0.0, -2.0, 0.0, 0.0, 0.0, 0.0]))
+    np.testing.assert_allclose(planar.hover_input(), [c.mass * 9.81, 0.0])
+    for _ in range(100):
+        planar.step(planar.hover_input(), 0.01)
+    np.testing.assert_allclose(planar.state, [0.0, -2.0, 0.0, 0.0, 0.0, 0.0], atol=1.0e-12)
+
+    planar.state = np.array([0.0, -2.0, 0.2, 0.0, 0.0, 0.0])
+    planar.step(planar.hover_input(), 0.1)
+    assert planar.state[3] > 0.0  # east
+    assert planar.hover_model().A[3, 2] == pytest.approx(9.81)
+
+
+def test_a_planar_state_is_the_same_in_the_full_model():
+    x = np.array([1.0, -2.0, 0.3, 0.5, -0.4, 0.2])
+    full = QuadrotorDynamics(quadrotor_config(), to_quadrotor_state(x))
+    np.testing.assert_allclose(to_planar_state(full), x, atol=1.0e-12)
+    assert full.state["theta"] == 0.0 and full.state["x"] == 0.0

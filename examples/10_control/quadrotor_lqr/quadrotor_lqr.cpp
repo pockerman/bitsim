@@ -3,11 +3,11 @@
 //
 // Usage: quadrotor_lqr [--render] [--record DIR]
 //
-// The LQR is designed on the model linearised at hover. The other drone flies with the angle mode
-// flight controller, whose sticks a PD position loop moves: a cascade of the kind most drones
-// fly with. Both follow the same reference along a square, 2.5 m apart, and get the same push
-// sideways. --render shows them in a window, in real time; --record DIR also writes the window to
-// DIR, ten pictures a second, which needs bitsim built with Chrono and Irrlicht.
+// The LQR is designed on the model linearised at hover, in closed form. The other drone flies with
+// the angle mode flight controller, whose sticks a PD position loop moves: a cascade of the kind
+// most drones fly with. Both follow the same reference along a square, 2.5 m apart, and get the
+// same push sideways. --render shows them in a window, in real time; --record DIR also writes the
+// window to DIR, ten pictures a second, which needs bitsim built with Chrono and Irrlicht.
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
@@ -108,52 +108,6 @@ RealVec mix(const QuadrotorDynamicsConfig &config, const Vector &u, real_t max_r
 {
     return bitsim::control::quadrotor_mixer(config, u[0], RealColVec3d(u[1], u[2], u[3]),
                                             max_rotor_speed);
-}
-
-// The state one control period on, from x with u held
-Vector step(const QuadrotorDynamicsConfig &config, const Vector &x, const Vector &u,
-            real_t max_rotor_speed)
-{
-    SysState<12> state = to_state(x);
-    QuadrotorDynamics dynamics(config, state);
-    const RealVec rotors = mix(config, u, max_rotor_speed);
-    for (uint_t k = 0; k < SUB_STEPS; ++k)
-    {
-        dynamics.integrate(rotors);
-    }
-    return to_vector(dynamics.get_state());
-}
-
-// The map of one control period linearised about hover, by central differences: the discrete
-// model x_{k+1} = A x_k + B u_k of the deviations from hover
-bitsim::control::DiscreteLinearModel linearise(const QuadrotorDynamicsConfig &config,
-                                               const Vector &hover, const Vector &u_hover,
-                                               real_t max_rotor_speed)
-{
-    bitsim::control::DiscreteLinearModel model{Matrix(12, 12), Matrix(12, 4)};
-    const real_t h = 1.0e-5;
-    for (index_t j = 0; j < 12; ++j)
-    {
-        Vector plus = hover;
-        Vector minus = hover;
-        plus[j] += h;
-        minus[j] -= h;
-        model.A.col(j) = (step(config, plus, u_hover, max_rotor_speed) -
-                          step(config, minus, u_hover, max_rotor_speed)) /
-                         (2.0 * h);
-    }
-    for (index_t j = 0; j < 4; ++j)
-    {
-        Vector plus = u_hover;
-        Vector minus = u_hover;
-        const real_t hu = h * std::max(1.0, std::abs(u_hover[j]));
-        plus[j] += hu;
-        minus[j] -= hu;
-        model.B.col(j) = (step(config, hover, plus, max_rotor_speed) -
-                          step(config, hover, minus, max_rotor_speed)) /
-                         (2.0 * hu);
-    }
-    return model;
 }
 
 // The reference: it waits at the start, then moves along a square at SPEED, and stops at the end
@@ -308,7 +262,9 @@ int run(const Options &options)
     Vector u_hover = Vector::Zero(4);
     u_hover[0] = config.mass * G;
 
-    const auto model = linearise(config, hover, u_hover, max_rotor_speed);
+    // The model linearised at hover, in closed form, and held over a control period
+    const auto continuous = bitsim::dynamics::quadrotor_hover_model(config);
+    const auto model = bitsim::control::discretise(continuous.A, continuous.B, CONTROL_PERIOD);
 
     // Bryson's rule: each weight is one over the square of how much is acceptable: 0.5 m of
     // position, 1 m/s, 2 rad/s, 0.3 rad of tilt; 2 N of thrust and 0.05 N m of torque
