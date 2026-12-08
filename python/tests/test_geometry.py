@@ -34,3 +34,19 @@ def test_gimbal_lock_loses_yaw_minus_roll():
     A = from_yaw_pitch_roll(YawPitchRoll(30.0 * DEG, 90.0 * DEG, 10.0 * DEG))
     B = from_yaw_pitch_roll(YawPitchRoll(50.0 * DEG, 90.0 * DEG, 30.0 * DEG))
     assert same_matrix(A, B)
+
+
+def test_a_segment_measures_from_its_nearest_point():
+    from bitsim.geometry import Segment
+    s = Segment((0.0, 0.0), (2.0, 0.0))
+    assert s.length() == 2.0 and tuple(s.middle()) == (1.0, 0.0)
+    assert s.distance((1.0, 3.0)) == 3.0 and s.distance((-3.0, 4.0)) == 5.0
+
+
+def test_a_path_finds_its_nearest_segment():
+    from bitsim.geometry import Path, Segment
+    path = Path([Segment((0, 0), (2, 0)), Segment((2, 0), (2, 2)), Segment((2, 2), (0, 2))])
+    assert len(path) == 3 and path.length() == 6.0
+    nearest = path.nearest((2.5, 1.0))
+    assert nearest.segment == 1 and nearest.distance == pytest.approx(0.5)
+    assert Path().distance((0, 0)) == math.inf

@@ -10,7 +10,7 @@ matrices go in and come out as NumPy arrays.
 | `bitsim.control` | PID; LQR and the Riccati solvers; linear MPC; the quadrotor mixer and angle-mode flight controller; the fixed-wing autopilot and its take-off-to-landing mission |
 | `bitsim.estimation` | wheel odometry; heading from a gyro; the linear Kalman filter; the extended Kalman filter of a `DiffDriveDynamics`, with an observation model of Python functions; the EKF of a differential-drive robot; EKF-SLAM |
 | `bitsim.planning` | occupancy and probability grids; A*, BFS and Theta*; RRT; potential fields |
-| `bitsim.geometry` | rotation matrices: the elementary rotations, their checks, and yaw, pitch and roll |
+| `bitsim.geometry` | rotation matrices: the elementary rotations, their checks, and yaw, pitch and roll; straight segments and paths in the plane |
 | `bitsim.trajectory` | cubic, quintic and trapezoidal time scaling; the rounded-rectangle track |
 | `bitsim.actuators` | a simulated DC gear motor with its speed controller; a BLDC motor |
 | `bitsim.random` | the C++ `std::mt19937` and its normal and uniform distributions, so that a Python program draws the numbers a C++ one draws |

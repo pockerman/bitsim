@@ -25,6 +25,7 @@
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/path.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 #include "bitsim/sensors/backends/mjpeg_http_camera_backend.h"
 #include "bitsim/sensors/downward_camera.h"
@@ -164,48 +165,24 @@ LineReading read_line(const cv::Mat &view, const DownwardCamera &camera)
 // ---------------------------------------------------------------------------
 
 // A straight stretch of the centre of the line, in world coordinates
-struct Segment
-{
-    Point a;
-    Point b;
-
-    Point middle() const { return {0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])}; }
-    real_t length() const { return std::hypot(b[0] - a[0], b[1] - a[1]); }
-
-    real_t distance(const Point &p) const
-    {
-        const real_t dx = b[0] - a[0];
-        const real_t dy = b[1] - a[1];
-        const real_t s =
-            std::clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy), 0.0, 1.0);
-        return std::hypot(p[0] - a[0] - s * dx, p[1] - a[1] - s * dy);
-    }
-};
+using Segment = bitsim::geometry::Segment;
 
 // The line the robot should follow, as far as the simulator knows it: the
 // whole square with the Pi camera, the sides seen so far on the square path.
 // It is used to start the robot and to measure how well it follows the line;
 // the robot itself sees only through its camera
-struct Path
+struct Line
 {
-    std::vector<Segment> segments;
+    bitsim::geometry::Path sides;
     Point centre{0.0, 0.0};
     real_t line_width{0.0};
 
-    real_t distance(const Point &p) const
-    {
-        real_t best = std::numeric_limits<real_t>::max();
-        for (const auto &segment : segments)
-        {
-            best = std::min(best, segment.distance(p));
-        }
-        return best;
-    }
+    real_t distance(const Point &p) const { return sides.distance(p); }
 
     // Add a side, unless it is one already known
     void add(const Segment &segment)
     {
-        for (const auto &known : segments)
+        for (const auto &known : sides)
         {
             const Point m = segment.middle();
             const Point k = known.middle();
@@ -214,14 +191,14 @@ struct Path
                 return;
             }
         }
-        segments.push_back(segment);
+        sides.add(segment);
     }
 };
 
 // Find the square: the largest dark outline with a hole in it. The centre
 // line is halfway between its outer and inner edges. Its sides go
 // counterclockwise
-std::optional<Path> find_square(const FloorImage &floor)
+std::optional<Line> find_square(const FloorImage &floor)
 {
     cv::Mat dark = dark_pixels(to_gray(floor.image()));
     cv::morphologyEx(dark, dark, cv::MORPH_CLOSE,
@@ -280,7 +257,7 @@ std::optional<Path> find_square(const FloorImage &floor)
 
     cv::Point2f pixels[4];
     centre_line.points(pixels);
-    Path square;
+    Line square;
     square.centre = floor.to_world(cv::Point2d(centre_line.center));
     std::array<std::pair<real_t, Point>, 4> by_angle;
     for (uint_t i = 0; i < 4; ++i)
@@ -292,7 +269,7 @@ std::optional<Path> find_square(const FloorImage &floor)
               [](const auto &l, const auto &r) { return l.first < r.first; });
     for (uint_t i = 0; i < 4; ++i)
     {
-        square.segments.push_back({by_angle[i].second, by_angle[(i + 1) % 4].second});
+        square.sides.add({by_angle[i].second, by_angle[(i + 1) % 4].second});
     }
     square.line_width = 0.25 * ((a.size.width - b.size.width) + (a.size.height - b.size.height)) *
                         floor.metres_per_pixel();
@@ -344,17 +321,9 @@ std::optional<std::pair<Segment, real_t>> find_segment(const FloorImage &floor)
 // The direction of the side of a path nearest to a point: the side a robot
 // there is following. It need not be the latest side; the next one can appear
 // before the robot reaches the end of the one it is on
-real_t nearest_side_heading(const Path &path, const Point &p)
+real_t nearest_side_heading(const Line &line, const Point &p)
 {
-    const Segment *nearest = &path.segments.front();
-    for (const auto &segment : path.segments)
-    {
-        if (segment.distance(p) < nearest->distance(p))
-        {
-            nearest = &segment;
-        }
-    }
-    return std::atan2(nearest->b[1] - nearest->a[1], nearest->b[0] - nearest->a[0]);
+    return line.sides[line.sides.nearest(p).segment].heading();
 }
 
 // Where the robot starts, and which way it faces
@@ -367,10 +336,10 @@ struct Start
 
 // With the Pi camera: the middle of the bottom side of the square, facing
 // along it so that the inside of the square is on its left
-Start start_on_square(const Path &square)
+Start start_on_square(const Line &square)
 {
-    const Segment *bottom = &square.segments.front();
-    for (const auto &segment : square.segments)
+    const Segment *bottom = &square.sides[0];
+    for (const auto &segment : square.sides)
     {
         if (segment.middle()[1] < bottom->middle()[1])
         {
@@ -378,7 +347,7 @@ Start start_on_square(const Path &square)
         }
     }
     const Point m = bottom->middle();
-    return {m[0], m[1], std::atan2(bottom->b[1] - bottom->a[1], bottom->b[0] - bottom->a[0])};
+    return {m[0], m[1], bottom->heading()};
 }
 
 // On the square path: the side goes counterclockwise around the centre of the
@@ -393,10 +362,7 @@ Segment counterclockwise(const Segment &side, const Point &centre)
     return cross >= 0.0 ? side : Segment{side.b, side.a};
 }
 
-Start start_on_side(const Segment &side)
-{
-    return {side.a[0], side.a[1], std::atan2(side.b[1] - side.a[1], side.b[0] - side.a[0])};
-}
+Start start_on_side(const Segment &side) { return {side.a[0], side.a[1], side.heading()}; }
 
 // ---------------------------------------------------------------------------
 // The line follower
@@ -643,7 +609,7 @@ class Display
 
     // Returns false once the window is closed or Esc is pressed
     bool show(const FloorImage &floor, const World &world, const cv::Mat &view,
-              const LineReading &line, const Path &path, const std::vector<Point> &trail,
+              const LineReading &line, const Line &path, const std::vector<Point> &trail,
               const std::string &text)
     {
         cv::Mat picture;
@@ -669,7 +635,7 @@ class Display
         };
 
         // The line as the simulator knows it, and where the robot went
-        for (const auto &segment : path.segments)
+        for (const auto &segment : path.sides)
         {
             cv::line(picture, pixel(segment.a), pixel(segment.b), cv::Scalar(80, 180, 80), 1,
                      cv::LINE_AA);
@@ -907,7 +873,7 @@ int run(const Options &options)
               << floor.height() << " m\n";
 
     // Find the line and where to start on it
-    Path path;
+    Line path;
     Start start{};
     if (options.pi_camera)
     {
@@ -921,9 +887,8 @@ int run(const Options &options)
         }
         path = *square;
         start = start_on_square(path);
-        std::cout << "Square: side " << path.segments.front().length() << " m, line "
-                  << path.line_width << " m wide, centre (" << path.centre[0] << ", "
-                  << path.centre[1] << ")\n";
+        std::cout << "Square: side " << path.sides[0].length() << " m, line " << path.line_width
+                  << " m wide, centre (" << path.centre[0] << ", " << path.centre[1] << ")\n";
     }
     else
     {
