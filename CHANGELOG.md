@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.1.0](https://github.com/pockerman/bitsim/compare/v9.0.0...v9.1.0) (2026-12-08)
+
+
+### Features
+
+* **geometry:** paths in JSON files ([#311](https://github.com/pockerman/bitsim/issues/311)) ([6aca4b0](https://github.com/pockerman/bitsim/commit/6aca4b098079eede9bdc946e4c33c626e4696b31))
+
 ## [9.0.0](https://github.com/pockerman/bitsim/compare/v8.0.0...v9.0.0) (2026-12-08)
 
 
