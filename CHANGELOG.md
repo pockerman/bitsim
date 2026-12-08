@@ -1,5 +1,16 @@
 # Changelog
 
+## [9.0.0](https://github.com/pockerman/bitsim/compare/v8.0.0...v9.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **geometry:** Segment and Path in the plane, instead of WaypointTrajectory ([#309](https://github.com/pockerman/bitsim/issues/309))
+
+### Refactoring
+
+* **geometry:** Segment and Path in the plane, instead of WaypointTrajectory ([#309](https://github.com/pockerman/bitsim/issues/309)) ([56e92ba](https://github.com/pockerman/bitsim/commit/56e92baa371eea05f72a38978a104fcbee70115e))
+
 ## [8.0.0](https://github.com/pockerman/bitsim/compare/v7.2.0...v8.0.0) (2026-12-07)
 
 
