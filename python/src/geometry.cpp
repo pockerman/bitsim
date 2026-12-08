@@ -3,6 +3,7 @@
 #include "common.h"
 
 #include "bitsim/geometry/path.h"
+#include "bitsim/geometry/path_json.h"
 #include "bitsim/geometry/rotations.h"
 
 namespace bitsim::python
@@ -91,6 +92,15 @@ void bind_geometry(py::module_ m)
                  return p[i];
              })
         .def_property_readonly("segments", &Path::segments);
+
+    // a path in a JSON file: {"segments": [{"a": [x, y], "b": [x, y]}, ...]}
+    m.def("read_path", &read_path, py::arg("filename"),
+          "The path in a JSON file, {\"segments\": [{\"a\": [x, y], \"b\": [x, y]}, ...]}. "
+          "Raises ValueError if it is not JSON or not a path, RuntimeError if it can't be read");
+    m.def(
+        "write_path", &write_path, py::arg("filename"), py::arg("path"),
+        "Write the path to a JSON file, as read_path reads it. Raises RuntimeError if it can't be "
+        "written");
 }
 
 } // namespace bitsim::python

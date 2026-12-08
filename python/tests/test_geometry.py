@@ -50,3 +50,33 @@ def test_a_path_finds_its_nearest_segment():
     nearest = path.nearest((2.5, 1.0))
     assert nearest.segment == 1 and nearest.distance == pytest.approx(0.5)
     assert Path().distance((0, 0)) == math.inf
+
+
+def test_a_path_written_to_a_json_file_is_read_back_the_same(tmp_path):
+    from bitsim.geometry import Path, Segment, read_path, write_path
+    # the sides of a track: the second does not start where the first ends
+    path = Path([Segment((0.1, 0.2), (1 / 3, -2 / 7)), Segment((0, 1), (2, 1))])
+    filename = str(tmp_path / "track.json")
+    write_path(filename, path)
+    read = read_path(filename)
+    assert [(s.a, s.b) for s in read] == [(s.a, s.b) for s in path]
+
+
+def test_a_json_path_file_is_its_segments(tmp_path):
+    import json
+    from bitsim.geometry import read_path
+    filename = tmp_path / "track.json"
+    filename.write_text(json.dumps({"segments": [{"a": [0, 0], "b": [2, 0]}, {"a": [2, 0], "b": [2, 1.5]}]}))
+    path = read_path(str(filename))
+    assert len(path) == 2
+    assert path.length() == pytest.approx(3.5)
+
+
+def test_a_file_that_is_not_a_path_is_refused_saying_why(tmp_path):
+    from bitsim.geometry import read_path
+    filename = tmp_path / "track.json"
+    filename.write_text('{"segments": [{"a": [0, 0]}]}')
+    with pytest.raises(ValueError, match="segment 0: it has no b"):
+        read_path(str(filename))
+    with pytest.raises(RuntimeError, match="can't read the path"):
+        read_path(str(tmp_path / "missing.json"))
