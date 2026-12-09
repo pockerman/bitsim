@@ -72,6 +72,7 @@ Simulating bodies and robots with Chrono. These need bitsim built with `ENABLE_C
 What a robot can work out about itself from its sensors.
 
 - \ref bitsim_example_imu_heading
+- \ref bitsim_example_magnetometer_heading
 - \ref bitsim_example_wheel_odometry
 - \ref bitsim_example_kalman_filter
 - \ref bitsim_example_extended_kalman_filter

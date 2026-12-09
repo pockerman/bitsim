@@ -11,11 +11,11 @@ are NumPy arrays.
 
 from . import _bitsim
 from . import (actuators, control, dynamics, estimation, geometry, mesh, planning, printing,
-               random, trajectory)
+               random, sensors, trajectory)
 
 __version__ = _bitsim.__version__
 __all__ = ["actuators", "control", "dynamics", "estimation", "geometry", "mesh", "planning",
-           "printing", "random", "trajectory"]
+           "printing", "random", "sensors", "trajectory"]
 
 # the finite elements are only there if bitsim was built with them, ENABLE_FEM=ON, the default
 if hasattr(_bitsim, "fem"):
