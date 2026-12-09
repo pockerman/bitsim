@@ -2,6 +2,7 @@
 #define BITSIM_PLANNING_BOX_WORLD_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/planning/adaptive_occupancy_map.h"
 #include "bitsim/planning/occupancy_grid.h"
 
 #include <array>
@@ -22,7 +23,8 @@ namespace planning
  * point by keeping its centre at least that far from every obstacle and from the outer walls.
  *
  * The same world drives a grid planner and a sampling planner, so the two share one map:
- * occupancy_grid() cuts it into cells with the obstacles grown by the robot's radius, and
+ * occupancy_grid() cuts it into cells with the obstacles grown by the robot's radius,
+ * adaptive_map() does the same on a mesh that is fine only near the obstacles, and
  * is_free() tests a single point for a planner that samples the free space, such as RRT.
  */
 class BoxWorld
@@ -78,6 +80,19 @@ class BoxWorld
         return occupancy_grid(cell_size, robot_radius_);
     }
     OccupancyGrid occupancy_grid(real_t cell_size, real_t margin) const;
+
+    ///
+    /// @brief The world as an AdaptiveOccupancyMap: square root elements of root_size, split
+    /// down to min_size where the edge of an obstacle or of the grown outer walls passes through
+    /// them, with the obstacles and walls grown by margin as for occupancy_grid(). The default
+    /// margin is the robot's radius
+    ///
+    AdaptiveOccupancyMap adaptive_map(real_t root_size, real_t min_size) const
+    {
+        return adaptive_map(root_size, min_size, robot_radius_);
+    }
+
+    AdaptiveOccupancyMap adaptive_map(real_t root_size, real_t min_size, real_t margin) const;
 
     ///
     /// @brief Cast a ray from origin in the direction angle (radians, measured from the x axis)

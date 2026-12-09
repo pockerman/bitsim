@@ -1,7 +1,9 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/planning/a_star_search.h"
+#include "bitsim/planning/adaptive_occupancy_map.h"
 #include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
+#include "bitsim/planning/mesh_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/planning/potential_field.h"
 #include "bitsim/planning/probability_grid.h"
@@ -451,4 +453,180 @@ TEST(TestPotentialField, RejectsBadParameters)
     parameters = {};
     parameters.eta = -1.0;
     EXPECT_THROW(PotentialField(world, parameters), std::invalid_argument);
+}
+
+namespace
+{
+using bitsim::uint_t;
+using bitsim::mesh::Point;
+
+// Whether the interiors of the element and of the rectangle overlap
+bool overlaps(const AdaptiveOccupancyMap &map, uint_t e, real_t x0, real_t y0, real_t x1, real_t y1)
+{
+    const auto b = map.mesh().bounds(e);
+    return b[0][0] < x1 && b[1][0] > x0 && b[0][1] < y1 && b[1][1] > y0;
+}
+
+// Every point of the path, sampled every centimetre, keeps the robot clear of the world
+void expect_clear(const BoxWorld &world, const MeshPath &path)
+{
+    ASSERT_TRUE(path.found);
+    ASSERT_GE(path.points.size(), 2u);
+    EXPECT_EQ(path.points.front(), world.start());
+    EXPECT_EQ(path.points.back(), world.goal());
+    real_t length = 0.0;
+    for (std::size_t i = 1; i < path.points.size(); ++i)
+    {
+        const Point &a = path.points[i - 1];
+        const Point &b = path.points[i];
+        const real_t d = std::hypot(b[0] - a[0], b[1] - a[1]);
+        length += d;
+        const int n = 1 + static_cast<int>(d / 0.01);
+        for (int k = 0; k <= n; ++k)
+        {
+            const real_t t = static_cast<real_t>(k) / n;
+            const Point p{a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])};
+            // just inside the radius: the free space is closed, so the path may touch its edge
+            ASSERT_TRUE(world.is_free(p, world.robot_radius() - 1.0e-9))
+                << "segment " << i << " at (" << p[0] << ", " << p[1] << ")";
+        }
+    }
+    EXPECT_NEAR(path.length, length, 1.0e-9);
+}
+} // namespace
+
+TEST(TestAdaptiveOccupancyMap, RefinesOnlyNearTheObstacles)
+{
+    // 4 x 4 roots of 1 m, split down to 12.5 cm around a shelf
+    AdaptiveOccupancyMap map(4, 4, 1.0, 0.125);
+    map.add_rectangle(1.3, 1.3, 1.7, 2.7);
+    const auto &mesh = map.mesh();
+
+    EXPECT_EQ(mesh.max_level(), 3u);
+    EXPECT_LT(mesh.n_elements(), 16u * 64u / 4u);
+    EXPECT_TRUE(mesh.is_balanced());
+    // far from the shelf the roots stay whole
+    EXPECT_EQ(mesh.element(map.find_element({3.5, 3.5})).level, 0u);
+    EXPECT_EQ(mesh.element(map.find_element({3.5, 0.5})).level, 0u);
+    // inside it and on its edge, occupied
+    EXPECT_FALSE(map.is_free(Point{1.5, 2.0}));
+    EXPECT_FALSE(map.is_free(Point{1.31, 1.31}));
+    EXPECT_TRUE(map.is_free(Point{1.1, 2.0}));
+    EXPECT_TRUE(map.is_free(Point{0.5, 0.5}));
+
+    // occupancy is conservative: no free element overlaps the shelf, and an occupied element
+    // is either inside it or at most min_size across
+    for (uint_t e = 0; e < mesh.n_elements(); ++e)
+    {
+        const auto b = mesh.bounds(e);
+        if (map.is_free(e))
+        {
+            EXPECT_FALSE(overlaps(map, e, 1.3, 1.3, 1.7, 2.7)) << "element " << e;
+        }
+        else
+        {
+            EXPECT_TRUE(overlaps(map, e, 1.3, 1.3, 1.7, 2.7));
+            EXPECT_LE(b[1][0] - b[0][0], 0.125);
+        }
+    }
+    EXPECT_GT(map.n_occupied(), 0u);
+}
+
+TEST(TestAdaptiveOccupancyMap, Circles)
+{
+    AdaptiveOccupancyMap map(2, 2, 1.0, 0.0625);
+    map.add_circle(1.0, 1.0, 0.4);
+    const auto &mesh = map.mesh();
+    EXPECT_EQ(mesh.max_level(), 4u);
+    EXPECT_FALSE(map.is_free(Point{1.0, 1.0}));
+    EXPECT_TRUE(map.is_free(Point{0.1, 0.1}));
+    for (uint_t e = 0; e < mesh.n_elements(); ++e)
+    {
+        if (!map.is_free(e))
+        {
+            continue;
+        }
+        // the corner of a free element nearest the centre is outside the disc
+        const auto b = mesh.bounds(e);
+        const real_t dx = std::max({b[0][0] - 1.0, 0.0, 1.0 - b[1][0]});
+        const real_t dy = std::max({b[0][1] - 1.0, 0.0, 1.0 - b[1][1]});
+        EXPECT_GE(std::hypot(dx, dy), 0.4) << "element " << e;
+    }
+}
+
+TEST(TestAdaptiveOccupancyMap, RejectsBadSizes)
+{
+    EXPECT_THROW(AdaptiveOccupancyMap(0, 1, 1.0, 0.5), std::invalid_argument);
+    EXPECT_THROW(AdaptiveOccupancyMap(1, 1, 0.0, 0.5), std::invalid_argument);
+    EXPECT_THROW(AdaptiveOccupancyMap(1, 1, 1.0, 0.0), std::invalid_argument);
+    EXPECT_THROW(AdaptiveOccupancyMap(1, 1, 1.0, 2.0), std::invalid_argument);
+    EXPECT_THROW(AdaptiveOccupancyMap(1, 1, 1.0, 1.0e-9), std::invalid_argument);
+}
+
+TEST(TestAdaptiveOccupancyMap, LineOfSight)
+{
+    // 2 x 2 roots that are not split: the lower left and upper right are occupied
+    AdaptiveOccupancyMap map(2, 2, 1.0, 1.0);
+    map.add_rectangle(0.1, 0.1, 0.9, 0.9);
+    map.add_rectangle(1.1, 1.1, 1.9, 1.9);
+    ASSERT_EQ(map.n_occupied(), 2u);
+
+    EXPECT_TRUE(map.line_of_sight({0.5, 1.5}, {0.5, 1.2}));
+    EXPECT_FALSE(map.line_of_sight({0.5, 1.5}, {1.5, 1.5}));
+    // exactly through the corner between the two occupied roots: no slipping between them
+    EXPECT_FALSE(map.line_of_sight({0.5, 1.5}, {1.5, 0.5}));
+    EXPECT_FALSE(map.line_of_sight({0.5, 1.5}, {5.0, 5.0})); // outside the map
+
+    // with nothing in the way, through the same corner and across refined elements
+    AdaptiveOccupancyMap open(2, 2, 1.0, 0.25);
+    EXPECT_TRUE(open.line_of_sight({0.5, 1.5}, {1.5, 0.5}));
+    open.add_circle(1.5, 1.5, 0.2);
+    EXPECT_TRUE(open.line_of_sight({0.1, 0.1}, {1.9, 0.3}));
+    EXPECT_TRUE(open.line_of_sight({1.9, 1.1}, {1.9, 1.9}));
+    EXPECT_FALSE(open.line_of_sight({1.0, 1.0}, {1.9, 1.9}));
+}
+
+TEST(TestMeshSearch, TheWarehouse)
+{
+    const BoxWorld world = BoxWorld::warehouse();
+    const AdaptiveOccupancyMap map = world.adaptive_map(1.0, 0.125);
+    // far fewer elements than a uniform grid of the finest size, 64 x 40
+    EXPECT_LT(map.mesh().n_elements(), 64u * 40u / 2u);
+
+    const MeshPath a_star = a_star_mesh(map, world.start(), world.goal());
+    const MeshPath dijkstra = a_star_mesh(map, world.start(), world.goal(), 0.0);
+    const MeshPath bfs = bfs_mesh(map, world.start(), world.goal());
+    const MeshPath theta = theta_star_mesh(map, world.start(), world.goal());
+    expect_clear(world, a_star);
+    expect_clear(world, dijkstra);
+    expect_clear(world, bfs);
+    expect_clear(world, theta);
+
+    // the straight line is about 7.3 m, but the door and the shelves are in the way
+    EXPECT_GT(theta.length, 7.3);
+    EXPECT_LT(theta.length, a_star.length);
+    EXPECT_LE(a_star.n_expanded, dijkstra.n_expanded);
+    EXPECT_EQ(a_star.elements.front(), map.find_element(world.start()));
+    EXPECT_EQ(a_star.elements.back(), map.find_element(world.goal()));
+    for (std::size_t i = 1; i < theta.points.size(); ++i)
+    {
+        EXPECT_TRUE(map.line_of_sight(theta.points[i - 1], theta.points[i]));
+    }
+}
+
+TEST(TestMeshSearch, NoPath)
+{
+    const BoxWorld world = BoxWorld::warehouse();
+    // a robot too wide for the door
+    const AdaptiveOccupancyMap wide = world.adaptive_map(1.0, 0.125, 0.45);
+    EXPECT_FALSE(a_star_mesh(wide, world.start(), world.goal()).found);
+    EXPECT_FALSE(bfs_mesh(wide, world.start(), world.goal()).found);
+    EXPECT_FALSE(theta_star_mesh(wide, world.start(), world.goal()).found);
+
+    // a start inside a shelf, and a goal outside the map
+    const AdaptiveOccupancyMap map = world.adaptive_map(1.0, 0.125);
+    const MeshPath in_shelf = a_star_mesh(map, {1.75, 2.0}, world.goal());
+    EXPECT_FALSE(in_shelf.found);
+    EXPECT_TRUE(in_shelf.points.empty());
+    EXPECT_FALSE(theta_star_mesh(map, world.start(), {9.0, 1.0}).found);
 }

@@ -68,3 +68,34 @@ def test_probability_grid_learns_a_wall_from_beams():
     assert g.probability(g.to_cell(0.75, 0.0)) == pytest.approx(ProbabilityGrid.Parameters().p_min)
     assert not g.is_known(g.to_cell(-1.5, 1.5))
     assert not g.to_occupancy_grid().is_free(g.to_cell(1.55, 0.0))
+
+
+def test_adaptive_map_refines_near_obstacles():
+    from bitsim.planning import AdaptiveOccupancyMap
+    adaptive = AdaptiveOccupancyMap(4, 4, 1.0, 0.125)
+    adaptive.add_rectangle(1.3, 1.3, 1.7, 2.7)
+    mesh = adaptive.mesh
+    assert mesh.max_level == 3
+    assert mesh.element(adaptive.find_element((3.5, 3.5))).level == 0
+    assert not adaptive.is_free((1.5, 2.0))
+    assert adaptive.is_free((0.5, 0.5))
+    assert adaptive.find_element((9.0, 9.0)) is None
+    assert adaptive.line_of_sight((0.5, 0.5), (3.5, 0.5))
+    assert not adaptive.line_of_sight((0.5, 2.0), (3.5, 2.0))
+    with pytest.raises(ValueError):
+        AdaptiveOccupancyMap(1, 1, 1.0, 2.0)
+
+
+def test_mesh_searches_cross_the_warehouse():
+    from bitsim.planning import a_star_mesh, bfs_mesh, theta_star_mesh
+    world = BoxWorld.warehouse()
+    adaptive = world.adaptive_map(1.0, 0.125)
+    a_star = a_star_mesh(adaptive, world.start, world.goal)
+    theta = theta_star_mesh(adaptive, world.start, world.goal)
+    assert a_star.found and theta.found and bfs_mesh(adaptive, world.start, world.goal).found
+    assert theta.length < a_star.length
+    assert tuple(theta.points[0]) == tuple(world.start)
+    assert tuple(theta.points[-1]) == tuple(world.goal)
+    for a, b in zip(theta.points, theta.points[1:]):
+        assert adaptive.line_of_sight(a, b)
+    assert not a_star_mesh(world.adaptive_map(1.0, 0.125, 0.45), world.start, world.goal).found
