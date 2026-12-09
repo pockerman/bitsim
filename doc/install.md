@@ -60,6 +60,7 @@ Irrlicht takes 1 to 1.5 GB to compile, so on a machine with 16 GB give it a numb
 | `ENABLE_CHRONO` | `ON` | Project Chrono simulation. Add `-DCMAKE_PREFIX_PATH=<prefix>` for a non-system install |
 | `ENABLE_MQTT` | `ON` | Paho MQTT support |
 | `ENABLE_OPENCV` | `ON` | OpenCV support |
+| `ENABLE_FEM` | `ON` | The finite elements, \ref bitsim_fem, and the examples and Python module `bitsim.fem` that use them. They need nothing beyond bitsim's own dependencies; turn them off if you do not use them |
 | `ENABLE_EXAMPLES` | `ON` | Build the examples, see \ref bitsim_examples |
 | `ENABLE_TESTS` | `OFF` | Build the tests |
 | `BITSIM_IRRLICHT` | `ON` | Irrlicht visualization. Requires `ENABLE_CHRONO` |
@@ -150,7 +151,7 @@ target_link_libraries(my_target PRIVATE bitsim::bitsim)
 Configure the project with `-DCMAKE_PREFIX_PATH=$HOME/opt/bitsim`, and add the Chrono prefix to
 it if bitsim was built with Chrono, for example `-DCMAKE_PREFIX_PATH="$HOME/opt/bitsim;$HOME/opt/chrono"`.
 `bitsim::bitsim` brings the include directories, the compile definitions and the libraries
-bitsim needs. The package also sets `bitsim_WITH_CHRONO`, `bitsim_WITH_IRRLICHT`,
+bitsim needs. The package also sets `bitsim_WITH_CHRONO`, `bitsim_WITH_FEM`, `bitsim_WITH_IRRLICHT`,
 `bitsim_WITH_MQTT` and `bitsim_WITH_OPENCV` to say what bitsim was built
 with, and `bitsim_DATA_DIR` to the installed definitions.
 

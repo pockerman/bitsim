@@ -20,7 +20,6 @@ BITSIM_ADD_TEST(test_bldc_motor)
 BITSIM_ADD_TEST(test_line_following)
 BITSIM_ADD_TEST(test_planning)
 BITSIM_ADD_TEST(test_mesh)
-BITSIM_ADD_TEST(test_fem)
 BITSIM_ADD_TEST(test_time_scaling)
 BITSIM_ADD_TEST(test_diff_drive_dynamics)
 BITSIM_ADD_TEST(test_bicycle_dynamics)
@@ -46,6 +45,10 @@ BITSIM_ADD_TEST(test_kalman_filter)
 
 IF(BITSIM_OPENCV)
 	BITSIM_ADD_TEST(test_downward_camera)
+ENDIF()
+
+IF(BITSIM_FEM)
+	BITSIM_ADD_TEST(test_fem)
 ENDIF()
 
 IF(BITSIM_MQTT)

@@ -24,6 +24,8 @@
 
 /*Use MQTT/Paho*/
 #cmakedefine BITSIM_MQTT
+/*Build the finite elements*/
+#cmakedefine BITSIM_FEM
 
 #endif
 

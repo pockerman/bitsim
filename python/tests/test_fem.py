@@ -5,9 +5,14 @@ import math
 import numpy as np
 import pytest
 
-from bitsim.fem import (PoissonProblem, apply_constraints, evaluate, gauss_legendre, gradient,
-                        l2_error, node_constraints)
-from bitsim.mesh import QuadMesh, Side
+import bitsim
+
+if not hasattr(bitsim._bitsim, "fem"):
+    pytest.skip("bitsim was built without the finite elements", allow_module_level=True)
+
+from bitsim.fem import (PoissonProblem, apply_constraints, evaluate,  # noqa: E402
+                        gauss_legendre, gradient, l2_error, node_constraints)
+from bitsim.mesh import QuadMesh, Side  # noqa: E402
 
 SIDES = (Side.X_MIN, Side.X_MAX, Side.Y_MIN, Side.Y_MAX)
 

@@ -4,12 +4,13 @@
 #     target_link_libraries(my_target PRIVATE bitsim::bitsim)
 #
 # and -DCMAKE_PREFIX_PATH=<where bitsim is installed> if that is not a system
-# prefix. bitsim_WITH_CHRONO, bitsim_WITH_IRRLICHT, bitsim_WITH_MQTT
-# and bitsim_WITH_OPENCV say what bitsim was built with.
+# prefix. bitsim_WITH_CHRONO, bitsim_WITH_FEM, bitsim_WITH_IRRLICHT,
+# bitsim_WITH_MQTT and bitsim_WITH_OPENCV say what bitsim was built with.
 
 @PACKAGE_INIT@
 
 set(bitsim_WITH_CHRONO @bitsim_WITH_CHRONO@)
+set(bitsim_WITH_FEM @bitsim_WITH_FEM@)
 set(bitsim_WITH_IRRLICHT @bitsim_WITH_IRRLICHT@)
 set(bitsim_WITH_MQTT @bitsim_WITH_MQTT@)
 set(bitsim_WITH_OPENCV @bitsim_WITH_OPENCV@)

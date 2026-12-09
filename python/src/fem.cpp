@@ -2,6 +2,11 @@
 // function from its nodal values, and the diffusion-reaction equation
 #include "common.h"
 
+#include "bitsim/bitsim_config.h"
+
+// built only with the finite elements, ENABLE_FEM=ON
+#ifdef BITSIM_FEM
+
 #include "bitsim/fem/fe_function.h"
 #include "bitsim/fem/poisson.h"
 #include "bitsim/fem/quadrature.h"
@@ -144,3 +149,5 @@ void bind_fem(py::module_ m)
 }
 
 } // namespace bitsim::python
+
+#endif // BITSIM_FEM

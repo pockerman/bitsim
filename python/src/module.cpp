@@ -2,6 +2,8 @@
 // bitsim.dynamics, bitsim.control and so on
 #include "common.h"
 
+#include "bitsim/bitsim_config.h"
+
 PYBIND11_MODULE(_bitsim, m)
 {
     namespace bp = bitsim::python;
@@ -17,8 +19,10 @@ PYBIND11_MODULE(_bitsim, m)
         m.def_submodule("estimation", "State estimation: odometry, EKFs, EKF-SLAM"));
     // before planning, whose GridCell is the mesh's CellIndex
     bp::bind_mesh(m.def_submodule("mesh", "2D meshes of quadrilateral elements"));
+#ifdef BITSIM_FEM
     bp::bind_fem(
         m.def_submodule("fem", "Finite elements on a mesh: the diffusion-reaction equation"));
+#endif
     bp::bind_planning(m.def_submodule("planning", "Grids, graph search, RRT, potential fields"));
     bp::bind_actuators(m.def_submodule("actuators", "DC and BLDC motors"));
     bp::bind_random(m.def_submodule(
