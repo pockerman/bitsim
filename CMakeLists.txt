@@ -37,6 +37,7 @@ OPTION(ENABLE_TESTS "Build the unit tests" OFF)
 OPTION(ENABLE_OPENCV "Build with OpenCV support" ON)
 OPTION(ENABLE_MQTT "Build with MQTT support" ON)
 OPTION(ENABLE_CHRONO "Build with Project Chrono support" ON)
+OPTION(ENABLE_FEM "Build the finite elements, bitsim::fem" ON)
 OPTION(BITSIM_LOG "Log various messages from the library" ON)
 OPTION(BITSIM_IRRLICHT "Use Irrlicht for visualization. Requires ENABLE_CHRONO" ON)
 OPTION(BITSIM_WERROR "Treat compiler warnings as errors in Debug builds" OFF)
@@ -111,6 +112,10 @@ IF(ENABLE_OPENCV)
 	SET(BITSIM_OPENCV ON)
 ENDIF()
 
+IF(ENABLE_FEM)
+	SET(BITSIM_FEM ON)
+ENDIF()
+
 IF(ENABLE_TESTS)
 	FIND_PACKAGE(GTest REQUIRED)
 ENDIF()
@@ -162,7 +167,6 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/control/*.cpp
 		src/bitsim/dynamics/*.cpp
 		src/bitsim/estimation/*.cpp
-		src/bitsim/fem/*.cpp
 		src/bitsim/geometry/*.cpp
 		src/bitsim/mesh/*.cpp
 		src/bitsim/kinematics/*.cpp
@@ -185,6 +189,12 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/maths/optimization/*.cpp
 		src/bitsim/utils/render/*.cpp
    )
+
+# The finite elements, only if they are wanted
+IF(BITSIM_FEM)
+	FILE(GLOB FEM_SRCS CONFIGURE_DEPENDS src/bitsim/fem/*.cpp)
+	LIST(APPEND SRCS ${FEM_SRCS})
+ENDIF()
 
 # Static for the Python module, which then carries all of bitsim that it uses
 IF(BITSIM_PYTHON)
@@ -268,8 +278,13 @@ INSTALL(TARGETS bitsimlib EXPORT bitsimTargets
 	ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 	RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
+IF(BITSIM_FEM)
+	SET(BITSIM_EXCLUDED_HEADERS)
+ELSE()
+	SET(BITSIM_EXCLUDED_HEADERS PATTERN "fem" EXCLUDE)
+ENDIF()
 INSTALL(DIRECTORY src/bitsim DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-	FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp")
+	FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" ${BITSIM_EXCLUDED_HEADERS})
 INSTALL(FILES
 	${BITSIM_GENERATED_DIR}/bitsim/bitsim_config.h
 	${BITSIM_GENERATED_DIR}/bitsim/bitsim_version.h
@@ -280,7 +295,7 @@ INSTALL(DIRECTORY robots sensors DESTINATION ${BITSIM_DATA_INSTALL_DIR})
 INSTALL(EXPORT bitsimTargets NAMESPACE bitsim:: DESTINATION ${BITSIM_CMAKE_INSTALL_DIR})
 
 # What bitsim was built with, for bitsimConfig.cmake
-FOREACH(feature CHRONO IRRLICHT MQTT OPENCV)
+FOREACH(feature CHRONO FEM IRRLICHT MQTT OPENCV)
 	IF(BITSIM_${feature})
 		SET(bitsim_WITH_${feature} ON)
 	ELSE()

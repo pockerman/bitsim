@@ -125,12 +125,14 @@ jobs:
         if: steps.chrono-cache.outputs.cache-hit != 'true'
         run: ./ci/build_chrono.sh "$CHRONO_PREFIX"
 
+      # The one build without the finite elements, so that it keeps working
       - name: Configure
         run: >
           cmake -B build
           -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_PREFIX_PATH="$CHRONO_PREFIX"
           -DENABLE_TESTS=ON
+          -DENABLE_FEM=OFF
 
       - name: Build
         run: cmake --build build --parallel "$(nproc)"
