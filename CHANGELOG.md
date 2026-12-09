@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.2.0](https://github.com/pockerman/bitsim/compare/v9.1.0...v9.2.0) (2026-12-09)
+
+
+### Features
+
+* **dynamics:** a planar quadrotor, and the quadrotor's hover model in closed form ([#314](https://github.com/pockerman/bitsim/issues/314)) ([746e37f](https://github.com/pockerman/bitsim/commit/746e37f77763fdfee1eafdd6053844c982b18a1e))
+
 ## [9.1.0](https://github.com/pockerman/bitsim/compare/v9.0.0...v9.1.0) (2026-12-08)
 
 
