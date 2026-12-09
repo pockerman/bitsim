@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.3.0](https://github.com/pockerman/bitsim/compare/v9.2.1...v9.3.0) (2026-12-09)
+
+
+### Features
+
+* **mesh:** refine and coarsen a QuadMesh locally, kept 2:1 balanced ([#318](https://github.com/pockerman/bitsim/issues/318)) ([f550cfb](https://github.com/pockerman/bitsim/commit/f550cfb6ef6237e787e7e52f0810497fe168bf2b))
+
 ## [9.2.1](https://github.com/pockerman/bitsim/compare/v9.2.0...v9.2.1) (2026-12-09)
 
 
