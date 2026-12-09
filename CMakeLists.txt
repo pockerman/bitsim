@@ -163,6 +163,7 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/dynamics/*.cpp
 		src/bitsim/estimation/*.cpp
 		src/bitsim/geometry/*.cpp
+		src/bitsim/mesh/*.cpp
 		src/bitsim/kinematics/*.cpp
 		src/bitsim/network/*.cpp
 		src/bitsim/planning/*.cpp

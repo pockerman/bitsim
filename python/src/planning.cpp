@@ -21,31 +21,8 @@ using namespace bitsim::planning;
 
 void bind_grids(py::module_ &m)
 {
-    py::class_<GridCell>(m, "GridCell", "A cell of a grid: column (x) and row (y)")
-        .def(py::init(
-                 [](int_t col, int_t row) {
-                     return GridCell{col, row};
-                 }),
-             py::arg("col"), py::arg("row"))
-        .def(py::init(
-                 [](const py::tuple &t)
-                 {
-                     if (t.size() != 2)
-                     {
-                         throw py::value_error("a grid cell is (col, row)");
-                     }
-                     return GridCell{t[0].cast<int_t>(), t[1].cast<int_t>()};
-                 }),
-             py::arg("cell"))
-        .def_readwrite("col", &GridCell::col)
-        .def_readwrite("row", &GridCell::row)
-        .def(py::self == py::self)
-        .def(py::self != py::self)
-        .def("__hash__", [](const GridCell &c) { return std::hash<GridCell>()(c); })
-        .def("__iter__", [](const GridCell &c) { return py::iter(py::make_tuple(c.col, c.row)); })
-        .def("__repr__", [](const GridCell &c)
-             { return "GridCell(" + std::to_string(c.col) + ", " + std::to_string(c.row) + ")"; });
-    py::implicitly_convertible<py::tuple, GridCell>();
+    // the cell type is bound in bitsim.mesh, as CellIndex
+    m.attr("GridCell") = py::type::of<GridCell>();
 
     py::class_<OccupancyGrid>(m, "OccupancyGrid",
                               "A grid of free and occupied cells, the cell (0, 0) with its corner "
@@ -67,6 +44,9 @@ void bind_grids(py::module_ &m)
         .def("to_world", &OccupancyGrid::to_world, py::arg("cell"), "The centre of the cell")
         .def("neighbours", &OccupancyGrid::neighbours, py::arg("cell"), py::arg("diagonal") = true)
         .def_property_readonly("n_occupied", &OccupancyGrid::n_occupied)
+        .def_property_readonly("mesh", &OccupancyGrid::mesh,
+                               py::return_value_policy::reference_internal,
+                               "The mesh the grid is on")
         .def("__copy__", [](const OccupancyGrid &g) { return OccupancyGrid(g); })
         .def(
             "__deepcopy__", [](const OccupancyGrid &g, py::dict) { return OccupancyGrid(g); },
@@ -108,6 +88,9 @@ void bind_grids(py::module_ &m)
         .def("to_world", &ProbabilityGrid::to_world, py::arg("cell"))
         .def("probability", &ProbabilityGrid::probability, py::arg("cell"))
         .def("is_known", &ProbabilityGrid::is_known, py::arg("cell"))
+        .def_property_readonly("mesh", &ProbabilityGrid::mesh,
+                               py::return_value_policy::reference_internal,
+                               "The mesh the grid is on")
         .def("integrate_beam", &ProbabilityGrid::integrate_beam, py::arg("origin"),
              py::arg("endpoint"), py::arg("hit"))
         .def("integrate_scan", &ProbabilityGrid::integrate_scan, py::arg("pose"),

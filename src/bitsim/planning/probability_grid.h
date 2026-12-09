@@ -2,6 +2,8 @@
 #define BITSIM_PLANNING_PROBABILITY_GRID_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/mesh/element_field.h"
+#include "bitsim/mesh/quad_mesh.h"
 #include "bitsim/planning/occupancy_grid.h"
 
 #include <array>
@@ -27,7 +29,8 @@ namespace planning
  * The evidence is kept as log-odds, \f$l = \log\frac{p}{1-p}\f$, so an update is just an addition
  * and is clamped to a range, after which thresholding gives the OccupancyGrid a planner can
  * search. The cells follow the same convention as OccupancyGrid: column (0, 0) has its lower left
- * corner at (x0, y0), columns grow with x and rows with y.
+ * corner at (x0, y0), columns grow with x and rows with y. Like OccupancyGrid, it is a uniform
+ * mesh::QuadMesh, with the log-odds of each element held in a mesh::ElementField.
  */
 class ProbabilityGrid
 {
@@ -59,9 +62,14 @@ class ProbabilityGrid
     ProbabilityGrid(uint_t n_cols, uint_t n_rows, real_t cell_size, real_t x0, real_t y0,
                     const Parameters &parameters);
 
-    uint_t n_cols() const noexcept { return n_cols_; }
-    uint_t n_rows() const noexcept { return n_rows_; }
-    real_t cell_size() const noexcept { return cell_size_; }
+    uint_t n_cols() const noexcept { return mesh_.n_x(); }
+    uint_t n_rows() const noexcept { return mesh_.n_y(); }
+    real_t cell_size() const noexcept { return mesh_.h_x(); }
+
+    ///
+    /// @brief The mesh the grid is on: element mesh().root_element(c) is cell c
+    ///
+    const mesh::QuadMesh &mesh() const noexcept { return mesh_; }
 
     bool in_bounds(const GridCell &c) const noexcept;
     GridCell to_cell(real_t x, real_t y) const noexcept;
@@ -104,19 +112,14 @@ class ProbabilityGrid
                                     bool unknown_is_occupied = true) const;
 
   private:
-    std::size_t index_(const GridCell &c) const noexcept;
     void update_(const GridCell &c, real_t delta_log_odds);
 
-    uint_t n_cols_;
-    uint_t n_rows_;
-    real_t cell_size_;
-    real_t x0_;
-    real_t y0_;
+    mesh::QuadMesh mesh_;
     real_t l_hit_;
     real_t l_miss_;
     real_t l_min_;
     real_t l_max_;
-    std::vector<real_t> log_odds_;
+    mesh::ElementField<real_t> log_odds_;
 };
 
 } // namespace planning

@@ -10,9 +10,9 @@ are NumPy arrays.
 """
 
 from . import _bitsim
-from . import (actuators, control, dynamics, estimation, geometry, planning, printing, random,
-               trajectory)
+from . import (actuators, control, dynamics, estimation, geometry, mesh, planning, printing,
+               random, trajectory)
 
 __version__ = _bitsim.__version__
-__all__ = ["actuators", "control", "dynamics", "estimation", "geometry", "planning", "printing",
-           "random", "trajectory"]
+__all__ = ["actuators", "control", "dynamics", "estimation", "geometry", "mesh", "planning",
+           "printing", "random", "trajectory"]
