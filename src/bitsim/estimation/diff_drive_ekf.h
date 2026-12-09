@@ -114,7 +114,8 @@ class DiffDriveGyroModel
  *   camera's, the heading too; along the line it says nothing;
  * - **ranges**: an ultrasonic sensor at a known place on the robot should measure the shortest of
  *   its rays to the walls and boxes of the map, cast across its beam as the sensor hears them.
- *   Ahead and behind along a straight this fixes the position along the track.
+ *   Ahead and behind along a straight this fixes the position along the track;
+ * - **a position**, such as a GPS receiver's fix: it fixes x and y directly.
  *
  * Every update goes through the gate of ExtendedKalmanFilter: a measurement that the estimate
  * cannot explain, such as an echo from something not on the map, is not used. The Jacobians of the
@@ -176,6 +177,12 @@ class DiffDriveEKF
     /// forward and to the left, each with the standard deviation sigma [m]
     ///
     EKFUpdateResult update_line(const std::vector<std::array<real_t, 2>> &points, real_t sigma);
+
+    ///
+    /// @brief Correct with a fix of the position [m], such as a GPS receiver's east and north in
+    /// the map's frame, of the standard deviation sigma [m] in each
+    ///
+    EKFUpdateResult update_position(real_t x, real_t y, real_t sigma);
 
     ///
     /// @brief Correct with the reading [m] of a range sensor. A reading at the sensor's

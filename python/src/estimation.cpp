@@ -155,6 +155,8 @@ void bind_ekfs(py::module_ &m)
              py::arg("dt"))
         .def("update_line", &DiffDriveEKF::update_line, py::arg("points"), py::arg("sigma"),
              "Correct with the points of the line seen under the robot, in its frame")
+        .def("update_position", &DiffDriveEKF::update_position, py::arg("x"), py::arg("y"),
+             py::arg("sigma"), "Correct with a fix of the position, such as a GPS receiver's")
         .def("update_range", &DiffDriveEKF::update_range, py::arg("sensor"), py::arg("measured"))
         .def("predicted_range", &DiffDriveEKF::predicted_range, py::arg("sensor"), py::arg("pose"))
         .def_property_readonly("pose", &DiffDriveEKF::pose)

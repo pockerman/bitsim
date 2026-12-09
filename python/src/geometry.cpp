@@ -2,6 +2,7 @@
 // roll angles; straight segments and paths in the plane
 #include "common.h"
 
+#include "bitsim/geometry/geodetic.h"
 #include "bitsim/geometry/path.h"
 #include "bitsim/geometry/path_json.h"
 #include "bitsim/geometry/rotations.h"
@@ -12,6 +13,32 @@ namespace bitsim::python
 void bind_geometry(py::module_ m)
 {
     using namespace bitsim::geometry;
+
+    py::class_<Geodetic>(
+        m, "Geodetic",
+        "A place on the Earth: latitude and longitude [degrees], altitude above the "
+        "WGS84 ellipsoid [m]")
+        .def(py::init(
+                 [](real_t latitude, real_t longitude, real_t altitude) {
+                     return Geodetic{latitude, longitude, altitude};
+                 }),
+             py::arg("latitude") = 0.0, py::arg("longitude") = 0.0, py::arg("altitude") = 0.0)
+        .def_readwrite("latitude", &Geodetic::latitude)
+        .def_readwrite("longitude", &Geodetic::longitude)
+        .def_readwrite("altitude", &Geodetic::altitude)
+        .def("__iter__", [](const Geodetic &g)
+             { return py::iter(py::make_tuple(g.latitude, g.longitude, g.altitude)); });
+    m.attr("WGS84_A") = WGS84_A;
+    m.attr("WGS84_F") = WGS84_F;
+    m.def("geodetic_to_ecef", &geodetic_to_ecef, py::arg("place"),
+          "Earth-centred, Earth-fixed coordinates [m]");
+    m.def("ecef_to_geodetic", &ecef_to_geodetic, py::arg("ecef"));
+    py::class_<LocalTangentPlane>(m, "LocalTangentPlane",
+                                  "East, north and up in metres from a place on the Earth")
+        .def(py::init<const Geodetic &>(), py::arg("origin"))
+        .def_property_readonly("origin", &LocalTangentPlane::origin)
+        .def("to_enu", &LocalTangentPlane::to_enu, py::arg("place"))
+        .def("to_geodetic", &LocalTangentPlane::to_geodetic, py::arg("enu"));
 
     m.def("rot_x", &rot_x, py::arg("angle"), "The rotation by angle [rad] about the x axis");
     m.def("rot_y", &rot_y, py::arg("angle"), "The rotation by angle [rad] about the y axis");
