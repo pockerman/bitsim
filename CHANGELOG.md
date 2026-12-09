@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.6.1](https://github.com/pockerman/bitsim/compare/v9.6.0...v9.6.1) (2026-12-09)
+
+
+### Documentation
+
+* animate the adaptive mesh and its searches ([#328](https://github.com/pockerman/bitsim/issues/328)) ([03fa98a](https://github.com/pockerman/bitsim/commit/03fa98aaeee6981ed9e3e602580a2c85b6f9dda4))
+
 ## [9.6.0](https://github.com/pockerman/bitsim/compare/v9.5.0...v9.6.0) (2026-12-09)
 
 
