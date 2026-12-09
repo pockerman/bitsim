@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.7.0](https://github.com/pockerman/bitsim/compare/v9.6.1...v9.7.0) (2026-12-09)
+
+
+### Features
+
+* **planning:** plan with a harmonic potential, which has no local minima ([#329](https://github.com/pockerman/bitsim/issues/329)) ([ed31811](https://github.com/pockerman/bitsim/commit/ed31811ec189b5af98afcd17d4768e80bcb3b591))
+
 ## [9.6.1](https://github.com/pockerman/bitsim/compare/v9.6.0...v9.6.1) (2026-12-09)
 
 
