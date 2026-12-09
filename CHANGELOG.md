@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.5.0](https://github.com/pockerman/bitsim/compare/v9.4.0...v9.5.0) (2026-12-09)
+
+
+### Features
+
+* **fem:** bilinear finite elements and the diffusion-reaction equation ([#323](https://github.com/pockerman/bitsim/issues/323)) ([0cc7afb](https://github.com/pockerman/bitsim/commit/0cc7afb67cea0c06e84a90cba7f6153753d9b88c))
+
+
+### Documentation
+
+* resolve the references to the planning search functions ([#322](https://github.com/pockerman/bitsim/issues/322)) ([41cf9b6](https://github.com/pockerman/bitsim/commit/41cf9b625bbe622266d400791b2f13115f2a2af1))
+
 ## [9.4.0](https://github.com/pockerman/bitsim/compare/v9.3.0...v9.4.0) (2026-12-09)
 
 
