@@ -42,6 +42,14 @@ Reinforcement learning, its environments included, is in
     <td>EKF-SLAM maps the posts of a warehouse from range and bearing sightings while working out where the robot is: dead reckoning (red) drifts through the wall, SLAM (blue) stays on the true path (green). <a href="examples/08_state_estimation/ekf_slam/ekf_slam.md">Example</a></td>
   </tr>
   <tr>
+    <td><img src="examples/05_motion_planning/adaptive_mesh_planning/adaptive_mesh_planning_mesh.gif" alt="A mesh refined only along the edges of the obstacles"></td>
+    <td><img src="examples/05_motion_planning/adaptive_mesh_planning/adaptive_mesh_planning_theta_star.gif" alt="Theta* planning a path on the adaptive mesh"></td>
+  </tr>
+  <tr>
+    <td>An adaptive mesh of the warehouse: starting from 1 m elements, each obstacle refines only those its edge passes through, down to 12.5 cm, so the open floor stays coarse: 556 elements to a uniform grid's 2,560. <a href="examples/05_motion_planning/adaptive_mesh_planning/adaptive_mesh_planning.md">Example</a></td>
+    <td>Theta* on the adaptive mesh: across the open floor it expands whole 50 cm elements, and finds a 10.37 m path with 160 of them, against 726 cells on the fine grid. <a href="examples/05_motion_planning/adaptive_mesh_planning/adaptive_mesh_planning.md">Example</a></td>
+  </tr>
+  <tr>
     <td colspan="2" align="center"><img src="examples/10_control/fixed_wing_flight/fixed_wing_flight_takeoff_landing.gif" alt="A fixed wing aircraft taking off and landing under its autopilot"></td>
   </tr>
   <tr>
