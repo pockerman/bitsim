@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.7.2](https://github.com/pockerman/bitsim/compare/v9.7.1...v9.7.2) (2026-12-09)
+
+
+### Documentation
+
+* add the bitsim logo ([#334](https://github.com/pockerman/bitsim/issues/334)) ([ae76cb2](https://github.com/pockerman/bitsim/commit/ae76cb247e82949d0c8ca788f722c99dc25ee63f))
+
 ## [9.7.1](https://github.com/pockerman/bitsim/compare/v9.7.0...v9.7.1) (2026-12-09)
 
 
