@@ -14,7 +14,7 @@ matrices go in and come out as NumPy arrays.
 | `bitsim.planning` | occupancy and probability grids, and adaptive occupancy maps on a mesh; A*, BFS and Theta* on either; harmonic potentials, with the finite elements; RRT; potential fields |
 | `bitsim.geometry` | rotation matrices: the elementary rotations, their checks, and yaw, pitch and roll; straight segments and paths in the plane |
 | `bitsim.trajectory` | cubic, quintic and trapezoidal time scaling; the rounded-rectangle track |
-| `bitsim.actuators` | a simulated DC gear motor with its speed controller, on an ideal supply or on a battery through an H-bridge driver; battery packs; a BLDC motor |
+| `bitsim.actuators` | a simulated DC gear motor with its speed controller, on an ideal supply or on a battery through an H-bridge driver; battery packs; a hobby servo; a BLDC motor |
 | `bitsim.random` | the C++ `std::mt19937` and its normal and uniform distributions, so that a Python program draws the numbers a C++ one draws |
 | `bitsim.printing` | the labelled lines the C++ examples print, `print_title`, `print_number` and so on, in plain Python |
 
