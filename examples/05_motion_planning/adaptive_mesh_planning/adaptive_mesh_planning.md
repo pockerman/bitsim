@@ -47,6 +47,36 @@ between their centres.
 
 Every path starts at the start and ends at the goal, through the centres of the elements between.
 
+## Watching the mesh and the searches
+
+The mesh starts as 40 elements of 1 m. Each shelf, the wall and the outer walls, grown by the
+robot's radius, refine only the elements their edges pass through, down to 12.5 cm, and leave the
+open floor coarse: 556 elements in the end.
+
+![The mesh refined as the obstacles are added](adaptive_mesh_planning_mesh.gif)
+
+Each search coloured in blue as it expands elements, with the path it finds in red; the robot goes
+from the green start to the orange goal. Across the open floor one element is a whole 50 cm or
+1 m square, so the searches cover it in a few steps.
+
+![Breadth-first search](adaptive_mesh_planning_bfs.gif)
+
+Breadth-first fans out a move at a time, whatever the size of the elements, and expands 257 of them
+for an 11.94 m path.
+
+![A*](adaptive_mesh_planning_astar.gif)
+
+A* heads for the goal and expands 188 elements for the same 11.94 m. Its path goes through the
+centres of the elements across their sides, so it zigzags where the elements are large.
+
+![Theta*](adaptive_mesh_planning_theta_star.gif)
+
+Theta* links an element straight to the parent of the element it came from wherever the line
+between their centres stays in free elements, and finds 10.37 m with 160 expanded.
+
+The GIFs are made by `make_gifs.py`, next to this page, with bitsim's Python package and Pillow:
+`python make_gifs.py`.
+
 ## Running the example
 
 @code{.sh}
