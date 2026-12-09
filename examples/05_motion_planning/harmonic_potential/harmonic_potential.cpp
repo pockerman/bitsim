@@ -98,7 +98,7 @@ void draw(const BoxWorld &world, const AdaptiveOccupancyMap &map,
         for (int c = 0; c < cols; ++c)
         {
             const Point p{(c + 0.5) * size, (r + 0.5) * size};
-            if (!world.is_free(p, 0.0))
+            if (!world.is_free(p, 1.0e-9)) // inside a box: no radius at all is free everywhere
             {
                 picture[r][c] = '#';
             }
