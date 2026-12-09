@@ -162,6 +162,7 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/control/*.cpp
 		src/bitsim/dynamics/*.cpp
 		src/bitsim/estimation/*.cpp
+		src/bitsim/fem/*.cpp
 		src/bitsim/geometry/*.cpp
 		src/bitsim/mesh/*.cpp
 		src/bitsim/kinematics/*.cpp
@@ -198,6 +199,7 @@ ENDIF()
 SET_SOURCE_FILES_PROPERTIES(
 	src/bitsim/maths/optimization/qp_solver.cpp
 	src/bitsim/control/linear_mpc.cpp
+	src/bitsim/fem/poisson.cpp
 	PROPERTIES COMPILE_OPTIONS "-fvisibility=hidden;-fvisibility-inlines-hidden")
 ADD_LIBRARY(bitsim::bitsim ALIAS bitsimlib)
 
