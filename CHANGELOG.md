@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.7.1](https://github.com/pockerman/bitsim/compare/v9.7.0...v9.7.1) (2026-12-09)
+
+
+### Documentation
+
+* show the adaptive mesh in the README ([#332](https://github.com/pockerman/bitsim/issues/332)) ([d4b7654](https://github.com/pockerman/bitsim/commit/d4b7654aa4ffcded07aa437c4e20969628b66be8))
+
 ## [9.7.0](https://github.com/pockerman/bitsim/compare/v9.6.1...v9.7.0) (2026-12-09)
 
 
