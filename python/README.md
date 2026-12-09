@@ -11,7 +11,7 @@ matrices go in and come out as NumPy arrays.
 | `bitsim.estimation` | wheel odometry; heading from a gyro; the linear Kalman filter; the extended Kalman filter of a `DiffDriveDynamics`, with an observation model of Python functions; the EKF of a differential-drive robot; EKF-SLAM |
 | `bitsim.mesh` | meshes of quadrilateral elements: their nodes, neighbours and point location, and local refinement and coarsening; the planning grids are built on them |
 | `bitsim.fem` | finite elements on a mesh: Gauss quadrature, hanging-node constraints, and the diffusion-reaction equation, steady heat conduction among others |
-| `bitsim.planning` | occupancy and probability grids, and adaptive occupancy maps on a mesh; A*, BFS and Theta* on either; RRT; potential fields |
+| `bitsim.planning` | occupancy and probability grids, and adaptive occupancy maps on a mesh; A*, BFS and Theta* on either; harmonic potentials, with the finite elements; RRT; potential fields |
 | `bitsim.geometry` | rotation matrices: the elementary rotations, their checks, and yaw, pitch and roll; straight segments and paths in the plane |
 | `bitsim.trajectory` | cubic, quintic and trapezoidal time scaling; the rounded-rectangle track |
 | `bitsim.actuators` | a simulated DC gear motor with its speed controller; a BLDC motor |

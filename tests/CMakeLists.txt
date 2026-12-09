@@ -49,6 +49,7 @@ ENDIF()
 
 IF(BITSIM_FEM)
 	BITSIM_ADD_TEST(test_fem)
+	BITSIM_ADD_TEST(test_harmonic_potential)
 ENDIF()
 
 IF(BITSIM_MQTT)

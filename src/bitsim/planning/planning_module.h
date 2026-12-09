@@ -13,6 +13,9 @@
  *   occupied (log-odds), which thresholds into an OccupancyGrid;
  * - AdaptiveOccupancyMap: free and occupied space on a mesh::QuadMesh that is refined only near
  *   the obstacles, and a_star_mesh(), bfs_mesh() and theta_star_mesh() to search it;
+ * - HarmonicPotential: a potential with no local minima, from Laplace's equation on an
+ *   AdaptiveOccupancyMap, and a planner that rolls down it. It needs the finite elements,
+ *   ENABLE_FEM;
  * - a_star(): A* search on any graph, and a_star_grid() on an OccupancyGrid. With a heuristic
  *   weight of zero it is Dijkstra's algorithm;
  * - bfs_grid(): breadth-first search, and theta_star_grid(): any-angle search, both on an

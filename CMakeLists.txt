@@ -194,6 +194,9 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 IF(BITSIM_FEM)
 	FILE(GLOB FEM_SRCS CONFIGURE_DEPENDS src/bitsim/fem/*.cpp)
 	LIST(APPEND SRCS ${FEM_SRCS})
+ELSE()
+	# the planners that are built on them
+	LIST(REMOVE_ITEM SRCS ${PROJECT_SOURCE_DIR}/src/bitsim/planning/harmonic_potential.cpp)
 ENDIF()
 
 # Static for the Python module, which then carries all of bitsim that it uses
@@ -281,7 +284,7 @@ INSTALL(TARGETS bitsimlib EXPORT bitsimTargets
 IF(BITSIM_FEM)
 	SET(BITSIM_EXCLUDED_HEADERS)
 ELSE()
-	SET(BITSIM_EXCLUDED_HEADERS PATTERN "fem" EXCLUDE)
+	SET(BITSIM_EXCLUDED_HEADERS PATTERN "fem" EXCLUDE PATTERN "harmonic_potential.h" EXCLUDE)
 ENDIF()
 INSTALL(DIRECTORY src/bitsim DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 	FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" ${BITSIM_EXCLUDED_HEADERS})
