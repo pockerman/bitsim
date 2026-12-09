@@ -2,8 +2,10 @@
 #include "common.h"
 
 #include "bitsim/planning/a_star_search.h"
+#include "bitsim/planning/adaptive_occupancy_map.h"
 #include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
+#include "bitsim/planning/mesh_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/planning/potential_field.h"
 #include "bitsim/planning/probability_grid.h"
@@ -12,6 +14,8 @@
 #include <pybind11/functional.h>
 #include <pybind11/numpy.h>
 #include <pybind11/operators.h>
+
+#include <optional>
 
 namespace bitsim::python
 {
@@ -134,6 +138,51 @@ void bind_search(py::module_ &m)
     m.def("theta_star_grid", &theta_star_grid, py::arg("grid"), py::arg("start"), py::arg("goal"),
           "Any-angle paths: Theta*");
     m.def("line_of_sight", &line_of_sight, py::arg("grid"), py::arg("a"), py::arg("b"));
+
+    using Point = AdaptiveOccupancyMap::Point;
+    py::class_<AdaptiveOccupancyMap>(m, "AdaptiveOccupancyMap",
+                                     "Free and occupied space on a mesh refined only near the "
+                                     "obstacles")
+        .def(py::init<uint_t, uint_t, real_t, real_t, real_t, real_t>(), py::arg("n_cols"),
+             py::arg("n_rows"), py::arg("root_size"), py::arg("min_size"), py::arg("x0") = 0.0,
+             py::arg("y0") = 0.0)
+        .def_property_readonly("mesh", &AdaptiveOccupancyMap::mesh,
+                               py::return_value_policy::reference_internal)
+        .def_property_readonly("min_size", &AdaptiveOccupancyMap::min_size)
+        .def("add_rectangle", &AdaptiveOccupancyMap::add_rectangle, py::arg("x_min"),
+             py::arg("y_min"), py::arg("x_max"), py::arg("y_max"))
+        .def("add_circle", &AdaptiveOccupancyMap::add_circle, py::arg("x"), py::arg("y"),
+             py::arg("radius"))
+        .def("is_free", py::overload_cast<uint_t>(&AdaptiveOccupancyMap::is_free, py::const_),
+             py::arg("element"), "Whether the element is free")
+        .def("is_free",
+             py::overload_cast<const Point &>(&AdaptiveOccupancyMap::is_free, py::const_),
+             py::arg("point"), "Whether the point is in a free element")
+        .def(
+            "find_element",
+            [](const AdaptiveOccupancyMap &map, const Point &p) -> std::optional<uint_t>
+            {
+                const uint_t id = map.find_element(p);
+                return id == mesh::INVALID_ID ? std::nullopt : std::optional<uint_t>(id);
+            },
+            py::arg("point"), "The element that contains the point, or None outside the map")
+        .def("neighbours", &AdaptiveOccupancyMap::neighbours, py::arg("element"),
+             "The free elements across its sides")
+        .def_property_readonly("n_occupied", &AdaptiveOccupancyMap::n_occupied)
+        .def("line_of_sight", &AdaptiveOccupancyMap::line_of_sight, py::arg("a"), py::arg("b"));
+
+    py::class_<MeshPath>(m, "MeshPath", "What a search on an AdaptiveOccupancyMap found")
+        .def_readonly("found", &MeshPath::found)
+        .def_readonly("elements", &MeshPath::elements)
+        .def_readonly("points", &MeshPath::points, "The start, element centres and the goal")
+        .def_readonly("length", &MeshPath::length)
+        .def_readonly("n_expanded", &MeshPath::n_expanded);
+
+    m.def("a_star_mesh", &a_star_mesh, py::arg("map"), py::arg("start"), py::arg("goal"),
+          py::arg("weight") = 1.0, "A* across the sides of the free elements");
+    m.def("bfs_mesh", &bfs_mesh, py::arg("map"), py::arg("start"), py::arg("goal"));
+    m.def("theta_star_mesh", &theta_star_mesh, py::arg("map"), py::arg("start"), py::arg("goal"),
+          "Any-angle paths on the mesh: Theta*");
 }
 
 void bind_continuous(py::module_ &m)
@@ -176,6 +225,11 @@ void bind_continuous(py::module_ &m)
              py::arg("cell_size"), py::arg("margin"))
         .def("occupancy_grid", py::overload_cast<real_t>(&BoxWorld::occupancy_grid, py::const_),
              py::arg("cell_size"), "Obstacles grown by the robot's radius")
+        .def("adaptive_map",
+             py::overload_cast<real_t, real_t, real_t>(&BoxWorld::adaptive_map, py::const_),
+             py::arg("root_size"), py::arg("min_size"), py::arg("margin"))
+        .def("adaptive_map", py::overload_cast<real_t, real_t>(&BoxWorld::adaptive_map, py::const_),
+             py::arg("root_size"), py::arg("min_size"), "Obstacles grown by the robot's radius")
         .def("ray_cast", &BoxWorld::ray_cast, py::arg("origin"), py::arg("angle"),
              py::arg("max_range"));
 

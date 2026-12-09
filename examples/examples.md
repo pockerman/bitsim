@@ -43,6 +43,7 @@ Building a map of the obstacles from range scans, then finding a path that avoid
 
 - \ref bitsim_example_occupancy_mapping
 - \ref bitsim_example_grid_planning
+- \ref bitsim_example_adaptive_mesh_planning
 - \ref bitsim_example_rrt
 - \ref bitsim_example_potential_field
 

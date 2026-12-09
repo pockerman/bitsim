@@ -11,6 +11,8 @@
  * - OccupancyGrid: a map of the plane cut into square cells that are free or occupied;
  * - ProbabilityGrid: a map built from range scans, each cell the probability that it is
  *   occupied (log-odds), which thresholds into an OccupancyGrid;
+ * - AdaptiveOccupancyMap: free and occupied space on a mesh::QuadMesh that is refined only near
+ *   the obstacles, and a_star_mesh(), bfs_mesh() and theta_star_mesh() to search it;
  * - a_star(): A* search on any graph, and a_star_grid() on an OccupancyGrid. With a heuristic
  *   weight of zero it is Dijkstra's algorithm;
  * - bfs_grid(): breadth-first search, and theta_star_grid(): any-angle search, both on an

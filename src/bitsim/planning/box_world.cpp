@@ -61,6 +61,22 @@ OccupancyGrid BoxWorld::occupancy_grid(real_t cell_size, real_t margin) const
     return grid;
 }
 
+AdaptiveOccupancyMap BoxWorld::adaptive_map(real_t root_size, real_t min_size, real_t margin) const
+{
+    AdaptiveOccupancyMap map(static_cast<uint_t>(width_ / root_size),
+                             static_cast<uint_t>(height_ / root_size), root_size, min_size);
+    for (const auto &b : obstacles_)
+    {
+        map.add_rectangle(b.x0 - margin, b.y0 - margin, b.x1 + margin, b.y1 + margin);
+    }
+    // the outer walls, grown inward by margin
+    map.add_rectangle(0.0, 0.0, width_, margin);
+    map.add_rectangle(0.0, height_ - margin, width_, height_);
+    map.add_rectangle(0.0, 0.0, margin, height_);
+    map.add_rectangle(width_ - margin, 0.0, width_, height_);
+    return map;
+}
+
 namespace
 {
 // The distance at which the ray origin + t*(dx, dy) first enters the box, if it does ahead of the
