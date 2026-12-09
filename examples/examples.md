@@ -130,6 +130,12 @@ processes on several machines.
 - \ref bitsim_example_two_mass_oscillator
 - \ref bitsim_example_distributed_towing
 
+## 14. Finite elements {#bitsim_examples_fem}
+
+Solving partial differential equations on a mesh, refined where the solution needs it.
+
+- \ref bitsim_example_heat_conduction
+
 ## The robotics course {#bitsim_examples_course}
 
 The lessons of the robotics course are examples of the sections above. In the order of the course:

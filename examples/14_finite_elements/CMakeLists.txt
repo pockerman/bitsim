@@ -1,0 +1,1 @@
+BITSIM_ADD_EXAMPLE(heat_conduction SMOKE_TEST)
