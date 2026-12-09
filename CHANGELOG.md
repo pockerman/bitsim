@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.2.1](https://github.com/pockerman/bitsim/compare/v9.2.0...v9.2.1) (2026-12-09)
+
+
+### Refactoring
+
+* **planning:** build the occupancy grids on a new 2D quad mesh ([#316](https://github.com/pockerman/bitsim/issues/316)) ([70b5de4](https://github.com/pockerman/bitsim/commit/70b5de4e739c6e6230f9c0c8ca5bcbb78799afff))
+
 ## [9.2.0](https://github.com/pockerman/bitsim/compare/v9.1.0...v9.2.0) (2026-12-09)
 
 
