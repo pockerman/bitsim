@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.11.0](https://github.com/pockerman/bitsim/compare/v9.10.0...v9.11.0) (2026-12-09)
+
+
+### Features
+
+* **sensors:** a simulated GPS receiver, and its fixes in the EKF ([#344](https://github.com/pockerman/bitsim/issues/344)) ([f2c1856](https://github.com/pockerman/bitsim/commit/f2c1856b8c3368868a243143a6b41061e3a2d8c8))
+
 ## [9.10.0](https://github.com/pockerman/bitsim/compare/v9.9.0...v9.10.0) (2026-12-09)
 
 
