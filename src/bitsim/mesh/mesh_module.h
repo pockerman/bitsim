@@ -7,8 +7,10 @@
  *
  * - QuadMesh: a rectangle cut into quadrilateral elements, with their nodes, the elements across
  *   each side and the element that contains a point. The rectangle is a structured array of root
- *   elements, each of which will be the root of a quadtree when the mesh can be refined locally;
- * - ElementField: a value on every element of a mesh, such as whether it is occupied;
+ *   elements, each the root of a quadtree, so the mesh can be refined and coarsened locally. It
+ *   is kept 2:1 balanced, and records the hanging nodes where a side meets two finer elements;
+ * - ElementField: a value on every element of a mesh, such as whether it is occupied, which is
+ *   carried over when the mesh is adapted;
  * - supercover(): the cells of a structured array that the line between two of them crosses.
  *
  * OccupancyGrid and ProbabilityGrid of bitsim::planning are each a uniform QuadMesh with an

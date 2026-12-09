@@ -5,8 +5,10 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <limits>
+#include <unordered_map>
 #include <vector>
 
 namespace bitsim
@@ -58,7 +60,7 @@ enum class Side : uint_t
 ///
 struct QuadElement
 {
-    /// The ids of its nodes, counter-clockwise from the corner at the smallest x and y
+    /// The ids of its corner nodes, counter-clockwise from the corner at the smallest x and y
     std::array<uint_t, 4> nodes{INVALID_ID, INVALID_ID, INVALID_ID, INVALID_ID};
 
     /// The root element it is, or descends from by refinement
@@ -66,25 +68,100 @@ struct QuadElement
 
     /// How many times its root was split to make it: 0 for a root
     uint_t level{0};
+
+    ///
+    /// Its column and row among all the elements the mesh would have if it were refined
+    /// uniformly to its level: at level l the mesh is (n_x 2^l) by (n_y 2^l) elements. For a
+    /// root, the same as root
+    ///
+    CellIndex cell;
 };
+
+///
+/// @ingroup bitsim_mesh
+/// @brief A node in the middle of a side of an element, where the two finer elements across
+/// that side meet. A field that is continuous over the mesh takes the mean of its values at
+/// the two ends of the side there
+///
+struct HangingNode
+{
+    uint_t node{INVALID_ID};                            ///< the hanging node
+    std::array<uint_t, 2> ends{INVALID_ID, INVALID_ID}; ///< the nodes at the ends of the side
+};
+
+///
+/// @ingroup bitsim_mesh
+/// @brief How the elements of a mesh after an adaptation came from those before it, to carry
+/// the values of an ElementField across: see ElementField::transfer
+///
+struct ElementMap
+{
+    /// How many elements the mesh had before
+    uint_t n_old_elements{0};
+
+    ///
+    /// For each element after, the elements before that it came from: one, itself or the
+    /// element it was split from, or the four, in z-order, that were joined to make it
+    ///
+    std::vector<std::vector<uint_t>> sources;
+};
+
+/// \cond
+namespace detail
+{
+// An element of the quadtrees as its level and its cell at that level
+struct TreeKey
+{
+    uint_t level{0};
+    std::int64_t col{0};
+    std::int64_t row{0};
+
+    bool operator==(const TreeKey &other) const noexcept
+    {
+        return level == other.level && col == other.col && row == other.row;
+    }
+};
+
+struct TreeKeyHash
+{
+    std::size_t operator()(const TreeKey &k) const noexcept
+    {
+        std::size_t h = std::hash<std::int64_t>()(k.col);
+        h ^= std::hash<std::int64_t>()(k.row) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        h ^= std::hash<uint_t>()(k.level) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        return h;
+    }
+};
+} // namespace detail
+/// \endcond
 
 /**
  * @class QuadMesh
  * @ingroup bitsim_mesh
- * @brief A rectangle of the plane cut into quadrilateral elements with axis-aligned sides.
+ * @brief A rectangle of the plane cut into quadrilateral elements with axis-aligned sides, which
+ * can be refined and coarsened locally.
  *
  * The rectangle is a structured array of n_x by n_y root elements, each h_x wide and h_y high.
  * Root (0, 0) has its lower left corner at the origin; columns grow with x and rows with y. Each
- * root will be the root of a quadtree once elements can be refined locally, so the mesh is
- * finer where it needs to be, such as around obstacles. For now every element is a root, and
- * element (col, row) has the id row * n_x + col.
+ * root is the root of a quadtree: refine() splits an element into four, and coarsen() joins the
+ * four back into one, so the mesh can be finer where it needs to be, such as around obstacles.
  *
- * The nodes are the corners of the elements: node (i, j), for i in [0, n_x] and j in [0, n_y],
- * has the id j * (n_x + 1) + i.
+ * The mesh is kept 2:1 balanced: two elements that share a side differ by at most one level, so
+ * a side has one element or two half-size elements across it. Where it has two, the node where
+ * they meet is a hanging node (hanging_nodes()).
+ *
+ * The elements are the leaves of the quadtrees, numbered root by root, the roots row by row and
+ * the leaves of a root in z-order. On a mesh that was never refined, element (col, row) has the
+ * id row * n_x + col. The nodes are the corners of the elements, numbered row by row in y, then
+ * in x: on a mesh that was never refined, node (i, j), for i in [0, n_x] and j in [0, n_y], has
+ * the id j * (n_x + 1) + i. Every adaptation numbers the elements and the nodes afresh.
  */
 class QuadMesh
 {
   public:
+    /// The deepest an element can be refined
+    static constexpr uint_t MAX_LEVEL = 20;
+
     ///
     /// @brief A rectangle of n_x by n_y elements, each h_x by h_y, with its lower left corner at
     /// origin
@@ -110,7 +187,7 @@ class QuadMesh
 
     ///
     /// @brief The elements across one side of an element, in order of increasing x or y along
-    /// the side. Empty on the boundary of the mesh
+    /// the side: one, or two finer ones. Empty on the boundary of the mesh
     ///
     std::vector<uint_t> neighbours(uint_t id, Side side) const;
 
@@ -121,6 +198,42 @@ class QuadMesh
     /// rectangle is in exactly one element
     ///
     uint_t find_element(const Point &p) const noexcept;
+
+    /// @name Adaptation
+    /// @{
+
+    ///
+    /// @brief Split each of the elements into four, and then as many more as it takes to keep
+    /// the mesh 2:1 balanced. Throws std::out_of_range for an id that is not an element, and
+    /// std::invalid_argument for an element at MAX_LEVEL
+    /// @return How the new elements came from the old ones
+    ///
+    ElementMap refine(const std::vector<uint_t> &ids);
+
+    ///
+    /// @brief Join back into one element each four that were split from it, all four of which
+    /// are listed, unless the joined element would break the 2:1 balance. An element is joined
+    /// at most one level per call; the elements that cannot be joined stay as they are. Throws
+    /// std::out_of_range for an id that is not an element
+    /// @return How the new elements came from the old ones
+    ///
+    ElementMap coarsen(const std::vector<uint_t> &ids);
+
+    ///
+    /// @brief The nodes in the middle of a side of an element, where the two finer elements
+    /// across that side meet
+    ///
+    const std::vector<HangingNode> &hanging_nodes() const noexcept { return hanging_nodes_; }
+
+    /// The level of the finest element
+    uint_t max_level() const noexcept { return max_level_; }
+
+    ///
+    /// @brief Whether every two elements that share a side differ by at most one level. Always
+    /// true after refine() and coarsen(); for checking
+    ///
+    bool is_balanced() const;
+    /// @}
 
     /// @name The structured array of root elements
     /// @{
@@ -147,24 +260,35 @@ class QuadMesh
 
     ///
     /// @brief The id of the element that is the root. Throws std::out_of_range for a root
-    /// outside the array
+    /// outside the array, and std::logic_error for a root that has been refined, which is no
+    /// longer an element
     ///
     uint_t root_element(const CellIndex &root) const;
     /// @}
 
   private:
+    using Key = detail::TreeKey;
+    using LeafIds = std::unordered_map<Key, uint_t, detail::TreeKeyHash>;
+
     QuadMesh() = default;
 
-    std::size_t root_offset_(const CellIndex &root) const noexcept;
+    // number the leaves, make their nodes and find the hanging nodes
+    void rebuild_(std::vector<Key> leaves);
+    Key key_(uint_t id) const;
+    uint_t id_of_(const Key &k) const noexcept;
 
     uint_t n_x_{0};
     uint_t n_y_{0};
     real_t h_x_{0.0};
     real_t h_y_{0.0};
     Point origin_{0.0, 0.0};
+    uint_t max_level_{0};
     std::vector<Point> nodes_;
     std::vector<QuadElement> elements_;
-    // the element that is each root, indexed row * n_x + col
+    std::vector<HangingNode> hanging_nodes_;
+    // the id of each leaf
+    LeafIds leaf_ids_;
+    // the element that is each root, indexed row * n_x + col: INVALID_ID for a refined root
     std::vector<uint_t> root_elements_;
 };
 
