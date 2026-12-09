@@ -27,6 +27,7 @@ void bind_trajectory(py::module_ m);
 void bind_actuators(py::module_ m);
 void bind_random(py::module_ m);
 void bind_geometry(py::module_ m);
+void bind_sensors(py::module_ m);
 void bind_mesh(py::module_ m);
 void bind_fem(py::module_ m);
 

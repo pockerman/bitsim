@@ -2,6 +2,8 @@
 // EKF-SLAM
 #include "common.h"
 
+#include "bitsim/estimation/magnetometer_calibration.h"
+
 #include "bitsim/dynamics/diff_drive_dynamics.h"
 #include "bitsim/estimation/diff_drive_ekf.h"
 #include "bitsim/estimation/diff_drive_odometry.h"
@@ -62,6 +64,26 @@ void bind_odometry(py::module_ &m)
         .def_property_readonly("distance", &DiffDriveOdometry::distance)
         .def_property_readonly("wheel_radius", &DiffDriveOdometry::wheel_radius)
         .def_property_readonly("axle_length", &DiffDriveOdometry::axle_length);
+
+    m.def("magnetic_heading", &magnetic_heading, py::arg("field"),
+          "The heading of a level body from a magnetometer reading: atan2(-b_y, b_x) [rad]");
+    m.def("tilt_compensated_heading", &tilt_compensated_heading, py::arg("field"), py::arg("roll"),
+          py::arg("pitch"), "The heading of a body that is not level [rad]");
+    py::class_<MagnetometerCalibration>(
+        m, "MagnetometerCalibration",
+        "Finds the hard and soft iron of a magnetometer from its readings by fitting an "
+        "ellipsoid, or an ellipse for a body that only turns about its vertical axis")
+        .def(py::init<>())
+        .def("add", &MagnetometerCalibration::add, py::arg("reading"))
+        .def("clear", &MagnetometerCalibration::clear)
+        .def("fit", &MagnetometerCalibration::fit)
+        .def("fit_planar", &MagnetometerCalibration::fit_planar)
+        .def("apply", &MagnetometerCalibration::apply, py::arg("reading"))
+        .def_property_readonly("n_readings", &MagnetometerCalibration::n_readings)
+        .def_property_readonly("is_fitted", &MagnetometerCalibration::is_fitted)
+        .def_property_readonly("offset", &MagnetometerCalibration::offset)
+        .def_property_readonly("correction", &MagnetometerCalibration::correction)
+        .def_property_readonly("radius", &MagnetometerCalibration::radius);
 
     py::class_<GyroHeading>(m, "GyroHeading",
                             "Heading from a z gyro: the bias is the mean rate while standing "

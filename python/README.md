@@ -8,13 +8,14 @@ matrices go in and come out as NumPy arrays.
 |---|---|
 | `bitsim.dynamics` | quadrotor; fixed-wing aircraft with trim, linear model and flight modes; cart-pole; differential drive; kinematic bicycle |
 | `bitsim.control` | PID; LQR and the Riccati solvers; linear MPC; the quadrotor mixer and angle-mode flight controller; the fixed-wing autopilot and its take-off-to-landing mission |
-| `bitsim.estimation` | wheel odometry; heading from a gyro; the linear Kalman filter; the extended Kalman filter of a `DiffDriveDynamics`, with an observation model of Python functions; the EKF of a differential-drive robot; EKF-SLAM |
+| `bitsim.estimation` | wheel odometry; heading from a gyro; magnetometer calibration and heading; the linear Kalman filter; the extended Kalman filter of a `DiffDriveDynamics`, with an observation model of Python functions; the EKF of a differential-drive robot; EKF-SLAM |
 | `bitsim.mesh` | meshes of quadrilateral elements: their nodes, neighbours and point location, and local refinement and coarsening; the planning grids are built on them |
 | `bitsim.fem` | finite elements on a mesh: Gauss quadrature, hanging-node constraints, and the diffusion-reaction equation, steady heat conduction among others |
 | `bitsim.planning` | occupancy and probability grids, and adaptive occupancy maps on a mesh; A*, BFS and Theta* on either; harmonic potentials, with the finite elements; RRT; potential fields |
 | `bitsim.geometry` | rotation matrices: the elementary rotations, their checks, and yaw, pitch and roll; straight segments and paths in the plane |
 | `bitsim.trajectory` | cubic, quintic and trapezoidal time scaling; the rounded-rectangle track |
-| `bitsim.actuators` | a simulated DC gear motor with its speed controller, on an ideal supply or on a battery through an H-bridge driver; battery packs; a hobby servo; a BLDC motor |
+| `bitsim.sensors` | a simulated magnetometer, with the hard and soft iron of the robot it is on |
+| `bitsim.actuators` | a simulated DC gear motor with its speed controller, on an ideal supply or on a battery through an H-bridge driver; battery packs; a BLDC motor |
 | `bitsim.random` | the C++ `std::mt19937` and its normal and uniform distributions, so that a Python program draws the numbers a C++ one draws |
 | `bitsim.printing` | the labelled lines the C++ examples print, `print_title`, `print_number` and so on, in plain Python |
 
