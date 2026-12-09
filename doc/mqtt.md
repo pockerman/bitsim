@@ -50,6 +50,19 @@ Every message is a JSON object, and every one has
 A command's `seq` is the application's; the actuator echoes the last one it acted on as `ack` in
 its state, which gives the round trip, and tells the application when its commands stop arriving.
 
+## In bitsim
+
+`bitsim/network/messages.h` has what every backend needs for this, and none of it needs an MQTT
+client:
+
+- `topic(robot, device, stream)` and `status_topic(robot)` make the topics, and refuse a name an
+  MQTT topic cannot have;
+- \ref bitsim::network::MessageHeader "MessageHeader" reads and writes `seq`, `t` and `stamp`,
+  with `utc_stamp()` and `parse_utc_stamp()` for the stamp;
+- \ref bitsim::network::SequenceTracker "SequenceTracker" counts the messages lost and the times
+  the board started again;
+- \ref bitsim::network::StatusMessage "StatusMessage" is the robot's status.
+
 ## Units and axes
 
 - SI units throughout: metres, seconds, radians, m/s, rad/s, volts, amperes; magnetic fields in
