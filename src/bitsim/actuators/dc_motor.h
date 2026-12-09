@@ -40,6 +40,15 @@ class DCMotor
     create_simulated(const backends::DCMotorParameters &parameters = backends::DCMotorParameters(),
                      const std::string &name = consts::INVALID_STR);
 
+    ///
+    /// @brief A motor with a SIM_DCMotorBackend on a battery, through a motor driver: see
+    /// backends::SIM_DCMotorBackend::connect
+    ///
+    static std::shared_ptr<DCMotor> create_simulated(const backends::DCMotorParameters &parameters,
+                                                     std::shared_ptr<Battery> battery,
+                                                     const HBridgeParameters &driver,
+                                                     const std::string &name = consts::INVALID_STR);
+
     explicit DCMotor(std::shared_ptr<backends::DCMotorBackendBase> backend,
                      const std::string &name = consts::INVALID_STR);
 

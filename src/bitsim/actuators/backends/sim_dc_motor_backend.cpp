@@ -1,6 +1,8 @@
 #include "bitsim/actuators/backends/sim_dc_motor_backend.h"
 #include "bitsim/bitsim_consts.h"
 
+#include <utility>
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -119,7 +121,18 @@ void SIM_DCMotorBackend::control_(real_t dt)
     {
         integral_ += p.speed_ki * error * period;
     }
+    duty_ = duty;
     voltage_ = duty * p.supply_voltage;
+}
+
+void SIM_DCMotorBackend::connect(std::shared_ptr<Battery> battery, const HBridgeParameters &driver)
+{
+    if (!battery)
+    {
+        throw std::invalid_argument("SIM_DCMotorBackend::connect: no battery");
+    }
+    battery_ = std::move(battery);
+    driver_ = HBridge(driver);
 }
 
 void SIM_DCMotorBackend::advance_(real_t dt, bool own_rotor)
@@ -128,8 +141,18 @@ void SIM_DCMotorBackend::advance_(real_t dt, bool own_rotor)
     const int n = std::max(1, static_cast<int>(std::ceil(dt / MODEL_STEP)));
     const real_t h = dt / n;
 
+    // On a battery the voltage comes through the driver, from the voltage the battery had at the
+    // end of the last step, and the current drawn from it is the mean over this one
+    const real_t supply = battery_ ? battery_->voltage() : p.supply_voltage;
+    real_t charge = 0.0;
+
     for (int k = 0; k < n; ++k)
     {
+        if (battery_)
+        {
+            voltage_ = driver_.output_voltage(duty_, supply, current_);
+            charge += h * driver_.supply_current(duty_, current_);
+        }
         const real_t rotor_speed = p.gear_ratio * speed_;
         current_ +=
             h * (voltage_ - p.resistance * current_ - p.emf_constant * rotor_speed) / p.inductance;
@@ -141,6 +164,11 @@ void SIM_DCMotorBackend::advance_(real_t dt, bool own_rotor)
             speed_ += h * rotor_torque / (p.rotor_inertia * p.gear_ratio);
             angle_ += h * speed_;
         }
+    }
+    if (battery_)
+    {
+        supply_current_ = dt > 0.0 ? charge / dt : 0.0;
+        battery_->draw(supply_current_);
     }
 }
 

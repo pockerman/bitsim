@@ -1,5 +1,7 @@
 #include "bitsim/actuators/dc_motor.h"
 
+#include <utility>
+
 #include <algorithm>
 #include <stdexcept>
 
@@ -12,6 +14,16 @@ std::shared_ptr<DCMotor> DCMotor::create_simulated(const backends::DCMotorParame
                                                    const std::string &name)
 {
     auto backend = std::make_shared<backends::SIM_DCMotorBackend>(parameters);
+    return std::make_shared<DCMotor>(backend, name);
+}
+
+std::shared_ptr<DCMotor> DCMotor::create_simulated(const backends::DCMotorParameters &parameters,
+                                                   std::shared_ptr<Battery> battery,
+                                                   const HBridgeParameters &driver,
+                                                   const std::string &name)
+{
+    auto backend = std::make_shared<backends::SIM_DCMotorBackend>(parameters);
+    backend->connect(std::move(battery), driver);
     return std::make_shared<DCMotor>(backend, name);
 }
 
