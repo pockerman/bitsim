@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.11.1](https://github.com/pockerman/bitsim/compare/v9.11.0...v9.11.1) (2026-12-09)
+
+
+### Documentation
+
+* one MQTT convention for every sensor and actuator ([#346](https://github.com/pockerman/bitsim/issues/346)) ([9fb4673](https://github.com/pockerman/bitsim/commit/9fb46733ce7b7598f76ae4fd32b71feb70e1657f))
+
 ## [9.11.0](https://github.com/pockerman/bitsim/compare/v9.10.0...v9.11.0) (2026-12-09)
 
 
