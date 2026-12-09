@@ -2,8 +2,12 @@
 #define BITSIM_ACTUATORS_BACKENDS_SIM_DC_MOTOR_BACKEND_H
 
 #include "bitsim/actuators/backends/dc_motor_backend_base.h"
+#include "bitsim/actuators/battery.h"
+#include "bitsim/actuators/h_bridge.h"
+
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
+#include <memory>
 
 #include <string>
 
@@ -66,6 +70,14 @@ struct DCMotorParameters
  * step(dt) moves the rotor with its own inertia and an optional load torque.
  * step(dt, shaft) takes the shaft from a physics engine instead, which then
  * applies torque() to it.
+ *
+ * By itself the motor has an ideal supply of supply_voltage. connect() puts it
+ * on a Battery through an HBridge instead: it then sees the battery's voltage,
+ * less what the driver drops, and draws its current from the battery, which
+ * sags under the load and drains. The controller still assumes supply_voltage
+ * in its feedforward, as a board that does not measure its supply would, so the
+ * PI controller makes up for the sag, until the duty cycle runs out. Step the
+ * battery after the motors that draw from it.
  */
 class SIM_DCMotorBackend final : public DCMotorBackendBase
 {
@@ -93,6 +105,7 @@ class SIM_DCMotorBackend final : public DCMotorBackendBase
     /// [N m]. It opposes positive rotation
     ///
     void set_load_torque(real_t torque) noexcept { load_torque_ = torque; }
+    real_t load_torque() const noexcept { return load_torque_; }
 
     ///
     /// @return The angle as the encoder measures it [rad]
@@ -105,7 +118,34 @@ class SIM_DCMotorBackend final : public DCMotorBackendBase
     real_t measured_speed() const noexcept { return measured_speed_; }
 
     real_t current() const noexcept { return current_; }
+
+    ///
+    /// @return The voltage across the motor [V]
+    ///
     real_t voltage() const noexcept { return voltage_; }
+
+    ///
+    /// @return The duty cycle the controller set, in [-1, 1]
+    ///
+    real_t duty() const noexcept { return duty_; }
+
+    ///
+    /// @brief Draw the motor's current from the battery, through the driver, in place of the
+    /// ideal supply. Throws std::invalid_argument for no battery
+    ///
+    void connect(std::shared_ptr<Battery> battery,
+                 const HBridgeParameters &driver = HBridgeParameters());
+
+    ///
+    /// @return The battery the motor is on, or none for the ideal supply
+    ///
+    const std::shared_ptr<Battery> &battery() const noexcept { return battery_; }
+
+    ///
+    /// @return The current the motor drew from the battery over the last step, its mean [A]: 0 on
+    /// the ideal supply
+    ///
+    real_t supply_current() const noexcept { return supply_current_; }
     real_t target_speed() const noexcept { return target_speed_; }
     const DCMotorParameters &parameters() const noexcept { return parameters_; }
 
@@ -125,10 +165,15 @@ class SIM_DCMotorBackend final : public DCMotorBackendBase
 
     // The controller
     real_t voltage_{0.0};
+    real_t duty_{0.0};
     real_t integral_{0.0};
     real_t measured_speed_{0.0};
     long last_counts_{0};
     real_t since_control_{0.0};
+    // The supply, when it is not ideal
+    std::shared_ptr<Battery> battery_;
+    HBridge driver_;
+    real_t supply_current_{0.0};
 };
 
 } // namespace actuators::backends
