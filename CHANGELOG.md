@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.12.0](https://github.com/pockerman/bitsim/compare/v9.11.1...v9.12.0) (2026-12-09)
+
+
+### Features
+
+* **network:** the header, topics and status of the MQTT convention ([#349](https://github.com/pockerman/bitsim/issues/349)) ([59f796f](https://github.com/pockerman/bitsim/commit/59f796f054e22f2cd84e2072429efddfc2951f41))
+
 ## [9.11.1](https://github.com/pockerman/bitsim/compare/v9.11.0...v9.11.1) (2026-12-09)
 
 
