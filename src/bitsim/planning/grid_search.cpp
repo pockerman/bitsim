@@ -1,8 +1,9 @@
 #include "bitsim/planning/grid_search.h"
 
+#include "bitsim/mesh/supercover.h"
+
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <queue>
 #include <unordered_map>
 #include <unordered_set>
@@ -37,52 +38,13 @@ real_t path_length(const OccupancyGrid &grid, const std::vector<GridCell> &path)
 
 bool line_of_sight(const OccupancyGrid &grid, const GridCell &a, const GridCell &b)
 {
-    // Walk every cell the segment from a to b passes through (a supercover line) and require each
-    // one to be free. Where the segment crosses exactly through a shared corner, both cells that
-    // touch the corner must be free as well, so the line never slips between two obstacles.
-    int_t x = a.col;
-    int_t y = a.row;
-    const int_t dx = std::abs(b.col - a.col);
-    const int_t dy = std::abs(b.row - a.row);
-    const int_t x_inc = b.col > a.col ? 1 : -1;
-    const int_t y_inc = b.row > a.row ? 1 : -1;
-    int_t error = dx - dy;
-    int_t n = 1 + dx + dy;
-
-    for (; n > 0; --n)
-    {
-        if (!grid.is_free({x, y}))
-        {
-            return false;
-        }
-        if (x == b.col && y == b.row)
-        {
-            break; // reached the end; do not step past it
-        }
-        if (error > 0)
-        {
-            x += x_inc;
-            error -= 2 * dy;
-        }
-        else if (error < 0)
-        {
-            y += y_inc;
-            error += 2 * dx;
-        }
-        else
-        {
-            // straight through the corner: the two cells either side must be free too
-            if (!grid.is_free({x + x_inc, y}) || !grid.is_free({x, y + y_inc}))
-            {
-                return false;
-            }
-            x += x_inc;
-            y += y_inc;
-            error += 2 * dx - 2 * dy;
-            --n; // this step crossed both a column and a row
-        }
-    }
-    return true;
+    // Every cell the segment from a to b passes through must be free. Where the segment crosses
+    // exactly through a shared corner, both cells that touch the corner must be free as well, so
+    // the line never slips between two obstacles.
+    return mesh::supercover(
+        a, b, [&](const GridCell &c) { return grid.is_free(c); },
+        [&](const GridCell &c1, const GridCell &c2)
+        { return grid.is_free(c1) && grid.is_free(c2); });
 }
 
 SearchResult<GridCell> bfs_grid(const OccupancyGrid &grid, const GridCell &start,

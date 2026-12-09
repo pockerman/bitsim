@@ -2,10 +2,11 @@
 #define BITSIM_PLANNING_OCCUPANCY_GRID_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/mesh/element_field.h"
+#include "bitsim/mesh/quad_mesh.h"
 
 #include <array>
-#include <cstddef>
-#include <functional>
+#include <cstdint>
 #include <vector>
 
 namespace bitsim
@@ -15,19 +16,10 @@ namespace planning
 
 ///
 /// @ingroup bitsim_planning
-/// @brief A cell of an OccupancyGrid: its column, along x, and row, along y
+/// @brief A cell of an OccupancyGrid: its column, along x, and row, along y. It is the
+/// mesh::CellIndex of the grid's element
 ///
-struct GridCell
-{
-    int_t col{0};
-    int_t row{0};
-
-    bool operator==(const GridCell &other) const noexcept
-    {
-        return col == other.col && row == other.row;
-    }
-    bool operator!=(const GridCell &other) const noexcept { return !(*this == other); }
-};
+using GridCell = mesh::CellIndex;
 
 /**
  * @class OccupancyGrid
@@ -38,6 +30,9 @@ struct GridCell
  * with x and rows with y. Obstacles are added as rectangles and circles: every cell whose
  * centre is inside one is occupied. To keep a robot of radius r clear of the obstacles, grow
  * them by r when adding them.
+ *
+ * The grid is a uniform mesh::QuadMesh of square elements, cell (col, row) being its root
+ * element (col, row), with whether each element is occupied held in a mesh::ElementField.
  */
 class OccupancyGrid
 {
@@ -51,9 +46,14 @@ class OccupancyGrid
     ///
     OccupancyGrid(uint_t n_cols, uint_t n_rows, real_t cell_size, real_t x0 = 0.0, real_t y0 = 0.0);
 
-    uint_t n_cols() const noexcept { return n_cols_; }
-    uint_t n_rows() const noexcept { return n_rows_; }
-    real_t cell_size() const noexcept { return cell_size_; }
+    uint_t n_cols() const noexcept { return mesh_.n_x(); }
+    uint_t n_rows() const noexcept { return mesh_.n_y(); }
+    real_t cell_size() const noexcept { return mesh_.h_x(); }
+
+    ///
+    /// @brief The mesh the grid is on: element mesh().root_element(c) is cell c
+    ///
+    const mesh::QuadMesh &mesh() const noexcept { return mesh_; }
 
     bool in_bounds(const GridCell &c) const noexcept;
 
@@ -97,29 +97,12 @@ class OccupancyGrid
     uint_t n_occupied() const;
 
   private:
-    std::size_t index_(const GridCell &c) const noexcept;
-
-    uint_t n_cols_;
-    uint_t n_rows_;
-    real_t cell_size_;
-    real_t x0_;
-    real_t y0_;
-    std::vector<bool> occupied_;
+    mesh::QuadMesh mesh_;
+    // 1 where occupied; a byte, not std::vector<bool>, so a cell is a plain reference
+    mesh::ElementField<std::uint8_t> occupied_;
 };
 
 } // namespace planning
 } // namespace bitsim
-
-/// \cond
-// So that a GridCell can be the key of an std::unordered_map, as in a_star
-template <> struct std::hash<bitsim::planning::GridCell>
-{
-    std::size_t operator()(const bitsim::planning::GridCell &c) const noexcept
-    {
-        return std::hash<long long>()((static_cast<long long>(c.col) << 32) ^
-                                      static_cast<long long>(c.row & 0xffffffff));
-    }
-};
-/// \endcond
 
 #endif // BITSIM_PLANNING_OCCUPANCY_GRID_H
