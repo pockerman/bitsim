@@ -55,7 +55,7 @@ Reinforcement learning, its environments included, is in
 | ---- | -------------- |
 | Frames and kinematics | rotations, frames, Denavit–Hartenberg forward and inverse kinematics of planar and spatial arms, differential drive kinematics |
 | Dynamics | differential drive, bicycle and quadrotor models with their Jacobians, a 6-DOF fixed wing aircraft with its landing gear, its trim and its flight modes, a double pendulum |
-| Trajectories and planning | time scaling; paths of straight segments; on occupancy grids breadth-first search, Dijkstra, A* and any-angle Theta*, and the same on an adaptive mesh refined only near the obstacles; RRT; a world of box obstacles that both kinds of planner share |
+| Trajectories and planning | time scaling; paths of straight segments; on occupancy grids breadth-first search, Dijkstra, A* and any-angle Theta*, and the same on an adaptive mesh refined only near the obstacles; harmonic potentials, with no local minima, from Laplace's equation on that mesh; RRT; a world of box obstacles that both kinds of planner share |
 | Meshes | 2D meshes of quadrilateral elements, with their nodes, neighbours and point location, on which the occupancy grids are built; local refinement and coarsening, kept 2:1 balanced, with hanging nodes and fields carried across |
 | Finite elements | bilinear elements on the meshes, refined or not, with Gauss quadrature and hanging-node constraints; the diffusion-reaction equation, steady heat conduction among others, with Dirichlet and Neumann sides |
 | Mapping | occupancy grids built from range scans, each cell the probability that it is occupied; landmark maps built with EKF-SLAM, with landmark ids or by data association on the Mahalanobis distance |

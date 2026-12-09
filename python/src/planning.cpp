@@ -1,10 +1,15 @@
 // bitsim.planning: grids, graph search, RRT and potential fields
 #include "common.h"
 
+#include "bitsim/bitsim_config.h"
+
 #include "bitsim/planning/a_star_search.h"
 #include "bitsim/planning/adaptive_occupancy_map.h"
 #include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
+#ifdef BITSIM_FEM
+#include "bitsim/planning/harmonic_potential.h"
+#endif
 #include "bitsim/planning/mesh_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/planning/potential_field.h"
@@ -304,6 +309,59 @@ void bind_continuous(py::module_ &m)
         .def_static("length", &PotentialField::length, py::arg("path"));
 }
 
+#ifdef BITSIM_FEM
+// Built with the finite elements only, ENABLE_FEM
+void bind_harmonic(py::module_ &m)
+{
+    using Point = HarmonicPotential::Point;
+    py::class_<HarmonicPotential> harmonic(
+        m, "HarmonicPotential",
+        "A potential with no local minima, from Laplace's equation on an AdaptiveOccupancyMap, "
+        "and a planner that rolls down it from a start to a goal");
+    py::enum_<HarmonicPotential::Obstacles>(harmonic, "Obstacles")
+        .value("INSULATED", HarmonicPotential::Obstacles::INSULATED)
+        .value("HELD", HarmonicPotential::Obstacles::HELD);
+    py::enum_<HarmonicPotential::Status>(harmonic, "Status")
+        .value("REACHED", HarmonicPotential::Status::REACHED)
+        .value("STUCK", HarmonicPotential::Status::STUCK)
+        .value("MAX_STEPS", HarmonicPotential::Status::MAX_STEPS)
+        .value("NOT_FREE", HarmonicPotential::Status::NOT_FREE);
+    py::class_<HarmonicPotential::Parameters>(harmonic, "Parameters")
+        .def(py::init<>())
+        .def_readwrite("step_fraction", &HarmonicPotential::Parameters::step_fraction)
+        .def_readwrite("goal_tolerance", &HarmonicPotential::Parameters::goal_tolerance)
+        .def_readwrite("max_steps", &HarmonicPotential::Parameters::max_steps);
+    py::class_<HarmonicPotential::Result>(harmonic, "Result")
+        .def_readonly("status", &HarmonicPotential::Result::status)
+        .def_readonly("path", &HarmonicPotential::Result::path)
+        .def_readonly("length", &HarmonicPotential::Result::length)
+        .def_readonly("n_steps", &HarmonicPotential::Result::n_steps);
+    harmonic
+        .def(py::init<const AdaptiveOccupancyMap &, const Point &, const Point &,
+                      HarmonicPotential::Obstacles>(),
+             py::arg("map"), py::arg("start"), py::arg("goal"),
+             py::arg("obstacles") = HarmonicPotential::Obstacles::INSULATED, py::keep_alive<1, 2>())
+        .def_property_readonly("start", &HarmonicPotential::start)
+        .def_property_readonly("goal", &HarmonicPotential::goal)
+        .def_property_readonly("obstacles", &HarmonicPotential::obstacles)
+        .def("value", &HarmonicPotential::value, py::arg("point"))
+        .def("gradient", &HarmonicPotential::gradient, py::arg("point"))
+        .def_property_readonly(
+            "values",
+            [](const HarmonicPotential &h)
+            {
+                const auto &v = h.values();
+                return py::array_t<real_t>(static_cast<py::ssize_t>(v.size()), v.values().data());
+            },
+            "The potential at each node of the map's mesh")
+        .def("plan",
+             py::overload_cast<const HarmonicPotential::Parameters &>(&HarmonicPotential::plan,
+                                                                      py::const_),
+             py::arg("parameters"))
+        .def("plan", py::overload_cast<>(&HarmonicPotential::plan, py::const_));
+}
+#endif
+
 } // namespace
 
 void bind_planning(py::module_ m)
@@ -311,6 +369,9 @@ void bind_planning(py::module_ m)
     bind_grids(m);
     bind_search(m);
     bind_continuous(m);
+#ifdef BITSIM_FEM
+    bind_harmonic(m);
+#endif
 }
 
 } // namespace bitsim::python
