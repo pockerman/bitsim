@@ -32,18 +32,18 @@ that share a corner, but not diagonally past the corner of an occupied cell.
 All of these search the same grid; they differ in the order they expand cells and in the paths
 they allow.
 
-- **Breadth-first** (\ref bitsim::planning::bfs_grid "bfs_grid") expands cells in rings of equal
+- **Breadth-first** (\ref bitsim::planning::bfs_grid() "bfs_grid") expands cells in rings of equal
   move count from the start. It finds a path with the fewest moves, but every move counts the
   same, so the path is not the shortest in metres, and it fans out in every direction.
-- **Dijkstra** is \ref bitsim::planning::a_star "a_star" with a heuristic weight of zero: it
+- **Dijkstra** is \ref bitsim::planning::a_star() "a_star" with a heuristic weight of zero: it
   expands cells in order of their distance from the start and finds a shortest path, after a lot
   of work.
-- **A\*** (\ref bitsim::planning::a_star_grid "a_star_grid") orders its open cells by
+- **A\*** (\ref bitsim::planning::a_star_grid() "a_star_grid") orders its open cells by
   \f$f(n) = g(n) + w\,h(n)\f$, the cost \f$g\f$ of the best path to \f$n\f$ so far plus the
   weighted *heuristic* \f$h\f$, here the straight-line distance to the goal, which never guesses
   too high. With \f$w = 1\f$ it finds a shortest path and expands far fewer cells than Dijkstra;
   with \f$w > 1\f$ it heads for the goal and expands fewer still, but the path may be longer.
-- **Theta\*** (\ref bitsim::planning::theta_star_grid "theta_star_grid") is A* that, each time it
+- **Theta\*** (\ref bitsim::planning::theta_star_grid() "theta_star_grid") is A* that, each time it
   reaches a cell, checks whether the cell has a clear line of sight to the *parent* of the cell it
   came from. If it does, it links the cell straight to that grandparent. The path then takes
   straight shortcuts at any angle instead of following the grid and its 45° diagonals, so it is

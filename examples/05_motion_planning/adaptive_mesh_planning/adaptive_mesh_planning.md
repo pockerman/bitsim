@@ -33,12 +33,12 @@ is a *hanging node*.
 A planner moves from an element to the free elements across its sides, and pays the distance
 between their centres.
 
-- **A\*** (\ref bitsim::planning::a_star_mesh "a_star_mesh") is the A* of
+- **A\*** (\ref bitsim::planning::a_star_mesh() "a_star_mesh") is the A* of
   \ref bitsim_example_grid_planning on this graph. Across the open floor one move crosses a whole
   1 m element, so it takes far fewer moves than on the uniform grid.
-- **Breadth-first** (\ref bitsim::planning::bfs_mesh "bfs_mesh") finds the path with the fewest
+- **Breadth-first** (\ref bitsim::planning::bfs_mesh() "bfs_mesh") finds the path with the fewest
   moves, whatever the size of the elements.
-- **Theta\*** (\ref bitsim::planning::theta_star_mesh "theta_star_mesh") links an element straight
+- **Theta\*** (\ref bitsim::planning::theta_star_mesh() "theta_star_mesh") links an element straight
   to the parent of the element it came from whenever
   \ref bitsim::planning::AdaptiveOccupancyMap::line_of_sight "line_of_sight" says the segment
   between their centres stays in free elements. That check walks the segment from element to
