@@ -57,6 +57,7 @@ What a robot measures with, and what it moves with.
 - \ref bitsim_example_chrono_lidar_mapping
 - \ref bitsim_example_bldc_motor
 - \ref bitsim_example_battery_powered_motors
+- \ref bitsim_example_servo_steering
 
 ## 7. Simulation {#bitsim_examples_simulation}
 
