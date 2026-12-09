@@ -1,6 +1,11 @@
 {
   "name": "Odysseus on the board",
   "description": "The robot of the sim_to_board_line_following example as it really is: the same robot as bitsim_diff_drive_robot.json, read by a BoardDiffDriveRobot on the Raspberry Pi. Only the backends differ: the motors are on an Arduino that talks MQTT, the camera is the Pi camera. Put the measurements of your robot in robot-data and front-camera",
+  "mqtt": {
+    "description": "The robot's name in the MQTT topics, <robot>/<device>/<stream>, and the broker its devices talk to; see doc/mqtt.md. A sensor with the backend MQTT is read on odysseus/<its key>/data",
+    "robot": "odysseus",
+    "broker": "tcp://localhost:1883"
+  },
   "robot-data": {
     "description": "wheel_radius and axle_length in metres, max_speed in m/s, measured on the real robot",
     "max_speed": 0.5,

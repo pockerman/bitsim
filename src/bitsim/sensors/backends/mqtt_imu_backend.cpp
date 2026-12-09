@@ -39,21 +39,17 @@ void MQTT_IMUBackend::load(const nlohmann::json &j)
 
 bool MQTT_IMUBackend::receive(const std::string &text)
 {
-    if (!accept_(text))
-    {
-        return false;
-    }
-    channel_.mark_received();
-    return true;
+    return channel_.deliver(text,
+                            [this](const nlohmann::json &message) { return accept_(message); });
 }
 
-bool MQTT_IMUBackend::accept_(const std::string &text)
+bool MQTT_IMUBackend::accept_(const nlohmann::json &json)
 {
-    const auto message = IMUMessage::parse(text);
+    const auto message = IMUMessage::parse(json);
     if (!message)
     {
 #ifdef BITSIM_LOG
-        BITSIM_LOG_WARN << "Ignoring an invalid IMU message: " << text;
+        BITSIM_LOG_WARN << "Ignoring an invalid IMU message: " << json.dump();
 #endif
         return false;
     }
@@ -63,7 +59,7 @@ bool MQTT_IMUBackend::accept_(const std::string &text)
 
 std::vector<real_t> MQTT_IMUBackend::read_values()
 {
-    channel_.read([this](const std::string &text) { return accept_(text); });
+    channel_.read([this](const nlohmann::json &message) { return accept_(message); });
 
     const auto &m = last_message_;
     return {m.accel[0], m.accel[1], m.accel[2], m.gyro[0], m.gyro[1], m.gyro[2]};

@@ -14,14 +14,19 @@ namespace sensors::backends
 void MQTT_SensorChannel::Config::read(const nlohmann::json &j)
 {
     broker = j.value("broker", broker);
-    topic = j.value("topic", topic);
+    robot = j.value("robot", robot);
+    device = j.value("device", device);
     timeout = j.value("timeout", timeout);
+}
+
+std::string MQTT_SensorChannel::Config::topic() const
+{
+    return network::topic(robot, device, network::Stream::DATA);
 }
 
 MQTT_SensorChannel::MQTT_SensorChannel(network::MqttSubscriber &subscriber)
     : borrowed_subscriber_(&subscriber)
 {
-    config_.topic = subscriber.topic();
 }
 
 network::MqttSubscriber *MQTT_SensorChannel::subscriber()
@@ -29,17 +34,18 @@ network::MqttSubscriber *MQTT_SensorChannel::subscriber()
     return borrowed_subscriber_ ? borrowed_subscriber_ : own_subscriber_.get();
 }
 
+std::string MQTT_SensorChannel::topic() const
+{
+    return borrowed_subscriber_ ? borrowed_subscriber_->topic() : config_.topic();
+}
+
 void MQTT_SensorChannel::connect()
 {
     if (!borrowed_subscriber_ && !own_subscriber_)
     {
-        if (config_.topic.empty())
-        {
-            throw std::logic_error("The MQTT sensor channel has no topic");
-        }
-        own_subscriber_ = std::make_unique<network::MqttSubscriber>(config_.broker, config_.topic);
+        own_subscriber_ =
+            std::make_unique<network::MqttSubscriber>(config_.broker, config_.topic());
     }
-
     auto *sub = subscriber();
     if (!sub->is_connected())
     {
@@ -53,8 +59,9 @@ bool MQTT_SensorChannel::is_connected() const
     return sub && sub->is_connected();
 }
 
-void MQTT_SensorChannel::mark_received()
+void MQTT_SensorChannel::accepted_(const network::MessageHeader &header)
 {
+    sequence_.accept(header.seq);
     last_received_ = Clock::now();
     ++n_received_;
 }

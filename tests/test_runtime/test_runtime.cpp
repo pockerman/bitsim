@@ -10,6 +10,10 @@
 #ifdef BITSIM_MQTT
 #include "bitsim/boards/dc_motor_board_base.h"
 #include "bitsim/runtime/board_diff_drive_robot.h"
+#include "bitsim/sensors/backends/mqtt_imu_backend.h"
+#include "bitsim/sensors/backends/mqtt_ultrasound_backend.h"
+#include "bitsim/sensors/imu_sensor.h"
+#include "bitsim/sensors/ultrasonic_sensor.h"
 #endif
 
 #ifdef BITSIM_OPENCV
@@ -447,6 +451,41 @@ TEST(TestBoardDiffDriveRobot, RefusesSimulatedDevices)
         {"type", "ultrasonic-range"}, {"backend", "SIMULATION"}, {"name", "FrontSonar"}};
     EXPECT_THROW(robot.load(j), std::logic_error);
     EXPECT_THROW(robot.set_velocity(0.1, 0.0), std::logic_error);
+}
+
+TEST(TestBoardDiffDriveRobot, ReadsEachSensorOnTheTopicOfItsRobotAndKey)
+{
+    using bitsim::runtime::BoardDiffDriveRobot;
+    using bitsim::sensors::backends::MQTT_IMUBackend;
+    using bitsim::sensors::backends::MQTT_UltrasonicBackend;
+
+    auto j = board_robot();
+    j["mqtt"] = {{"robot", "odysseus"}, {"broker", "tcp://pi:1883"}};
+    j["sensors"]["sensors"]["imu"] = {{"type", "imu"}, {"backend", "MQTT"}};
+    j["sensors"]["sensors"]["front-sonar"] = {{"type", "ultrasonic-range"},
+                                              {"backend", "MQTT"},
+                                              {"name", "FrontSonar"},
+                                              {"device", "sonar0"},
+                                              {"broker", "tcp://other:1883"}};
+
+    BoardDiffDriveRobot robot(std::make_shared<FakeBoard>());
+    robot.load(j);
+
+    const auto imu = robot.sensors().get<bitsim::sensors::IMUSensor>("imu");
+    ASSERT_TRUE(imu);
+    const auto imu_backend = std::dynamic_pointer_cast<MQTT_IMUBackend>(imu->imu_backend());
+    ASSERT_TRUE(imu_backend);
+    EXPECT_EQ(imu_backend->channel().topic(), "odysseus/imu/data");
+    EXPECT_EQ(imu_backend->channel().config().broker, "tcp://pi:1883");
+
+    // what the sensor's section sets itself stays
+    const auto sonar = robot.sensors().get<bitsim::sensors::UltrasonicSensor>("FrontSonar");
+    ASSERT_TRUE(sonar);
+    const auto sonar_backend =
+        std::dynamic_pointer_cast<MQTT_UltrasonicBackend>(sonar->range_backend());
+    ASSERT_TRUE(sonar_backend);
+    EXPECT_EQ(sonar_backend->channel().topic(), "odysseus/sonar0/data");
+    EXPECT_EQ(sonar_backend->channel().config().broker, "tcp://other:1883");
 }
 #endif
 

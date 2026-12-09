@@ -22,10 +22,10 @@ namespace sensors::backends
  * @class MQTT_IMUBackend
  * @ingroup bitsim_sensors_backends
  * @brief A real IMU on a board that publishes its readings over MQTT, as an
- * IMUMessage:
+ * IMUMessage, on `<robot>/<device>/data` (\ref bitsim_mqtt):
  *
  * @code
- * {"accel": [0.12, -0.03, 9.79], "gyro": [0.001, -0.002, 0.35]}
+ * {"seq": 812, "t": 81.234, "accel": [0.12, -0.03, 9.79], "gyro": [0.001, -0.002, 0.35]}
  * @endcode
  *
  * read_values() never waits for the board. It takes every message that has
@@ -39,7 +39,7 @@ class MQTT_IMUBackend final : public IMUBackendBase
 
     ///
     /// @brief A backend that subscribes on its own, see connect(). Give it a
-    /// topic with set_channel_config() or load()
+    /// robot and a device with set_channel_config() or load()
     ///
     MQTT_IMUBackend();
 
@@ -53,7 +53,8 @@ class MQTT_IMUBackend final : public IMUBackendBase
 
     ///
     /// @brief Read the settings, see IMUBackendBase::load(). Also reads
-    /// `broker`, `topic` and `timeout` [s], all optional
+    /// `broker`, `robot`, `device` and `timeout` [s], all optional; see
+    /// MQTT_SensorChannel::Config
     ///
     void load(const nlohmann::json &j) override;
 
@@ -88,7 +89,7 @@ class MQTT_IMUBackend final : public IMUBackendBase
     const IMUMessage &last_value_read() const noexcept { return last_message_; }
 
   private:
-    bool accept_(const std::string &text);
+    bool accept_(const nlohmann::json &message);
 
     MQTT_SensorChannel channel_;
     IMUMessage last_message_;

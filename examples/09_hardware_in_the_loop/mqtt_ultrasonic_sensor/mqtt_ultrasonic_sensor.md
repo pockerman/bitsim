@@ -9,19 +9,29 @@ the sensor the same way.
 
 - bitsim built with MQTT; see \ref bitsim_install;
 - an MQTT broker on `localhost:1883`, such as Mosquitto;
-- something that publishes readings on the topic `ultrasound`: a board with an HC-SR04, or
-  `feed.py` in this example's directory, which needs Python and `paho-mqtt`.
+- something that publishes readings on the topic `odysseus/sonar/data`: a board with an HC-SR04,
+  or `feed.py` in this example's directory, which needs Python and `paho-mqtt`.
 
 ## The messages
 
-Each reading is a JSON object with the distance, its unit and when it was measured:
+The sonar is the device `sonar` of the robot `odysseus`, so, by the \ref bitsim_mqtt "MQTT
+convention", its readings are on `odysseus/sonar/data`. Each is a JSON object with the header of
+the convention, the count `seq`, the board's clock `t` [s] and, optionally, the UTC `stamp`, and
+the distance to the nearest echo in metres, or `null` with no echo:
 
 @code
-{"distance": 0.42, "unit": "cm", "timestamp": "2026-11-19 10:00:00.000000+00:00"}
+{"seq": 812, "t": 81.234, "stamp": "2026-12-09T14:03:21.125Z", "distance": 0.62}
+{"seq": 813, "t": 81.434, "stamp": "2026-12-09T14:03:21.325Z", "distance": null}
 @endcode
 
-`feed.py` publishes one every 2 s, with the distance growing by 0.01 each time. The example prints
-the distance the sensor returns, and what the last message said.
+`feed.py` publishes one every 0.2 s, of an obstacle that comes from 5 m to 0.5 m and goes away
+again every 20 s: beyond the sonar's 4 m it hears no echo, which the backend reads as
+`max_distance`, nothing in range. It also publishes the retained `odysseus/status`, and leaves
+`{"online": false}` there as its last will.
+
+The example prints each new reading, what the sensor returns for it, and how many messages were
+lost on the way, which the backend counts from the gaps in `seq`. A message that is not a reading,
+or has no header, is rejected and counted; the sensor keeps its last reading.
 
 ## Running the example
 
@@ -32,7 +42,8 @@ python feed.py       # in another terminal
 @endcode
 
 The robot of the line following examples reads its sonar through the same backend when its robot
-file says `"backend": "MQTT"`; see \ref bitsim_sensors.
+file says `"backend": "MQTT"`: the robot's name comes from the `mqtt` section of the robot file, and
+the device's from its key; see \ref bitsim_sensors.
 
 ## The code
 

@@ -1,5 +1,7 @@
 #include "bitsim/runtime/board_diff_drive_robot.h"
 
+#include "bitsim/network/messages.h"
+
 #ifdef BITSIM_MQTT
 
 #include "bitsim/actuators/backends/mqtt_dc_motor_backend.h"
@@ -235,7 +237,9 @@ void BoardDiffDriveRobot::load(const json &j)
             throw std::logic_error("BoardDiffDriveRobot: no factory for the sensor " + key +
                                    " of type " + type + ": register one with register_type()");
         }
-        auto sensor = factory->second(entry);
+        // the robot and the broker of the robot's mqtt section, and the sensor's name, for the
+        // topic it is on
+        auto sensor = factory->second(network::device_section(entry, key, j.value("mqtt", json())));
         if (!sensor)
         {
             throw std::logic_error("BoardDiffDriveRobot: the factory of the type " + type +

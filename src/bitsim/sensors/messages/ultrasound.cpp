@@ -1,72 +1,39 @@
 #include "bitsim/sensors/messages/ultrasound.h"
-#include "bitsim/bitsim_types.h"
-#include "bitsim/extern/nlohmann/json/json.hpp"
 
-#include <stdexcept>
+#include "bitsim/network/messages.h"
+
+#include <cmath>
 
 namespace bitsim
 {
 namespace sensors
 {
-namespace
-{
-real_t metres_per_unit(const std::string &unit)
-{
-    if (unit == "m" || unit == "METERS")
-    {
-        return 1.0;
-    }
-    if (unit == "cm")
-    {
-        return 0.01;
-    }
-    if (unit == "mm")
-    {
-        return 0.001;
-    }
-    return 0.0;
-}
-} // namespace
 
-real_t UltrasoundMessage::metres() const { return distance * metres_per_unit(unit_str); }
-
-std::optional<UltrasoundMessage> UltrasoundMessage::parse(const std::string &msg)
+std::optional<UltrasoundMessage> UltrasoundMessage::parse(const nlohmann::json &message)
 {
-    const auto json = nlohmann::json::parse(msg, nullptr, false);
-    if (json.is_discarded() || !json.is_object() || !json.contains("distance") ||
-        !json.at("distance").is_number())
+    UltrasoundMessage m;
+    if (!m.read_header(message) || !message.contains("distance"))
     {
         return std::nullopt;
     }
-
-    auto message = UltrasoundMessage();
-    message.distance = json.at("distance").get<real_t>();
-    if (json.contains("unit"))
+    const auto &d = message.at("distance");
+    if (d.is_null())
     {
-        if (!json.at("unit").is_string())
-        {
-            return std::nullopt;
-        }
-        message.unit_str = json.at("unit").get<std::string>();
+        return m; // no echo
     }
-    if (metres_per_unit(message.unit_str) == 0.0)
+    if (!d.is_number() || !std::isfinite(d.get<real_t>()) || d.get<real_t>() < 0.0)
     {
         return std::nullopt;
     }
-
-    message.source_timestamp = message.received_timestamp;
-    if (json.contains("timestamp") && json.at("timestamp").is_string())
-    {
-        try
-        {
-            message.source_timestamp = parse_utc_timestamp(json.at("timestamp").get<std::string>());
-        }
-        catch (const std::runtime_error &)
-        {
-            return std::nullopt;
-        }
-    }
-    return message;
+    m.distance = d.get<real_t>();
+    return m;
 }
+
+std::optional<UltrasoundMessage> UltrasoundMessage::parse(const std::string &text)
+{
+    const auto json = network::parse_message(text);
+    return json ? parse(*json) : std::nullopt;
+}
+
 } // namespace sensors
 } // namespace bitsim

@@ -1,51 +1,42 @@
-//
-// Created by alex on 1/1/26.
-//
-
 #ifndef BITSIM_SENSORS_MESSAGES_MESSAGE_BASE_H
 #define BITSIM_SENSORS_MESSAGES_MESSAGE_BASE_H
 
+#include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json.hpp"
+
 #include <chrono>
-#include <string>
+#include <cstdint>
+
 namespace bitsim
 {
 namespace sensors
 {
+
+/**
+ * @struct MessageBase
+ * @brief What every message from a sensor on a board has: the header of the MQTT convention, see
+ * \ref bitsim_mqtt.
+ */
 struct MessageBase
 {
-    /**
-     * Time stamp from the source that generated the message
-     */
+    /// Counts up by one for each message on the topic
+    std::uint64_t seq{0};
+
+    /// The board's clock when the sensor measured [s]
+    real_t t{0.0};
+
+    /// The moment in UTC: the message's `stamp`, or, without one, when it arrived
     std::chrono::system_clock::time_point source_timestamp;
 
-    /**
-     * The timestamp this message was constructed
-     *
-     */
+    /// When the message arrived
     std::chrono::system_clock::time_point received_timestamp{std::chrono::system_clock::now()};
 
-    /**
-     * Convert the given time point to a Unix timestamp seconds since epoch
-     * @param point
-     * @return
-     */
-    static auto unix_seconds_since_epoch(std::chrono::system_clock::time_point point);
-
-    /**
-     * Convert the given time point to a Unix timestamp milliseconds since epoch
-     * @param point
-     * @return
-     */
-    static auto unix_milliseconds_since_epoch(std::chrono::system_clock::time_point point);
-
-    /**
-     * Convert the given string into a std::chrono::system_clock::time_point
-     * The string is assumed that it represents time in UTC
-     * @param ts
-     * @return
-     */
-    static std::chrono::system_clock::time_point parse_utc_timestamp(const std::string &ts);
+    ///
+    /// @brief Read the header of the message: false, and nothing read, if it has none
+    ///
+    bool read_header(const nlohmann::json &message);
 };
+
 } // namespace sensors
 } // namespace bitsim
 

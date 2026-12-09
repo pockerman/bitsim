@@ -2,6 +2,7 @@
 #define BITSIM_SENSORS_MESSAGES_ODOMETRY_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/sensors/messages/message_base.h"
 
 #include <optional>
@@ -14,14 +15,13 @@ namespace sensors
 
 /**
  * @struct OdometryMessage
- * @brief A pose estimate from a board:
+ * @brief A pose a board works out itself, on `<robot>/<odometry>/data` (\ref bitsim_mqtt):
  *
  * @code
- * {"x": 1.25, "y": -0.40, "yaw": 0.52, "timestamp": "2026-11-18 10:15:02"}
+ * {"seq": 812, "t": 81.234, "x": 1.25, "y": -0.40, "yaw": 0.52}
  * @endcode
  *
- * `x` and `y` in metres and `yaw` in radians are needed. `timestamp`, in UTC, is optional; without
- * it the message counts from when it arrived.
+ * `x` and `y` [m] and `yaw` [rad], in the frame the board started in.
  */
 struct OdometryMessage : MessageBase
 {
@@ -29,9 +29,15 @@ struct OdometryMessage : MessageBase
     real_t y{0.0};   ///< [m]
     real_t yaw{0.0}; ///< [rad]
 
-    /// @return The message, or nothing if the text is not a valid message
-    static std::optional<OdometryMessage> parse(const std::string &msg);
+    /// The message, or none if it is not one
+    static std::optional<OdometryMessage> parse(const nlohmann::json &message);
+    static std::optional<OdometryMessage> parse(const std::string &text);
+    static std::optional<OdometryMessage> parse(const char *text)
+    {
+        return parse(std::string(text));
+    }
 };
+
 } // namespace sensors
 } // namespace bitsim
 

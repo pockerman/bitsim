@@ -44,6 +44,10 @@ namespace runtime
 ///   "infrared-array" and "imu" with the backend "MQTT", and "downward-camera" with the backend
 ///   "MJPEG_HTTP" and the "url" of the camera's stream. Other types can be registered.
 ///
+/// A sensor with the backend "MQTT" is read on `<robot>/<key>/data` (\ref bitsim_mqtt), with the
+/// robot's name and the broker of the robot file's "mqtt" section, `{"robot": "odysseus", "broker":
+/// "tcp://localhost:1883"}`, and the key of the sensor's section.
+///
 /// A sensor with the backend SIMULATION is an error: there is no simulation to read it from.
 ///
 /// Call connect() before running; then sync() steps the motors, which sends the commands to the
