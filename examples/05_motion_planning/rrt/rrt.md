@@ -98,7 +98,7 @@ Each character is 20 cm: `#` a shelf or the wall, `.` a node of the tree, `*` th
 The tree spreads over the whole warehouse before a branch finds the door. Its path is 12.1 m, and
 shortened 10.4 m. That is a little *shorter* than the 10.76 m of A* on the same grid, because the
 tree moves in straight lines at any angle while A* is tied to the grid and its 45° diagonals, the
-same reason \ref bitsim::planning::theta_star_grid "Theta*" beats A* in \ref
+same reason \ref bitsim::planning::theta_star_grid() "Theta*" beats A* in \ref
 bitsim_example_grid_planning.
 
 Every seed grows a different tree and finds a different path: an RRT is quick, and finds *a* path,
