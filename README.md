@@ -56,7 +56,7 @@ Reinforcement learning, its environments included, is in
 | Frames and kinematics | rotations, frames, Denavit–Hartenberg forward and inverse kinematics of planar and spatial arms, differential drive kinematics |
 | Dynamics | differential drive, bicycle and quadrotor models with their Jacobians, a 6-DOF fixed wing aircraft with its landing gear, its trim and its flight modes, a double pendulum |
 | Trajectories and planning | time scaling; paths of straight segments; on occupancy grids breadth-first search, Dijkstra, A* and any-angle Theta*; RRT; a world of box obstacles that both kinds of planner share |
-| Meshes | 2D meshes of quadrilateral elements, with their nodes, neighbours and point location, on which the occupancy grids are built; local refinement and finite elements are planned |
+| Meshes | 2D meshes of quadrilateral elements, with their nodes, neighbours and point location, on which the occupancy grids are built; local refinement and coarsening, kept 2:1 balanced, with hanging nodes and fields carried across; finite elements are planned |
 | Mapping | occupancy grids built from range scans, each cell the probability that it is occupied; landmark maps built with EKF-SLAM, with landmark ids or by data association on the Mahalanobis distance |
 | Sensors | ultrasonic, infrared reflectance, IMU, a 2D lidar, a downward camera, MJPEG camera streams and wheel encoders, each simulated or real over MQTT (the lidar simulated only, for now) |
 | Actuators and boards | DC and BLDC motors, Arduino boards over USB, WiFi and MQTT, RC links |

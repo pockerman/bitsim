@@ -42,3 +42,22 @@ def test_grid_cells_are_the_mesh_cells():
     assert (mesh.n_x, mesh.n_y, mesh.h_x) == (4, 3, 0.5)
     cell = grid.to_cell(2.2, 0.7)
     assert mesh.root_element(cell) == mesh.find_element((2.2, 0.7))
+
+
+def test_refine_and_coarsen():
+    mesh = QuadMesh.rectangle(2, 2, 1.0, 1.0)
+    changes = mesh.refine([0])
+    assert mesh.n_elements == 7
+    assert changes.n_old_elements == 4
+    assert changes.sources[:4] == [[0]] * 4
+    assert mesh.max_level == 1
+    assert mesh.is_balanced()
+    assert mesh.neighbours(4, Side.X_MIN) == [1, 3]
+    assert len(mesh.hanging_nodes) == 2
+    assert tuple(mesh.element(3).cell) == (1, 1)
+
+    changes = mesh.coarsen([0, 1, 2, 3])
+    assert mesh.n_elements == 4
+    assert changes.sources[0] == [0, 1, 2, 3]
+    assert mesh.hanging_nodes == []
+    assert QuadMesh.MAX_LEVEL == 20

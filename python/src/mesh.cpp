@@ -53,7 +53,22 @@ void bind_mesh(py::module_ m)
                       "The ids of its nodes, counter-clockwise from the smallest x and y")
         .def_readonly("root", &QuadElement::root, "The root element it is, or descends from")
         .def_readonly("level", &QuadElement::level,
-                      "How many times its root was split: 0 for a root");
+                      "How many times its root was split: 0 for a root")
+        .def_readonly("cell", &QuadElement::cell,
+                      "Its column and row among the elements of a mesh refined uniformly to its "
+                      "level");
+
+    py::class_<HangingNode>(m, "HangingNode",
+                            "A node in the middle of a side, where two finer elements meet")
+        .def_readonly("node", &HangingNode::node)
+        .def_readonly("ends", &HangingNode::ends, "The nodes at the ends of the side");
+
+    py::class_<ElementMap>(m, "ElementMap",
+                           "How the elements after an adaptation came from those before it")
+        .def_readonly("n_old_elements", &ElementMap::n_old_elements)
+        .def_readonly("sources", &ElementMap::sources,
+                      "For each element after, the elements before it came from: one, or the "
+                      "four joined to make it");
 
     py::class_<QuadMesh>(m, "QuadMesh",
                          "A rectangle cut into quadrilateral elements with axis-aligned sides")
@@ -82,6 +97,16 @@ void bind_mesh(py::module_ m)
                 return id == INVALID_ID ? std::nullopt : std::optional<uint_t>(id);
             },
             py::arg("point"), "The id of the element that contains the point, or None outside")
+        .def("refine", &QuadMesh::refine, py::arg("ids"),
+             "Split each element into four, and more to keep the mesh 2:1 balanced")
+        .def("coarsen", &QuadMesh::coarsen, py::arg("ids"),
+             "Join each four listed elements split from one back into it, where the balance "
+             "allows")
+        .def_property_readonly("hanging_nodes", &QuadMesh::hanging_nodes)
+        .def_property_readonly("max_level", &QuadMesh::max_level)
+        .def("is_balanced", &QuadMesh::is_balanced)
+        .def_property_readonly_static("MAX_LEVEL",
+                                      [](const py::object &) { return QuadMesh::MAX_LEVEL; })
         .def("in_bounds", &QuadMesh::in_bounds, py::arg("root"))
         .def("root_index", &QuadMesh::root_index, py::arg("point"))
         .def("root_centre", &QuadMesh::root_centre, py::arg("root"))
