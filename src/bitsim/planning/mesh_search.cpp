@@ -76,8 +76,8 @@ std::vector<uint_t> trace(const std::unordered_map<uint_t, uint_t> &came_from, u
 }
 } // namespace
 
-MeshPath a_star_mesh(const AdaptiveOccupancyMap &map, const Point &start, const Point &goal,
-                     real_t weight)
+MeshPath a_star_mesh(const AdaptiveOccupancyMap &map, const mesh::Point &start,
+                     const mesh::Point &goal, real_t weight)
 {
     const uint_t s = map.find_element(start);
     const uint_t g = map.find_element(goal);
@@ -100,7 +100,8 @@ MeshPath a_star_mesh(const AdaptiveOccupancyMap &map, const Point &start, const 
     return make_path(map, start, goal, result.path, result.n_expanded);
 }
 
-MeshPath bfs_mesh(const AdaptiveOccupancyMap &map, const Point &start, const Point &goal)
+MeshPath bfs_mesh(const AdaptiveOccupancyMap &map, const mesh::Point &start,
+                  const mesh::Point &goal)
 {
     const uint_t s = map.find_element(start);
     const uint_t g = map.find_element(goal);
@@ -135,7 +136,8 @@ MeshPath bfs_mesh(const AdaptiveOccupancyMap &map, const Point &start, const Poi
     return path;
 }
 
-MeshPath theta_star_mesh(const AdaptiveOccupancyMap &map, const Point &start, const Point &goal)
+MeshPath theta_star_mesh(const AdaptiveOccupancyMap &map, const mesh::Point &start,
+                         const mesh::Point &goal)
 {
     const uint_t s = map.find_element(start);
     const uint_t g = map.find_element(goal);
