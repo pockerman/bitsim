@@ -1,0 +1,62 @@
+#include "bitsim/sensors/backends/gps_backend_base.h"
+
+#include "bitsim/sensors/backends/sim_gps_backend.h"
+
+#include <fstream>
+#include <stdexcept>
+
+namespace bitsim
+{
+namespace sensors
+{
+
+std::vector<real_t> GPSFix::values() const
+{
+    return {valid ? 1.0 : 0.0, position.latitude, position.longitude, position.altitude,
+            velocity[0],       velocity[1],       velocity[2]};
+}
+
+GPSFix GPSFix::from_values(const std::vector<real_t> &values, real_t time)
+{
+    if (values.size() != 7)
+    {
+        throw std::invalid_argument("GPSFix: a fix is seven values");
+    }
+    GPSFix fix;
+    fix.valid = values[0] > 0.5;
+    fix.time = time;
+    fix.position = {values[1], values[2], values[3]};
+    fix.velocity = {values[4], values[5], values[6]};
+    return fix;
+}
+
+namespace backends
+{
+
+GPSBackendBase::GPSBackendBase(const std::string &backend_type) : SensorBackendBase(backend_type)
+{
+    set_n_read_values(7);
+}
+
+std::shared_ptr<GPSBackendBase> GPSBackendBase::create(const std::string &backend_type)
+{
+    if (backend_type == SIM_GPSBackend::BACKEND_TYPE)
+    {
+        return std::make_shared<SIM_GPSBackend>();
+    }
+    throw std::runtime_error("Unknown GPS backend type: " + backend_type);
+}
+
+void GPSBackendBase::load_from_json(const std::string &filename)
+{
+    std::ifstream file(filename);
+    if (!file)
+    {
+        throw std::runtime_error("Could not open the sensor file " + filename);
+    }
+    load(nlohmann::json::parse(file));
+}
+
+} // namespace backends
+} // namespace sensors
+} // namespace bitsim

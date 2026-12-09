@@ -1,7 +1,9 @@
-// bitsim.sensors: simulated sensors. For now the magnetometer
+// bitsim.sensors: simulated sensors: a magnetometer and a GPS receiver
 #include "common.h"
 
+#include "bitsim/sensors/backends/sim_gps_backend.h"
 #include "bitsim/sensors/backends/sim_magnetometer_backend.h"
+#include "bitsim/sensors/gps_sensor.h"
 #include "bitsim/sensors/magnetometer_sensor.h"
 
 #include <pybind11/eigen.h>
@@ -64,6 +66,62 @@ void bind_sensors(py::module_ m)
         .def_property_readonly("field", &MagnetometerSensor::field, "At the last read [uT]")
         .def_property_readonly("name", &MagnetometerSensor::sensor_name)
         .def_property_readonly("sensor_units", &MagnetometerSensor::sensor_units);
+
+    using backends::GPSBackendBase;
+    using backends::SIM_GPSBackend;
+    py::class_<GPSFix>(m, "GPSFix", "A fix of a GPS receiver")
+        .def(py::init<>())
+        .def_readwrite("valid", &GPSFix::valid)
+        .def_readwrite("time", &GPSFix::time, "When it was measured [s]")
+        .def_readwrite("position", &GPSFix::position, "A bitsim.geometry.Geodetic")
+        .def_readwrite("velocity", &GPSFix::velocity, "East, north and up [m/s]")
+        .def("values", &GPSFix::values)
+        .def_static("from_values", &GPSFix::from_values, py::arg("values"), py::arg("time") = 0.0);
+
+    py::class_<GPSBackendBase, std::shared_ptr<GPSBackendBase>>(m, "GPSBackendBase")
+        .def("read_values", &GPSBackendBase::read_values)
+        .def_property_readonly("fix", &GPSBackendBase::fix)
+        .def_property("sampling_period", &GPSBackendBase::sampling_period,
+                      &GPSBackendBase::set_sampling_period)
+        .def_property_readonly("sensor_units", &GPSBackendBase::sensor_units);
+
+    py::class_<SIM_GPSBackend, GPSBackendBase, std::shared_ptr<SIM_GPSBackend>> gps(
+        m, "SIM_GPSBackend",
+        "A simulated GPS receiver: fixes at its update rate, late by its latency, off by a slow "
+        "drift and noise. Give it the truth every step with update()");
+    py::class_<SIM_GPSBackend::Errors>(gps, "Errors")
+        .def(py::init<>())
+        .def_readwrite("horizontal_noise", &SIM_GPSBackend::Errors::horizontal_noise, "[m]")
+        .def_readwrite("vertical_noise", &SIM_GPSBackend::Errors::vertical_noise, "[m]")
+        .def_readwrite("horizontal_drift", &SIM_GPSBackend::Errors::horizontal_drift, "[m]")
+        .def_readwrite("vertical_drift", &SIM_GPSBackend::Errors::vertical_drift, "[m]")
+        .def_readwrite("drift_time", &SIM_GPSBackend::Errors::drift_time, "[s]")
+        .def_readwrite("velocity_noise", &SIM_GPSBackend::Errors::velocity_noise, "[m/s]")
+        .def_readwrite("latency", &SIM_GPSBackend::Errors::latency, "[s]")
+        .def_readwrite("seed", &SIM_GPSBackend::Errors::seed);
+    gps.def(py::init<const geometry::Geodetic &, real_t>(),
+            py::arg("origin") = geometry::Geodetic{51.4779, -0.0015, 45.0},
+            py::arg("update_rate") = 5.0)
+        .def_property_readonly("plane", &SIM_GPSBackend::plane)
+        .def_property_readonly("update_rate", &SIM_GPSBackend::update_rate)
+        .def_property("errors", &SIM_GPSBackend::errors, &SIM_GPSBackend::set_errors)
+        .def_property("outage", &SIM_GPSBackend::is_in_outage, &SIM_GPSBackend::set_outage)
+        .def("update", &SIM_GPSBackend::update, py::arg("time"), py::arg("position"),
+             py::arg("velocity"), "The truth: east, north and up [m], and the velocity [m/s]")
+        .def("fix_position", &SIM_GPSBackend::fix_position,
+             "The last fix east, north and up from the origin [m]")
+        .def_property_readonly("drift", &SIM_GPSBackend::drift);
+
+    py::class_<GPSSensor, std::shared_ptr<GPSSensor>>(m, "GPSSensor",
+                                                      "A GPS receiver, with a "
+                                                      "backend")
+        .def(py::init<std::shared_ptr<GPSBackendBase>, const std::string &>(), py::arg("backend"),
+             py::arg("name") = "gps")
+        .def("init", &GPSSensor::init)
+        .def("read_values", &GPSSensor::read_values)
+        .def_property_readonly("fix", &GPSSensor::fix)
+        .def_property_readonly("name", &GPSSensor::sensor_name)
+        .def_property_readonly("sensor_units", &GPSSensor::sensor_units);
 }
 
 } // namespace bitsim::python

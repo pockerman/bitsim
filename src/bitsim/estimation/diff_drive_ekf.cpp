@@ -232,6 +232,18 @@ class RangeObservation : public NumericalObservation<RangeObservation>
     const DiffDriveMap &map_;
     const DiffDriveEKF::RangeSensor &sensor_;
 };
+// A fix of the position itself, such as a GPS receiver's in the map's east and north
+class PositionObservation : public NumericalObservation<PositionObservation>
+{
+  public:
+    DynVec<real_t> h(const DynVec<real_t> &x) const
+    {
+        DynVec<real_t> z(2);
+        z[0] = x[0];
+        z[1] = x[1];
+        return z;
+    }
+};
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -275,6 +287,18 @@ EKFUpdateResult DiffDriveEKF::update_line(const std::vector<std::array<real_t, 2
     const auto n = static_cast<index_t>(points.size());
     const DynMat<real_t> R = DynMat<real_t>::Identity(n, n) * sigma * sigma;
     const auto result = ekf_.update(model, DynVec<real_t>::Zero(n), R, p_.gate * n);
+    wrap_heading_();
+    return result;
+}
+
+EKFUpdateResult DiffDriveEKF::update_position(real_t x, real_t y, real_t sigma)
+{
+    const PositionObservation model;
+    DynVec<real_t> z(2);
+    z[0] = x;
+    z[1] = y;
+    const DynMat<real_t> R = DynMat<real_t>::Identity(2, 2) * sigma * sigma;
+    const auto result = ekf_.update(model, z, R, p_.gate * 2.0); // per measured value
     wrap_heading_();
     return result;
 }
