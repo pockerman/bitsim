@@ -220,5 +220,45 @@ void QuadrotorDynamics::translational_dynamics(const RealVec &motor_w)
     this->set_state_property("w", v[2]);
 }
 
+QuadrotorLinearModel quadrotor_hover_model(const QuadrotorDynamicsConfig &config, real_t yaw)
+{
+    using namespace quadrotor;
+    const real_t g = config.use_gravity ? bitsim::consts::maths::G : 0.0;
+    const real_t m = config.mass;
+    const real_t c = config.drag;
+
+    QuadrotorLinearModel model{RealMat::Zero(12, 12), RealMat::Zero(12, 4)};
+    auto &A = model.A;
+    auto &B = model.B;
+
+    // the position moves with the velocity in the body's axes, turned by the yaw into the world
+    const real_t cy = std::cos(yaw);
+    const real_t sy = std::sin(yaw);
+    A(X, U) = cy;
+    A(X, V) = -sy;
+    A(Y, U) = sy;
+    A(Y, V) = cy;
+    A(Z, W) = 1.0;
+
+    // tilted, the weight pulls along the body's axes: back when the nose is up, right when rolled
+    // right; the drag slows the velocity
+    A(U, THETA) = -g;
+    A(V, PHI) = g;
+    A(U, U) = -c / m;
+    A(V, V) = -c / m;
+    A(W, W) = -c / m;
+    // the thrust pushes along -z, up
+    B(W, THRUST) = -1.0 / m;
+
+    B(P, TAU_PHI) = 1.0 / config.Jx;
+    B(Q, TAU_THETA) = 1.0 / config.Jy;
+    B(R, TAU_PSI) = 1.0 / config.Jz;
+
+    A(PHI, P) = 1.0;
+    A(THETA, Q) = 1.0;
+    A(PSI, R) = 1.0;
+    return model;
+}
+
 } // namespace dynamics
 } // namespace bitsim

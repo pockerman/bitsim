@@ -6,6 +6,7 @@
 #include "bitsim/dynamics/diff_drive_dynamics.h"
 #include "bitsim/dynamics/fixed_wing_dynamics.h"
 #include "bitsim/dynamics/fixed_wing_trim.h"
+#include "bitsim/dynamics/planar_quadrotor_dynamics.h"
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 
 namespace bitsim::python
@@ -103,8 +104,10 @@ void bind_quadrotor(py::module_ &m)
 
     py::class_<QuadrotorDynamics>(
         m, "QuadrotorDynamics",
-        "Rigid-body quadrotor in the '+' configuration, z up. The state is x, y, z (world), u, v, "
-        "w (body velocity), p, q, r (body rates), phi, theta, psi (Z-Y-X Euler angles)")
+        "Rigid-body quadrotor, PLUS or X layout, in NED with the body FRD: z points down. The "
+        "state "
+        "is x, y, z (world), u, v, w (body velocity), p, q, r (body rates), phi, theta, psi (Z-Y-X "
+        "Euler angles)")
         .def(py::init(
                  [](const QuadrotorDynamicsConfig &config, const py::object &state)
                  {
@@ -142,6 +145,17 @@ void bind_quadrotor(py::module_ &m)
         .def_property_readonly("phi", &QuadrotorDynamics::phi)
         .def_property_readonly("theta", &QuadrotorDynamics::theta)
         .def_property_readonly("psi", &QuadrotorDynamics::psi);
+
+    py::class_<QuadrotorLinearModel>(
+        m, "QuadrotorLinearModel",
+        "dx/dt = A x + B u for the deviations from hover; A is 12 x 12 "
+        "and B 12 x 4")
+        .def_readonly("A", &QuadrotorLinearModel::A)
+        .def_readonly("B", &QuadrotorLinearModel::B);
+    m.def("quadrotor_hover_model", &quadrotor_hover_model, py::arg("config"), py::arg("yaw") = 0.0,
+          "The quadrotor linearised about hover facing yaw [rad], in closed form. The state is in "
+          "the order of QuadrotorDynamics.state_names, the input is the thrust [N] and the torques "
+          "about x, y, z [N m]");
 }
 
 void bind_fixed_wing(py::module_ &m)
@@ -406,6 +420,44 @@ void bind_cart_pole(py::module_ &m)
         .def_property_readonly("time", &CartPoleDynamics::time);
 }
 
+void bind_planar_quadrotor(py::module_ &m)
+{
+    py::class_<PlanarQuadrotorLinearModel>(m, "PlanarQuadrotorLinearModel",
+                                           "dx/dt = A x + B u for the deviations from hover")
+        .def_readonly("A", &PlanarQuadrotorLinearModel::A)
+        .def_readonly("B", &PlanarQuadrotorLinearModel::B);
+
+    py::class_<PlanarQuadrotorDynamics>(
+        m, "PlanarQuadrotorDynamics",
+        "A quadrotor in the vertical plane east and down. The state is y, z, phi, y_dot, z_dot, "
+        "phi_dot (NED, z down, in the world); the input is the thrust [N] and the roll torque "
+        "[N m]. It uses the mass, Jx, the drag and use_gravity of the QuadrotorDynamicsConfig")
+        .def(py::init<const QuadrotorDynamicsConfig &, const PlanarQuadrotorState &>(),
+             py::arg("config"), py::arg("state") = PlanarQuadrotorState::Zero().eval())
+        .def("step", &PlanarQuadrotorDynamics::step, py::arg("input"), py::arg("dt"),
+             "Advance by dt [s] with the input held, by fourth order Runge-Kutta")
+        .def("derivative", &PlanarQuadrotorDynamics::derivative, py::arg("state"), py::arg("input"))
+        .def("hover_input", &PlanarQuadrotorDynamics::hover_input,
+             "The thrust that carries the weight, and no torque")
+        .def("hover_model", &PlanarQuadrotorDynamics::hover_model,
+             "The model linearised about hover, in closed form")
+        .def_property(
+            "state",
+            [](const PlanarQuadrotorDynamics &self) { return PlanarQuadrotorState(self.state()); },
+            [](PlanarQuadrotorDynamics &self, const PlanarQuadrotorState &x) { self.state() = x; })
+        .def_property_readonly("config", &PlanarQuadrotorDynamics::config)
+        .def_property_readonly("time", &PlanarQuadrotorDynamics::time);
+
+    m.def(
+        "to_quadrotor_state",
+        [](const PlanarQuadrotorState &x) { return to_dict(to_quadrotor_state(x)); },
+        py::arg("state"),
+        "The state of QuadrotorDynamics, as a dict, for a planar state: no pitch, yaw or motion "
+        "north");
+    m.def("to_planar_state", &to_planar_state, py::arg("quadrotor"),
+          "The planar state of a QuadrotorDynamics: y, z, phi and their rates, in the world");
+}
+
 void bind_ground_vehicles(py::module_ &m)
 {
     py::class_<DiffDriveDynamics> dd(
@@ -507,6 +559,7 @@ void bind_dynamics(py::module_ m)
     bind_quadrotor(m);
     bind_fixed_wing(m);
     bind_cart_pole(m);
+    bind_planar_quadrotor(m);
     bind_ground_vehicles(m);
 }
 

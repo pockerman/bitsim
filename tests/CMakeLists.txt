@@ -10,6 +10,7 @@ ENDFUNCTION()
 
 # Tests that run on their own
 BITSIM_ADD_TEST(test_quadrotor_dynamics)
+BITSIM_ADD_TEST(test_planar_quadrotor_dynamics)
 BITSIM_ADD_TEST(test_quadrotor_flight_controller)
 BITSIM_ADD_TEST(test_dc_motor)
 BITSIM_ADD_TEST(test_diff_drive_odometry)

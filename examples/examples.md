@@ -98,6 +98,7 @@ robot and, on a Raspberry Pi, the real one.
 - \ref bitsim_example_fixed_wing_flight
 - \ref bitsim_example_cart_pole_lqr_mpc
 - \ref bitsim_example_quadrotor_lqr
+- \ref bitsim_example_planar_quadrotor
 - \ref bitsim_example_diff_drive_mpc
 - \ref bitsim_example_fixed_wing_lqr_mpc
 

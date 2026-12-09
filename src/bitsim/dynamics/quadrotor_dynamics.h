@@ -348,6 +348,71 @@ inline RealColVec3d QuadrotorDynamics::get_euler_angles_from_state_() const
     return v;
 }
 
+///
+/// \brief Where each value is in the state vector of quadrotor_hover_model(), and in its input
+///
+namespace quadrotor
+{
+constexpr int X = 0;
+constexpr int Y = 1;
+constexpr int Z = 2;
+constexpr int U = 3;
+constexpr int V = 4;
+constexpr int W = 5;
+constexpr int P = 6;
+constexpr int Q = 7;
+constexpr int R = 8;
+constexpr int PHI = 9;
+constexpr int THETA = 10;
+constexpr int PSI = 11;
+
+constexpr int THRUST = 0;
+constexpr int TAU_PHI = 1;
+constexpr int TAU_THETA = 2;
+constexpr int TAU_PSI = 3;
+
+/// \brief The names of the values of the state, in the order of the state vector
+inline constexpr const char *STATE_NAMES[12] = {"x", "y", "z", "u",   "v",     "w",
+                                                "p", "q", "r", "phi", "theta", "psi"};
+} // namespace quadrotor
+
+///
+/// \brief The quadrotor linearised about hover: \f$\dot x \approx A x + B u\f$, for the deviations
+/// from hover. A is 12 x 12 and B is 12 x 4, in the order of the namespace quadrotor
+///
+struct QuadrotorLinearModel
+{
+    RealMat A;
+    RealMat B;
+};
+
+///
+/// \brief QuadrotorDynamics linearised about hover, in closed form.
+///
+/// Hover is level, still, anywhere, facing \p yaw, with the thrust carrying the weight. The
+/// input is the total thrust and the torques about the body's axes, u = [T, tau_phi, tau_theta,
+/// tau_psi], which quadrotor_mixer() turns into the rotor speeds of either layout. For the
+/// deviations from hover, with \f$c\f$ the drag and \f$R_\psi\f$ the turn by the yaw,
+///
+/// \f[
+/// \dot p = R_\psi v_b, \quad
+/// \dot u = -g \theta - \tfrac{c}{m} u, \quad
+/// \dot v = g \phi - \tfrac{c}{m} v, \quad
+/// \dot w = -\tfrac{1}{m} T - \tfrac{c}{m} w,
+/// \f]
+/// \f[
+/// \dot p_\omega = \tau_\phi / J_x, \quad \dot q = \tau_\theta / J_y, \quad
+/// \dot r = \tau_\psi / J_z, \quad
+/// \dot\phi = p_\omega, \quad \dot\theta = q, \quad \dot\psi = r .
+/// \f]
+///
+/// Pitching nose up, \f$\theta > 0\f$, tilts the thrust back, south; rolling right, east. The
+/// rest of the model, the turn of the body under its velocity, the gyroscopic terms and how the
+/// Euler angles follow the rates, is of second order at hover and drops out. Without gravity,
+/// hover is with no thrust. control::discretise() turns the model into one of a control period.
+///
+QuadrotorLinearModel quadrotor_hover_model(const QuadrotorDynamicsConfig &config, real_t yaw = 0.0);
+
 } // namespace bitsim::dynamics
 
 #endif // BITSIM_DYNAMICS_QUADROTOR_DYNAMICS_H
