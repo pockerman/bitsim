@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.9.0](https://github.com/pockerman/bitsim/compare/v9.8.0...v9.9.0) (2026-12-09)
+
+
+### Features
+
+* **actuators:** a hobby servo, with a model of its speed, torque and current ([#340](https://github.com/pockerman/bitsim/issues/340)) ([2649cb1](https://github.com/pockerman/bitsim/commit/2649cb1f412b90daf350186258acb2768c3b7244))
+
 ## [9.8.0](https://github.com/pockerman/bitsim/compare/v9.7.3...v9.8.0) (2026-12-09)
 
 
