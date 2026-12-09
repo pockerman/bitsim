@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.4.0](https://github.com/pockerman/bitsim/compare/v9.3.0...v9.4.0) (2026-12-09)
+
+
+### Features
+
+* **planning:** plan on an adaptive mesh refined only near the obstacles ([#320](https://github.com/pockerman/bitsim/issues/320)) ([4b26ac1](https://github.com/pockerman/bitsim/commit/4b26ac17205f221a4ced1c165fe652dd98f4e664))
+
 ## [9.3.0](https://github.com/pockerman/bitsim/compare/v9.2.1...v9.3.0) (2026-12-09)
 
 
