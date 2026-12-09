@@ -1,5 +1,19 @@
 # Changelog
 
+## [9.9.0](https://github.com/pockerman/bitsim/compare/v9.8.0...v9.9.0) (2026-12-09)
+
+
+### Features
+
+* **actuators:** a hobby servo, with a model of its speed, torque and current ([#340](https://github.com/pockerman/bitsim/issues/340)) ([2649cb1](https://github.com/pockerman/bitsim/commit/2649cb1f412b90daf350186258acb2768c3b7244))
+
+## [9.8.0](https://github.com/pockerman/bitsim/compare/v9.7.3...v9.8.0) (2026-12-09)
+
+
+### Features
+
+* **actuators:** a battery pack and an H-bridge driver for the DC motors ([#338](https://github.com/pockerman/bitsim/issues/338)) ([567ef69](https://github.com/pockerman/bitsim/commit/567ef69d3443e399d1248675738d13753d39b6bf))
+
 ## [9.7.3](https://github.com/pockerman/bitsim/compare/v9.7.2...v9.7.3) (2026-12-09)
 
 

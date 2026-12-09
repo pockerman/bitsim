@@ -1,5 +1,5 @@
 // bitsim.actuators: a simulated DC gear motor with its speed controller, the battery and the
-// driver it can run on, and a BLDC motor
+// driver it can run on, a servo, and a BLDC motor
 #include "common.h"
 
 #include "bitsim/actuators/backends/sim_dc_motor_backend.h"
@@ -7,6 +7,7 @@
 #include "bitsim/actuators/bldc_motor.h"
 #include "bitsim/actuators/dc_motor.h"
 #include "bitsim/actuators/h_bridge.h"
+#include "bitsim/actuators/servo.h"
 
 #include <memory>
 #include <stdexcept>
@@ -154,6 +155,75 @@ void bind_actuators(py::module_ m)
         .def_property_readonly("encoder_angle", &DCMotor::encoder_angle)
         .def_property_readonly("torque", &DCMotor::torque)
         .def_property_readonly("name", &DCMotor::name);
+
+    using backends::ServoParameters;
+    py::class_<ServoParameters>(m, "ServoParameters",
+                                "A hobby servo: by default a standard servo, such as an MG996R")
+        .def(py::init<>())
+        .def_static("standard", &ServoParameters::standard)
+        .def_static("micro", &ServoParameters::micro, "A micro servo, such as an SG90")
+        .def_readwrite("min_angle", &ServoParameters::min_angle, "[rad]")
+        .def_readwrite("max_angle", &ServoParameters::max_angle, "[rad]")
+        .def_readwrite("min_pulse", &ServoParameters::min_pulse, "[us]")
+        .def_readwrite("max_pulse", &ServoParameters::max_pulse, "[us]")
+        .def_readwrite("pulse_resolution", &ServoParameters::pulse_resolution, "[us]")
+        .def_readwrite("deadband", &ServoParameters::deadband, "[us]")
+        .def_readwrite("nominal_voltage", &ServoParameters::nominal_voltage, "[V]")
+        .def_readwrite("max_speed", &ServoParameters::max_speed, "[rad/s]")
+        .def_readwrite("stall_torque", &ServoParameters::stall_torque, "[N m]")
+        .def_readwrite("friction_torque", &ServoParameters::friction_torque, "[N m]")
+        .def_readwrite("gain", &ServoParameters::gain, "[1/s]")
+        .def_readwrite("idle_current", &ServoParameters::idle_current, "[A]")
+        .def_readwrite("stall_current", &ServoParameters::stall_current, "[A]")
+        .def("pulse_to_angle", &ServoParameters::pulse_to_angle, py::arg("pulse"))
+        .def("angle_to_pulse", &ServoParameters::angle_to_pulse, py::arg("angle"))
+        .def_property_readonly("deadband_angle", &ServoParameters::deadband_angle);
+
+    // what only the model of a servo knows
+    const auto servo_model = [](const Servo &servo)
+    {
+        auto backend = std::dynamic_pointer_cast<backends::SIM_ServoBackend>(servo.backend_ptr());
+        if (!backend)
+        {
+            throw std::logic_error("the servo is not simulated");
+        }
+        return backend;
+    };
+    py::class_<Servo, std::shared_ptr<Servo>>(m, "Servo",
+                                              "A simulated hobby servo: command an angle, step "
+                                              "the time, read where the shaft is")
+        .def(py::init(
+                 [](const ServoParameters &parameters, const std::string &name,
+                    std::shared_ptr<Battery> battery)
+                 {
+                     return battery ? Servo::create_simulated(parameters, battery, name)
+                                    : Servo::create_simulated(parameters, name);
+                 }),
+             py::arg("parameters") = ServoParameters(), py::arg("name") = "servo",
+             py::arg("battery") = nullptr,
+             "With a battery, the servo draws from it, as fast and as strong as its voltage lets "
+             "it; without one, it has an ideal supply at its nominal voltage")
+        .def("set_angle", &Servo::set_angle, py::arg("angle"), "Command the angle [rad]")
+        .def("step", &Servo::step, py::arg("dt"))
+        .def_property_readonly("angle", &Servo::angle, "[rad]")
+        .def_property_readonly("speed", &Servo::speed, "[rad/s]")
+        .def_property_readonly("name", &Servo::name)
+        .def_property_readonly(
+            "target_angle",
+            [servo_model](const Servo &s) { return servo_model(s)->target_angle(); },
+            "The commanded angle after the pulse width quantised it [rad]")
+        .def_property(
+            "load_torque", [servo_model](const Servo &s) { return servo_model(s)->load_torque(); },
+            [servo_model](const Servo &s, real_t torque)
+            { servo_model(s)->set_load_torque(torque); },
+            "The torque the load applies to the shaft, positive in the direction of positive angle "
+            "[N m]")
+        .def_property_readonly(
+            "torque", [servo_model](const Servo &s) { return servo_model(s)->torque(); }, "[N m]")
+        .def_property_readonly(
+            "current", [servo_model](const Servo &s) { return servo_model(s)->current(); }, "[A]")
+        .def_property_readonly("battery",
+                               [servo_model](const Servo &s) { return servo_model(s)->battery(); });
 
     py::class_<BLDCMotorParameters>(m, "BLDCMotorParameters")
         .def(py::init<>())
