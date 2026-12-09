@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.6.0](https://github.com/pockerman/bitsim/compare/v9.5.0...v9.6.0) (2026-12-09)
+
+
+### Features
+
+* **fem:** build the finite elements only with ENABLE_FEM ([#326](https://github.com/pockerman/bitsim/issues/326)) ([e7ef912](https://github.com/pockerman/bitsim/commit/e7ef91254a724e3c58d1768f1065c70dc2460e9d))
+
+
+### Documentation
+
+* match the mesh search definitions to their declarations ([#325](https://github.com/pockerman/bitsim/issues/325)) ([e25efb7](https://github.com/pockerman/bitsim/commit/e25efb7ec5f581a8e60d270aa672d85257dcb40d))
+
 ## [9.5.0](https://github.com/pockerman/bitsim/compare/v9.4.0...v9.5.0) (2026-12-09)
 
 
