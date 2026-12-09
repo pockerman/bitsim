@@ -36,6 +36,18 @@ The robot then rolls down \f$-\nabla\phi\f$ in steps of a quarter of the element
 near obstacles and long across open floor. Every step is checked to stay in free elements, and
 where the step downhill would leave them, the robot slides along the wall in the way.
 
+## Out of the cup
+
+The cup of \ref bitsim_example_potential_field, its mouth facing the start. The potential field
+(purple) rolls into the cup and stops in its local minimum (×). The harmonic potential, shaded from
+dark at the start to light at the goal with an isoline every 0.1, has no such minimum: its path
+(red) runs downhill over the cup to the goal.
+
+![The potential field trapped in the cup, the harmonic potential round it](harmonic_potential_cup.gif)
+
+The GIF is made by `make_gif.py`, next to this page, with bitsim's Python package and Pillow:
+`python make_gif.py`.
+
 ## Running the example
 
 @code{.sh}
@@ -49,31 +61,31 @@ where the step downhill would leave them, the robot slides along the wall in the
   insulated obstacles, 1 at the start, 0 at the goal, on a mesh of 556 elements
   reached in 135 steps, 11.12 m
 
-  |                                        |
-  | 888887777777777    333333     00000000 |
-  | 888888777777777    333333     000000G0 |
-  | 888888777777777    333333     00000*00 |
-  | 88888     77776    333333     0000**00 |
-  | 88888     77666    333333     0000*000 |
-  | 88888     77666    333333     0000*000 |
-  | 88888     66666    333333     0000*000 |
-  | 88888     766********3333     111**000 |
-  | 88888     77**6    33*333     111*1111 |
-  | 88888     77*66    333*33     111*1111 |
-  | 88888     7*777    333**22222111**1111 |
-  | 88888     7*777    3333***2221***11111 |
-  | 88888     7*777    333222******1111111 |
-  | 99999     7*777    2222          11111 |
-  | 99999     7*777    2222          11111 |
-  | 99999     7*777    2222          11111 |
-  | 99999     7*777    2222          11111 |
-  | 99999     7*777    2222          11111 |
-  | 99999     7*777    2222222222211111111 |
-  | 999***    **777    2222222222221111111 |
-  | 99**9******8877    2222222222221111111 |
-  | 9S9999888888887    2222222222221111111 |
-  | 999999888888888    2222222222221111111 |
-  |                                        |
+  |                 ##                     |
+  | 888887777777777 ## 333333     00000000 |
+  | 888888777777777 ## 333333 ### 000000G0 |
+  | 888888777777777 ## 333333 ### 00000*00 |
+  | 88888     77776 ## 333333 ### 0000**00 |
+  | 88888 ### 77666 ## 333333 ### 0000*000 |
+  | 88888 ### 77666    333333 ### 0000*000 |
+  | 88888 ### 66666    333333 ### 0000*000 |
+  | 88888 ### 766********3333 ### 111**000 |
+  | 88888 ### 77**6    33*333 ### 111*1111 |
+  | 88888 ### 77*66 ## 333*33     111*1111 |
+  | 88888 ### 7*777 ## 333**22222111**1111 |
+  | 88888 ### 7*777 ## 3333***2221***11111 |
+  | 88888 ### 7*777 ## 333222******1111111 |
+  | 99999 ### 7*777 ## 2222          11111 |
+  | 99999 ### 7*777 ## 2222 ######## 11111 |
+  | 99999 ### 7*777 ## 2222 ######## 11111 |
+  | 99999 ### 7*777 ## 2222 ######## 11111 |
+  | 99999 ### 7*777 ## 2222          11111 |
+  | 99999 ### 7*777 ## 2222222222211111111 |
+  | 999***    **777 ## 2222222222221111111 |
+  | 99**9******8877 ## 2222222222221111111 |
+  | 9S9999888888887 ## 2222222222221111111 |
+  | 999999888888888 ## 2222222222221111111 |
+  |                 ##                     |
 
 2. The three worlds of the potential_field example
   world      planner                 result          path [m]  steps
@@ -99,21 +111,21 @@ where the step downhill would leave them, the robot slides along the wall in the
   | 88888887777766655443322211111100000000 |
   | 888888877777************11111100000000 |
   | 888888887777*         1**1111100000000 |
-  | 888888887777*         11**111000000000 |
-  | 888888888777*         111**11000000000 |
-  | 888888888887*         1111*****0000000 |
-  | 888888888888**8888    11111110***00000 |
-  | 9888888888888*8888    1111110000***000 |
-  | 999888888888**8888    111111000000*000 |
-  | 999**********88888    111111100000**00 |
-  | 99S*88888888888888    1111111000000G00 |
-  | 999888888888888888    1111111000000000 |
-  | 999888888888888888    1111111000000000 |
-  | 988888888888888888    1111111100000000 |
-  | 888888888888888888    1111111100000000 |
-  | 8888888888877         1111111110000000 |
-  | 8888888887777         1111111111000000 |
-  | 8888888877777         1111111111100000 |
+  | 888888887777* ####### 11**111000000000 |
+  | 888888888777* ####### 111**11000000000 |
+  | 888888888887*      ## 1111*****0000000 |
+  | 888888888888**8888 ## 11111110***00000 |
+  | 9888888888888*8888 ## 1111110000***000 |
+  | 999888888888**8888 ## 111111000000*000 |
+  | 999**********88888 ## 111111100000**00 |
+  | 99S*88888888888888 ## 1111111000000G00 |
+  | 999888888888888888 ## 1111111000000000 |
+  | 999888888888888888 ## 1111111000000000 |
+  | 988888888888888888 ## 1111111100000000 |
+  | 888888888888888888 ## 1111111100000000 |
+  | 8888888888877      ## 1111111110000000 |
+  | 8888888887777 ####### 1111111111000000 |
+  | 8888888877777 ####### 1111111111100000 |
   | 8888888877777         2111111111110000 |
   | 88888887777776655443322211111111110000 |
   | 88888887777766655443322221111111111000 |
@@ -129,9 +141,10 @@ where the step downhill would leave them, the robot slides along the wall in the
   insulated, it falls steadily: 0.695 before the door, 0.348 after it
 @endcode
 
-The maps show the potential in tenths, from 9 near the start to 0 at the goal, with the path in
-`*`. In the warehouse the insulated potential falls through the door, where the current
-concentrates, and the robot follows it from the start to the goal.
+The maps show the potential in tenths, from 9 near the start to 0 at the goal, the obstacles in `#`,
+with a blank margin round them where the robot's centre cannot go, and the path in `*`. In the
+warehouse the insulated potential falls through the door, where the current concentrates, and the
+robot follows it from the start to the goal.
 
 The table compares the planners. On the open room all of them reach the goal; the harmonic paths
 are a little longer than the potential field's, as they follow the flow round the boxes rather than

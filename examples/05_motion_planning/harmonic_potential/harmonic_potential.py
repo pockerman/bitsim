@@ -49,7 +49,7 @@ def draw(world, adaptive, potential, path):
     for r in range(rows):
         for c in range(cols):
             p = ((c + 0.5) * size, (r + 0.5) * size)
-            if not world.is_free(p, 0.0):
+            if not world.is_free(p, 1.0e-9):  # inside a box: no radius at all is free everywhere
                 picture[r][c] = "#"
             elif adaptive.is_free(p):
                 picture[r][c] = str(min(9, int(potential.value(p) * 10.0)))
