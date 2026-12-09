@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.7.3](https://github.com/pockerman/bitsim/compare/v9.7.2...v9.7.3) (2026-12-09)
+
+
+### Documentation
+
+* animate the harmonic potential getting out of the cup ([#336](https://github.com/pockerman/bitsim/issues/336)) ([0551cab](https://github.com/pockerman/bitsim/commit/0551cabd7d79fe12850b629ba61511429669cce0))
+
 ## [9.7.2](https://github.com/pockerman/bitsim/compare/v9.7.1...v9.7.2) (2026-12-09)
 
 
