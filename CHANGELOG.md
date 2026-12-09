@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.10.0](https://github.com/pockerman/bitsim/compare/v9.9.0...v9.10.0) (2026-12-09)
+
+
+### Features
+
+* **sensors:** a simulated magnetometer, its calibration, and the heading from it ([#342](https://github.com/pockerman/bitsim/issues/342)) ([ae92f67](https://github.com/pockerman/bitsim/commit/ae92f67f310709a5a96bf6f719cf62687f69b49f))
+
 ## [9.9.0](https://github.com/pockerman/bitsim/compare/v9.8.0...v9.9.0) (2026-12-09)
 
 
