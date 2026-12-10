@@ -1,5 +1,16 @@
 # Changelog
 
+## [11.0.0](https://github.com/pockerman/bitsim/compare/v10.0.1...v11.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **boards:** the DC motor board speaks the MQTT convention ([#355](https://github.com/pockerman/bitsim/issues/355))
+
+### Features
+
+* **boards:** the DC motor board speaks the MQTT convention ([#355](https://github.com/pockerman/bitsim/issues/355)) ([457dcfa](https://github.com/pockerman/bitsim/commit/457dcfa80e355620c86b0af300767a34d2052b6e))
+
 ## [10.0.1](https://github.com/pockerman/bitsim/compare/v10.0.0...v10.0.1) (2026-12-10)
 
 
