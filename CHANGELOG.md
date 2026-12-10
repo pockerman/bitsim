@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.2.0](https://github.com/pockerman/bitsim/compare/v11.1.0...v11.2.0) (2026-12-10)
+
+
+### Features
+
+* a battery monitor sensor, and MQTT backends for it and the servo ([#360](https://github.com/pockerman/bitsim/issues/360)) ([596bf30](https://github.com/pockerman/bitsim/commit/596bf30bf875e5486f72a4dcbab566fa268ace27))
+
 ## [11.1.0](https://github.com/pockerman/bitsim/compare/v11.0.0...v11.1.0) (2026-12-10)
 
 
