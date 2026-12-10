@@ -1,8 +1,8 @@
 // Sensor fusion over MQTT with ExtendedKalmanFilter. A Python program, extended_kalman_filter.py,
-// simulates a robot that drives a circle and publishes its noisy GPS position and its noisy
-// inputs. This program reads them from the broker, predicts with each input, corrects with each
-// GPS reading, and publishes the estimate back. The filter is the one of the other examples; MQTT
-// only carries the readings in and the estimate out.
+// simulates a robot that drives a circle and publishes its noisy GPS fixes and its noisy measured
+// motion, in the messages of the MQTT convention (doc/mqtt.md). This program reads them from the
+// broker, predicts with each motion, corrects with each fix, and publishes the estimate back. The
+// filter is the one of the other examples; MQTT only carries the readings in and the estimate out.
 //
 // Usage: ekf_sensor_fusion_mqtt [BROKER]     (default tcp://localhost:1883)
 
@@ -14,18 +14,22 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/dynamics/system_state.h"
 #include "bitsim/estimation/extended_kalman_filter.h"
+#include "bitsim/geometry/geodetic.h"
+#include "bitsim/network/messages.h"
 #include "bitsim/network/mqtt_publisher.h"
 #include "bitsim/network/mqtt_subscriber.h"
-#include "bitsim/sensors/messages/vector_message.h"
+#include "bitsim/sensors/messages/gps.h"
 #include "bitsim/utils/unit_converter.h"
 
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <iomanip>
 #include <iostream>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace ekf_sensor_fusion_mqtt
 {
@@ -34,9 +38,14 @@ using bitsim::DynVec;
 using bitsim::real_t;
 using bitsim::uint_t;
 
-const std::string GPS_TOPIC = "GPS_TOPIC";
-const std::string INPUT_TOPIC = "U_TOPIC";
-const std::string STATE_TOPIC = "STATE_TOPIC";
+// The robot "odysseus": its GPS receiver, the motion its wheels measure, and the estimate
+using bitsim::network::Stream;
+const std::string GPS_TOPIC = bitsim::network::topic("odysseus", "gps", Stream::DATA);
+const std::string INPUT_TOPIC = bitsim::network::topic("odysseus", "drive", Stream::DATA);
+const std::string STATE_TOPIC = bitsim::network::topic("odysseus", "ekf", Stream::DATA);
+
+// Where x = y = 0 is: the Python program puts its fixes around the same place
+const bitsim::geometry::Geodetic ORIGIN{51.477928, -0.001545, 46.0};
 const real_t DT = 0.1; // [s] between two readings, as in the Python program
 
 // Wait this long for the Python program to start, and stop when it has sent nothing for
@@ -132,18 +141,35 @@ class GPSModel
     DynMat<real_t> H_;
 };
 
-std::optional<DynVec<real_t>> parse(const std::optional<std::string> &message)
+// A GPS fix, as the east and north of ORIGIN [m]; none if it is not a fix
+std::optional<std::pair<std::uint64_t, DynVec<real_t>>>
+read_gps(const std::optional<std::string> &text, const bitsim::geometry::LocalTangentPlane &plane)
 {
-    if (!message)
+    const auto fix = text ? bitsim::sensors::GPSMessage::parse(*text) : std::nullopt;
+    if (!fix || !fix->has_fix())
     {
         return std::nullopt;
     }
-    const auto vector = bitsim::sensors::EigenVectorMessage<real_t>::parse(*message);
-    if (!vector)
+    const auto enu = plane.to_enu({fix->latitude, fix->longitude, fix->altitude});
+    DynVec<real_t> z(2);
+    z << enu[0], enu[1];
+    return std::make_pair(fix->seq, z);
+}
+
+// The speed and the rate of turn the wheels measured, {"seq", "t", "v", "w"}
+std::optional<std::pair<std::uint64_t, DynVec<real_t>>>
+read_input(const std::optional<std::string> &text)
+{
+    const auto message = text ? bitsim::network::parse_message(*text) : std::nullopt;
+    const auto header = message ? bitsim::network::MessageHeader::read(*message) : std::nullopt;
+    if (!header || !message->contains("v") || !message->contains("w") ||
+        !message->at("v").is_number() || !message->at("w").is_number())
     {
         return std::nullopt;
     }
-    return vector->message;
+    DynVec<real_t> u(2);
+    u << message->at("v").get<real_t>(), message->at("w").get<real_t>();
+    return std::make_pair(header->seq, u);
 }
 
 int run(const std::string &broker)
@@ -174,31 +200,38 @@ int run(const std::string &broker)
               << "Start extended_kalman_filter.py now\n\n"
               << "  step    gps x    gps y   est x [m]  est y [m]  yaw [deg]  v [m/s]\n";
 
+    const bitsim::geometry::LocalTangentPlane plane(ORIGIN);
     uint_t n_steps = 0;
     uint_t n_bad = 0;
     while (true)
     {
-        // The Python program publishes a GPS reading, then the input of the same step
-        const auto z = parse(gps_topic.poll(n_steps + n_bad == 0 ? START_TIME : QUIET_TIME));
-        if (!z)
+        // The Python program publishes a GPS fix, then the motion of the same step, with the
+        // same seq
+        const auto text = gps_topic.poll(n_steps + n_bad == 0 ? START_TIME : QUIET_TIME);
+        if (!text)
         {
             break;
         }
-        const auto u = parse(input_topic.poll(std::chrono::milliseconds(1000)));
-        if (!u || u->size() != 2 || z->size() != 2)
+        const auto z = read_gps(text, plane);
+        const auto u = read_input(input_topic.poll(std::chrono::milliseconds(1000)));
+        if (!z || !u || z->first != u->first)
         {
             ++n_bad;
             continue;
         }
 
-        ekf.predict(*u);
-        ekf.update(gps, *z, R);
+        ekf.predict(u->second);
+        ekf.update(gps, z->second, R);
         ++n_steps;
 
+        // The estimate, as the odometry of the convention with the speed
         const auto &state = motion.get_state();
-        state_topic.publish(state.as_json());
+        nlohmann::json estimate{
+            {"x", state[0]}, {"y", state[1]}, {"yaw", state[2]}, {"v", state[3]}};
+        bitsim::network::MessageHeader{z->first, n_steps * DT, std::nullopt}.write(estimate);
+        state_topic.publish(estimate);
         std::cout << std::fixed << std::setprecision(3) << std::setw(6) << n_steps << std::setw(9)
-                  << (*z)[0] << std::setw(9) << (*z)[1] << std::setw(12) << state[0]
+                  << z->second[0] << std::setw(9) << z->second[1] << std::setw(12) << state[0]
                   << std::setw(11) << state[1] << std::setprecision(1) << std::setw(11)
                   << state[2] * 180.0 / bitsim::consts::maths::PI << std::setprecision(3)
                   << std::setw(9) << state[3] << std::endl;

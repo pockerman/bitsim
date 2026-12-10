@@ -1,5 +1,7 @@
 #include "bitsim/sensors/backends/gps_backend_base.h"
+#include "bitsim/bitsim_config.h"
 
+#include "bitsim/sensors/backends/mqtt_gps_backend.h"
 #include "bitsim/sensors/backends/sim_gps_backend.h"
 
 #include <fstream>
@@ -43,6 +45,14 @@ std::shared_ptr<GPSBackendBase> GPSBackendBase::create(const std::string &backen
     if (backend_type == SIM_GPSBackend::BACKEND_TYPE)
     {
         return std::make_shared<SIM_GPSBackend>();
+    }
+    if (backend_type == "MQTT")
+    {
+#ifdef BITSIM_MQTT
+        return std::make_shared<MQTT_GPSBackend>();
+#else
+        throw std::runtime_error("The MQTT GPS backend needs bitsim built with MQTT");
+#endif
     }
     throw std::runtime_error("Unknown GPS backend type: " + backend_type);
 }

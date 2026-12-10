@@ -1,9 +1,13 @@
 #include "bitsim/network/messages.h"
 #include "bitsim/network/mqtt_publisher.h"
+#include "bitsim/sensors/backends/mqtt_gps_backend.h"
 #include "bitsim/sensors/backends/mqtt_imu_backend.h"
 #include "bitsim/sensors/backends/mqtt_infrared_backend.h"
+#include "bitsim/sensors/backends/mqtt_magnetometer_backend.h"
 #include "bitsim/sensors/backends/mqtt_ultrasound_backend.h"
 #include "bitsim/sensors/backends/range_sensor_backend_base.h"
+#include "bitsim/sensors/messages/gps.h"
+#include "bitsim/sensors/messages/magnetometer.h"
 #include "bitsim/sensors/messages/ultrasound.h"
 
 #ifdef BITSIM_OPENCV
@@ -178,6 +182,83 @@ TEST(TestMqttSensorBackends, CameraMessagesCarryTheFrameInBase64)
     EXPECT_FALSE(bitsim::sensors::CameraMessage::parse(encoded));
 }
 #endif
+
+TEST(TestMqttSensorBackends, MagnetometerBackendKeepsTheLatestField)
+{
+    using bitsim::sensors::MagnetometerMessage;
+    const auto m = MagnetometerMessage::parse(R"({"seq": 1, "t": 0.1, "field": [19.6, -3.2, -44.8]})");
+    ASSERT_TRUE(m);
+    EXPECT_DOUBLE_EQ(m->field[2], -44.8);
+    EXPECT_FALSE(MagnetometerMessage::parse(R"({"seq": 1, "t": 0.1, "field": [19.6, -3.2]})"));
+    EXPECT_FALSE(MagnetometerMessage::parse(R"({"field": [19.6, -3.2, -44.8]})")); // no header
+
+    bitsim::sensors::backends::MQTT_MagnetometerBackend backend;
+    EXPECT_EQ(backend.n_read_values(), 3u);
+    EXPECT_FALSE(backend.receive(R"({"seq": 1, "t": 0.1, "field": [1, 2, "north"]})"));
+    EXPECT_TRUE(backend.receive(R"({"seq": 2, "t": 0.2, "field": [19.6, -3.2, -44.8]})"));
+    EXPECT_TRUE(backend.is_alive());
+    EXPECT_DOUBLE_EQ(backend.last_value_read().field[0], 19.6);
+    EXPECT_THROW(backend.read_values(), std::logic_error); // not connected
+
+    EXPECT_EQ(
+        bitsim::sensors::backends::MagnetometerBackendBase::create("MQTT")->backend_type_str(),
+        "MQTT");
+}
+
+TEST(TestMqttSensorBackends, GPSMessagesAreFixesOfNmeaQuality)
+{
+    using bitsim::sensors::GPSMessage;
+    const auto m = GPSMessage::parse(R"({"seq": 812, "t": 81.2, "fix": 2, "lat": 51.477912,
+        "lon": -0.001473, "alt": 46.2, "vel": [1.21, 0.88, 0.0], "hdop": 0.9, "sats": 11})");
+    ASSERT_TRUE(m);
+    EXPECT_EQ(m->quality, GPSMessage::Quality::DIFFERENTIAL);
+    EXPECT_DOUBLE_EQ(m->latitude, 51.477912);
+    EXPECT_DOUBLE_EQ((*m->velocity)[1], 0.88);
+    EXPECT_DOUBLE_EQ(*m->hdop, 0.9);
+    EXPECT_EQ(*m->satellites, 11u);
+    const auto fix = m->to_fix();
+    EXPECT_TRUE(fix.valid);
+    EXPECT_DOUBLE_EQ(fix.time, 81.2); // when the receiver measured it
+    EXPECT_DOUBLE_EQ(fix.position.longitude, -0.001473);
+    EXPECT_DOUBLE_EQ(fix.velocity[0], 1.21);
+
+    // no fix needs no position
+    const auto none = GPSMessage::parse(R"({"seq": 813, "t": 81.4, "fix": 0, "sats": 2})");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(none->has_fix());
+    EXPECT_FALSE(none->to_fix().valid);
+
+    EXPECT_FALSE(GPSMessage::parse(R"({"seq": 1, "t": 0, "fix": 1, "lat": 51.4, "lon": 0.0})"));
+    EXPECT_FALSE(GPSMessage::parse(R"({"seq": 1, "t": 0, "fix": 3})"));   // not in the convention
+    EXPECT_FALSE(GPSMessage::parse(R"({"seq": 1, "t": 0, "fix": 1.0, "lat": 1, "lon": 1, "alt": 1})"));
+    EXPECT_FALSE(GPSMessage::parse(R"({"seq": 1, "t": 0, "fix": 1, "lat": 91, "lon": 0, "alt": 0})"));
+    EXPECT_FALSE(GPSMessage::parse(R"({"seq": 1, "t": 0, "fix": 0, "vel": [1, 2]})"));
+    EXPECT_FALSE(GPSMessage::parse(R"({"seq": 1, "t": 0, "fix": 0, "sats": -1})"));
+    EXPECT_FALSE(GPSMessage::parse(R"({"fix": 0})")); // no header
+}
+
+TEST(TestMqttSensorBackends, GPSBackendReportsTheLatestFix)
+{
+    bitsim::sensors::backends::MQTT_GPSBackend backend;
+    EXPECT_EQ(backend.n_read_values(), 7u);
+    EXPECT_FALSE(backend.fix().valid);
+    EXPECT_TRUE(backend.receive(
+        R"({"seq": 1, "t": 10.0, "fix": 1, "lat": 51.5, "lon": -0.1, "alt": 40.0, "vel": [1, 0, 0]})"));
+    EXPECT_TRUE(backend.fix().valid);
+    EXPECT_DOUBLE_EQ(backend.fix().time, 10.0);
+    EXPECT_EQ(backend.fix().values(), (std::vector<real_t>{1.0, 51.5, -0.1, 40.0, 1.0, 0.0, 0.0}));
+
+    // the fix is lost, in a tunnel
+    EXPECT_TRUE(backend.receive(R"({"seq": 2, "t": 11.0, "fix": 0})"));
+    EXPECT_FALSE(backend.fix().valid);
+    EXPECT_FALSE(backend.receive(R"({"seq": 3, "t": 12.0, "fix": 1})"));
+    EXPECT_EQ(backend.channel().n_rejected(), 1u);
+
+    backend.load(nlohmann::json::parse(R"({"update_rate": 5, "robot": "odysseus", "device": "gps"})"));
+    EXPECT_DOUBLE_EQ(backend.sampling_period(), 0.2);
+    EXPECT_EQ(backend.channel().topic(), "odysseus/gps/data");
+    EXPECT_EQ(bitsim::sensors::backends::GPSBackendBase::create("MQTT")->backend_type_str(), "MQTT");
+}
 
 // Talks to a broker on this computer, if there is one
 TEST(TestMqttSensorBackends, ReadsTheLatestMessagesFromTheBrokerWithoutWaiting)
