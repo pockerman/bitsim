@@ -27,6 +27,11 @@ struct MotorChannelState
     real_t speed{0.0};
 
     ///
+    /// @brief The current of the motor [A], from a board that measures it
+    ///
+    std::optional<real_t> current;
+
+    ///
     /// @brief When the report arrived
     ///
     std::chrono::steady_clock::time_point received_at{};
