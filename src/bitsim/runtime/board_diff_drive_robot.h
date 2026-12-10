@@ -39,7 +39,8 @@ namespace runtime
 /// changes is the backends, which say where each device really is:
 /// - the motors, "motors" with the backend "MQTT", are the channels "left" and "right" of a
 ///   boards::DCMotorBoardBase, such as an Arduino that drives the motors and reads their encoders
-///   and talks to the board over MQTT (boards::arduino::DCArduinoBoardImpl);
+///   and talks to the board over MQTT (boards::arduino::DCArduinoBoardImpl), on
+///   `<robot>/motors/command` and `<robot>/motors/state`;
 /// - the sensors are built by type, like the simulated robot's: "ultrasonic-range",
 ///   "infrared-array" and "imu" with the backend "MQTT", and "downward-camera" with the backend
 ///   "MJPEG_HTTP" and the "url" of the camera's stream. Other types can be registered.

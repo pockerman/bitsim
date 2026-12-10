@@ -37,6 +37,7 @@
 
 #ifdef BITSIM_MQTT
 #include "bitsim/boards/arduino/dc_arduino_board_impl.h"
+#include "bitsim/network/messages.h"
 #include "bitsim/runtime/board_diff_drive_robot.h"
 
 #include <atomic>
@@ -278,12 +279,12 @@ int run_board(const Options &options)
         robot_file.at("sensors").at("sensors").at("front-camera")["url"] = options.camera_url;
     }
 
-    // The Arduino that drives the motors, as in the real_dc_motors example
+    // The Arduino that drives the motors, as in the real_dc_motors example: the robot's name comes
+    // from the mqtt section of the robot file, so it talks on odysseus/motors/command and /state
+    robot_file["mqtt"]["broker"] = options.broker;
     bitsim::boards::arduino::DCArduinoBoardImpl::Config config;
-    config.broker = options.broker;
-    config.command_topic = "bitsim/dc_board/command";
-    config.state_topic = "bitsim/dc_board/state";
-    config.wheel_radius = robot_file.at("robot-data").at("wheel_radius").get<real_t>();
+    config.read(
+        bitsim::network::device_section(robot_file.at("motors"), "motors", robot_file.at("mqtt")));
     auto board = std::make_shared<bitsim::boards::arduino::DCArduinoBoardImpl>(config);
 
     BoardDiffDriveRobot robot(board);

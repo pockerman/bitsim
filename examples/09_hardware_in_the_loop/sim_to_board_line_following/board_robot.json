@@ -13,7 +13,7 @@
     "axle_length": 0.4
   },
   "motors": {
-    "description": "The two wheel motors, channels left and right of the Arduino board of the real_dc_motors example, which drives them and reports their encoders over MQTT. bandwidth [rad/s] is how quickly the estimate of each wheel's angle follows the reports",
+    "description": "The two wheel motors, channels left and right of the Arduino board of the real_dc_motors example, which drives them and reports their encoders over MQTT, on odysseus/motors/command and odysseus/motors/state: the robot of the mqtt section, and the key of this section. bandwidth [rad/s] is how quickly the estimate of each wheel's angle follows the reports",
     "backend": "MQTT",
     "bandwidth": 30.0
   },

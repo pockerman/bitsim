@@ -30,6 +30,11 @@ struct MotorChannelState
     /// @brief When the report arrived
     ///
     std::chrono::steady_clock::time_point received_at{};
+
+    ///
+    /// @brief The current of the motor [A], from a board that measures it
+    ///
+    std::optional<real_t> current;
 };
 
 /**

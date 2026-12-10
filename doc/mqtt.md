@@ -76,6 +76,11 @@ names the robot once, in its `mqtt` section, and each device by its key:
 which reads the IMU on `odysseus/imu/data`. A device's section can set its own `broker`, or a
 `device` name other than its key.
 
+The DC motor board, \ref bitsim::boards::arduino::DCArduinoBoardImpl "DCArduinoBoardImpl", sends
+\ref bitsim::boards::DCMotorsCommand "DCMotorsCommand" and reads
+\ref bitsim::boards::DCMotorsState "DCMotorsState", on the topics of the robot and its `motors`
+section. The sketch of \ref bitsim_example_real_dc_motors is a board that speaks them.
+
 ## Units and axes
 
 - SI units throughout: metres, seconds, radians, m/s, rad/s, volts, amperes; magnetic fields in
