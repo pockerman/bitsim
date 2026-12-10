@@ -42,8 +42,9 @@ namespace runtime
 ///   and talks to the board over MQTT (boards::arduino::DCArduinoBoardImpl), on
 ///   `<robot>/motors/command` and `<robot>/motors/state`;
 /// - the sensors are built by type, like the simulated robot's: "ultrasonic-range",
-///   "infrared-array" and "imu" with the backend "MQTT", and "downward-camera" with the backend
-///   "MJPEG_HTTP" and the "url" of the camera's stream. Other types can be registered.
+///   "infrared-array", "imu", "magnetometer" and "gps" with the backend "MQTT", and
+///   "downward-camera" with the backend "MJPEG_HTTP" and the "url" of the camera's stream. Other
+///   types can be registered.
 ///
 /// A sensor with the backend "MQTT" is read on `<robot>/<key>/data` (\ref bitsim_mqtt), with the
 /// robot's name and the broker of the robot file's "mqtt" section, `{"robot": "odysseus", "broker":

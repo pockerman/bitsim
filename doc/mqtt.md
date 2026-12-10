@@ -63,9 +63,10 @@ client:
   the board started again;
 - \ref bitsim::network::StatusMessage "StatusMessage" is the robot's status.
 
-The MQTT backends of the IMU, the infrared array and the ultrasonic sensor read these messages
-through \ref bitsim::sensors::backends::MQTT_SensorChannel "MQTT_SensorChannel", which rejects a
-message without the header before the backend sees it and counts the messages lost. A robot file
+The MQTT backends of the IMU, the infrared array, the ultrasonic sensor, the magnetometer and the
+GPS receiver read these messages through
+\ref bitsim::sensors::backends::MQTT_SensorChannel "MQTT_SensorChannel", which rejects a message
+without the header before the backend sees it and counts the messages lost. A robot file
 names the robot once, in its `mqtt` section, and each device by its key:
 
 @code{.json}

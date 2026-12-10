@@ -2,7 +2,8 @@
 
 \ref bitsim_example_extended_kalman_filter ran the filter on data it made itself. Here the data
 comes over MQTT, as it would from a robot: a Python program simulates a robot that drives a circle
-and publishes its noisy GPS position and its noisy inputs, and the C++ program fuses them with
+and publishes its noisy GPS fixes and the noisy motion its wheels measure, and the C++ program fuses
+them with
 \ref bitsim::estimation::ExtendedKalmanFilter "ExtendedKalmanFilter" and publishes the estimate back.
 The filter is the same as in the other examples: MQTT only carries the readings in and the estimate
 out.
@@ -11,7 +12,7 @@ out.
 
 - bitsim built with MQTT; see \ref bitsim_install;
 - an MQTT broker on `localhost:1883`, such as Mosquitto;
-- Python with `paho-mqtt`, `numpy` and `matplotlib`, for `extended_kalman_filter.py`.
+- Python with `paho-mqtt`, `numpy`, `scipy` and `matplotlib`, for `extended_kalman_filter.py`.
 
 ## The model
 
@@ -30,26 +31,35 @@ that the GPS measures \f$x\f$ and \f$y\f$. The covariances are those of the Pyth
 
 ## The topics
 
+The messages are those of the \ref bitsim_mqtt "MQTT convention", for the robot `odysseus`:
+
 | Topic | From | What |
 | ----- | ---- | ---- |
-| `GPS_TOPIC` | Python | the noisy position, `[x, y]` |
-| `U_TOPIC` | Python | the noisy input, `[v, w]` |
-| `STATE_TOPIC` | C++ | the estimated state, as JSON |
+| `odysseus/gps/data` | Python | a GPS fix, `{"seq": 12, "t": 1.3, "fix": 1, "lat": 51.4779, "lon": -0.0015, "alt": 46.0}` |
+| `odysseus/drive/data` | Python | the measured speed and rate of turn, `{"seq": 12, "t": 1.3, "v": 1.02, "w": 0.13}` |
+| `odysseus/ekf/data` | C++ | the estimate, `{"seq": 12, "t": 1.3, "x": 0.29, "y": -0.25, "yaw": 0.01, "v": 2.17}` |
 
-The Python program publishes a GPS reading and then the input of the same step. For each GPS
-reading the C++ program takes the input from its \ref bitsim::network::MqttSubscriber "MqttSubscriber",
-predicts with it, corrects with the reading, and publishes the state with an
+A GPS receiver gives latitude and longitude, not metres. The Python program places its circle around
+an `ORIGIN` and turns each noisy position into a fix there; the C++ program turns the fix back into
+metres east and north of the same `ORIGIN` with a
+\ref bitsim::geometry::LocalTangentPlane "LocalTangentPlane", which is what the filter measures.
+
+The Python program publishes a fix and then the motion of the same step, with the same `seq`. For
+each fix the C++ program takes the motion from its
+\ref bitsim::network::MqttSubscriber "MqttSubscriber", checks that the two are of the same step,
+predicts with the motion, corrects with the fix, and publishes the state with an
 \ref bitsim::network::MqttPublisher "MqttPublisher":
 
 @code{.cpp}
-const auto z = parse(gps_topic.poll(timeout));
-const auto u = parse(input_topic.poll(std::chrono::milliseconds(1000)));
-ekf.predict(*u);
-ekf.update(gps, *z, R);
-state_topic.publish(motion.get_state().as_json());
+const auto z = read_gps(gps_topic.poll(timeout), plane);
+const auto u = read_input(input_topic.poll(std::chrono::milliseconds(1000)));
+if (!z || !u || z->first != u->first) { ++n_bad; continue; } // not of the same step
+ekf.predict(u->second);
+ekf.update(gps, z->second, R);
 @endcode
 
-It waits up to a minute for the first reading, and stops when none has come for 5 s.
+\ref bitsim::sensors::GPSMessage "GPSMessage" reads the fix, and a message without a fix, or that
+does not match its motion, is counted as unusable. It waits up to a minute for the first reading, and stops when none has come for 5 s.
 
 ## Running the example
 
@@ -65,16 +75,16 @@ prints its estimate next to the one it receives, which is a step behind.
 ## Output
 
 @code
-Listening on tcp://localhost:1883 for GPS_TOPIC and U_TOPIC; the estimate goes to STATE_TOPIC
+Listening on tcp://localhost:1883 for odysseus/gps/data and odysseus/drive/data; the estimate goes to odysseus/ekf/data
 Start extended_kalman_filter.py now
 
   step    gps x    gps y   est x [m]  est y [m]  yaw [deg]  v [m/s]
-     1    0.344    0.188       0.174      0.095        0.4    0.026
-     2    0.368    0.037       0.213      0.075       -0.9   -0.421
-     3    0.318    0.249       0.359      0.120       -0.0    1.612
+     1    0.373   -0.496       0.295     -0.255       -0.1    2.166
+     2   -0.061    0.194       0.304     -0.085        7.8    1.978
+     3    0.804   -0.565       0.604     -0.229        0.2    2.239
 ...
-   499   -9.312    6.880      -9.545      7.265      282.4    0.812
-   500   -9.584    7.064      -9.544      7.210      283.6   -0.078
+   499   -9.337    7.258      -9.642      7.396      291.9   -0.059
+   500   -9.158    6.955      -9.533      7.184      293.6    0.818
 
 No GPS reading for 5 s: 500 steps, 0 readings that could not be used
 @endcode

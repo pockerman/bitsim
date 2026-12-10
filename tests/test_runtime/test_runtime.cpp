@@ -10,7 +10,11 @@
 #ifdef BITSIM_MQTT
 #include "bitsim/boards/dc_motor_board_base.h"
 #include "bitsim/runtime/board_diff_drive_robot.h"
+#include "bitsim/sensors/backends/mqtt_gps_backend.h"
 #include "bitsim/sensors/backends/mqtt_imu_backend.h"
+#include "bitsim/sensors/backends/mqtt_magnetometer_backend.h"
+#include "bitsim/sensors/gps_sensor.h"
+#include "bitsim/sensors/magnetometer_sensor.h"
 #include "bitsim/sensors/backends/mqtt_ultrasound_backend.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
@@ -486,6 +490,39 @@ TEST(TestBoardDiffDriveRobot, ReadsEachSensorOnTheTopicOfItsRobotAndKey)
     ASSERT_TRUE(sonar_backend);
     EXPECT_EQ(sonar_backend->channel().topic(), "odysseus/sonar0/data");
     EXPECT_EQ(sonar_backend->channel().config().broker, "tcp://other:1883");
+}
+
+TEST(TestBoardDiffDriveRobot, BuildsMagnetometersAndGPSReceiversOnTheBoard)
+{
+    using bitsim::runtime::BoardDiffDriveRobot;
+    using bitsim::sensors::backends::MQTT_GPSBackend;
+    using bitsim::sensors::backends::MQTT_MagnetometerBackend;
+
+    auto j = board_robot();
+    j["mqtt"] = {{"robot", "odysseus"}};
+    j["sensors"]["sensors"]["compass"] = {{"type", "magnetometer"}, {"backend", "MQTT"}};
+    j["sensors"]["sensors"]["gps"] = {{"type", "gps"}, {"backend", "MQTT"}, {"update_rate", 5.0}};
+
+    BoardDiffDriveRobot robot(std::make_shared<FakeBoard>());
+    robot.load(j);
+
+    const auto compass = robot.sensors().get<bitsim::sensors::MagnetometerSensor>("compass");
+    ASSERT_TRUE(compass);
+    const auto compass_backend =
+        std::dynamic_pointer_cast<MQTT_MagnetometerBackend>(compass->magnetometer_backend());
+    ASSERT_TRUE(compass_backend);
+    EXPECT_EQ(compass_backend->channel().topic(), "odysseus/compass/data");
+
+    const auto gps = robot.sensors().get<bitsim::sensors::GPSSensor>("gps");
+    ASSERT_TRUE(gps);
+    const auto gps_backend = std::dynamic_pointer_cast<MQTT_GPSBackend>(gps->gps_backend());
+    ASSERT_TRUE(gps_backend);
+    EXPECT_EQ(gps_backend->channel().topic(), "odysseus/gps/data");
+    EXPECT_DOUBLE_EQ(gps_backend->sampling_period(), 0.2);
+
+    // a board has no simulation to read a magnetometer from
+    j["sensors"]["sensors"]["compass"]["backend"] = "SIMULATION";
+    EXPECT_THROW(robot.load(j), std::logic_error);
 }
 #endif
 

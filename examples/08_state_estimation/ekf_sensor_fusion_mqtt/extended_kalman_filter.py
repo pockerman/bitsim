@@ -21,9 +21,33 @@ from plot import plot_covariance_ellipse
 
 BROKER = "localhost"
 PORT = 1883
-GPS_TOPIC = "GPS_TOPIC"
-INPUT_TOPIC = "U_TOPIC"
-STATE_TOPIC = "STATE_TOPIC"
+# The topics of the bitsim MQTT convention (doc/mqtt.md) for the robot "odysseus": its GPS
+# receiver, the motion its wheels measure, and the estimate the C++ program sends back
+GPS_TOPIC = "odysseus/gps/data"
+INPUT_TOPIC = "odysseus/drive/data"
+STATE_TOPIC = "odysseus/ekf/data"
+
+# Where x = y = 0 is, the same as in ekf_sensor_fusion_mqtt.cpp: latitude and longitude
+# [degrees], altitude [m]
+ORIGIN = (51.477928, -0.001545, 46.0)
+
+# The WGS84 ellipsoid
+WGS84_A = 6378137.0
+WGS84_E2 = 6.69437999014e-3
+
+
+def to_geodetic(east: float, north: float) -> tuple:
+    """
+    The latitude and longitude [degrees] of a point east and north of ORIGIN [m], with the radii
+    of curvature of the ellipsoid at ORIGIN: within a few hundred metres of it, as close as
+    bitsim's LocalTangentPlane, which the C++ program turns them back with
+    """
+    lat0 = math.radians(ORIGIN[0])
+    w = math.sqrt(1.0 - WGS84_E2 * math.sin(lat0) ** 2)
+    meridian = WGS84_A * (1.0 - WGS84_E2) / w ** 3  # north-south
+    normal = WGS84_A / w  # east-west
+    return (ORIGIN[0] + math.degrees(north / meridian),
+            ORIGIN[1] + math.degrees(east / (normal * math.cos(lat0))))
 SHOW_ANIMATION = False
 
 INPUT_NOISE = np.diag([1.0, np.deg2rad(30.0)]) ** 2
@@ -180,13 +204,16 @@ def main():
             print("Decode error:", e)
 
     # we will be sending sensor data here:
-    client = mqtt.Client()
+    # paho-mqtt 2 asks which callback API to use; 1.x has no such choice. on_message is the same
+    api = getattr(mqtt, "CallbackAPIVersion", None)
+    client = mqtt.Client(api.VERSION2) if api else mqtt.Client()
     client.connect(BROKER, PORT, 60)
     client.subscribe(STATE_TOPIC)
     client.on_message = on_message
     client.loop_start() # enable message reception
 
     sim_time = 0.0
+    seq = 0
 
     # State Vector [x y yaw v]'
     xEst = np.zeros((4, 1))
@@ -212,14 +239,14 @@ def main():
         xDR = observation_result.xd
         ud = observation_result.ud
 
-        # publish both the GPS sensor and the input
-        z_flat = z.flatten()
-        z_str = json.dumps(z_flat.tolist())
-        client.publish(topic=GPS_TOPIC, payload=z_str)
-
-        u_flat = ud.flatten()
-        u_str = json.dumps(u_flat.tolist())
-        client.publish(topic=INPUT_TOPIC, payload=u_str)
+        # publish the GPS fix and the measured motion of the step, with the same seq
+        lat, lon = to_geodetic(float(z[0, 0]), float(z[1, 0]))
+        fix = {"seq": seq, "t": round(sim_time, 3), "fix": 1, "lat": lat, "lon": lon,
+               "alt": ORIGIN[2]}
+        client.publish(topic=GPS_TOPIC, payload=json.dumps(fix))
+        motion = {"seq": seq, "t": round(sim_time, 3), "v": float(ud[0, 0]), "w": float(ud[1, 0])}
+        client.publish(topic=INPUT_TOPIC, payload=json.dumps(motion))
+        seq += 1
 
         # compute the estimation here
         # so that we can compare with the estimation
@@ -229,10 +256,10 @@ def main():
         PEst = ekf_estimation_result.p_est
 
         if last_state is not None:
-            print(f"X   (est/received): {xEst[0][0]}/{last_state['X']}")
-            print(f"Y   (est/received): {xEst[1][0]}/{last_state['Y']}")
-            print(f"YAW (est/received): {xEst[2][0]}/{last_state['YAW']}")
-            print(f"V   (est/received): {xEst[3][0]}/{last_state['V']}")
+            print(f"X   (est/received): {xEst[0][0]}/{last_state['x']}")
+            print(f"Y   (est/received): {xEst[1][0]}/{last_state['y']}")
+            print(f"YAW (est/received): {xEst[2][0]}/{last_state['yaw']}")
+            print(f"V   (est/received): {xEst[3][0]}/{last_state['v']}")
         else:
             print(f"X   (est/received): {xEst[0][0]}/<no data yet>")
             print(f"Y   (est/received): {xEst[1][0]}/<no data yet>")
