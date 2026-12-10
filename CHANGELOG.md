@@ -1,5 +1,17 @@
 # Changelog
 
+## [11.1.0](https://github.com/pockerman/bitsim/compare/v11.0.0...v11.1.0) (2026-12-10)
+
+
+### Features
+
+* **sensors:** MQTT backends for the magnetometer and the GPS receiver ([#358](https://github.com/pockerman/bitsim/issues/358)) ([36caedc](https://github.com/pockerman/bitsim/commit/36caedca679a1c1d730c3fdec6bf35414e2d7330))
+
+
+### Documentation
+
+* keep the text of a link on one line ([#357](https://github.com/pockerman/bitsim/issues/357)) ([10dc64d](https://github.com/pockerman/bitsim/commit/10dc64d8d93c6b2f88f0218966ea6f5664db74b6))
+
 ## [11.0.0](https://github.com/pockerman/bitsim/compare/v10.0.1...v11.0.0) (2026-12-10)
 
 
