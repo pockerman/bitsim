@@ -14,8 +14,8 @@ the sensor the same way.
 
 ## The messages
 
-The sonar is the device `sonar` of the robot `odysseus`, so, by the \ref bitsim_mqtt "MQTT
-convention", its readings are on `odysseus/sonar/data`. Each is a JSON object with the header of
+The sonar is the device `sonar` of the robot `odysseus`, so, by the
+\ref bitsim_mqtt "MQTT convention", its readings are on `odysseus/sonar/data`. Each is a JSON object with the header of
 the convention, the count `seq`, the board's clock `t` [s] and, optionally, the UTC `stamp`, and
 the distance to the nearest echo in metres, or `null` with no echo:
 
