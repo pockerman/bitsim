@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.0.1](https://github.com/pockerman/bitsim/compare/v10.0.0...v10.0.1) (2026-12-10)
+
+
+### Documentation
+
+* no quoted code spans where Doxygen 1.9.8 loses them ([#353](https://github.com/pockerman/bitsim/issues/353)) ([d538a2c](https://github.com/pockerman/bitsim/commit/d538a2c69eeffe7ba565fc111fe747695699f261))
+
 ## [10.0.0](https://github.com/pockerman/bitsim/compare/v9.12.0...v10.0.0) (2026-12-10)
 
 
