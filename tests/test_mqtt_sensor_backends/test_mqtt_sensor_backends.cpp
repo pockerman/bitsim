@@ -1,5 +1,6 @@
 #include "bitsim/network/messages.h"
 #include "bitsim/network/mqtt_publisher.h"
+#include "bitsim/sensors/backends/mqtt_battery_monitor_backend.h"
 #include "bitsim/sensors/backends/mqtt_gps_backend.h"
 #include "bitsim/sensors/backends/mqtt_imu_backend.h"
 #include "bitsim/sensors/backends/mqtt_infrared_backend.h"
@@ -258,6 +259,24 @@ TEST(TestMqttSensorBackends, GPSBackendReportsTheLatestFix)
     EXPECT_DOUBLE_EQ(backend.sampling_period(), 0.2);
     EXPECT_EQ(backend.channel().topic(), "odysseus/gps/data");
     EXPECT_EQ(bitsim::sensors::backends::GPSBackendBase::create("MQTT")->backend_type_str(), "MQTT");
+}
+
+TEST(TestMqttSensorBackends, BatteryMonitorBackendKeepsTheLatestReading)
+{
+    bitsim::sensors::backends::MQTT_BatteryMonitorBackend backend;
+    EXPECT_EQ(backend.n_read_values(), 4u);
+    EXPECT_FALSE(backend.receive(R"({"seq": 1, "t": 0.1, "voltage": 11.6})"));
+    EXPECT_TRUE(backend.receive(R"({"seq": 2, "t": 0.2, "voltage": 11.62, "current": 0.84})"));
+    EXPECT_TRUE(backend.is_alive());
+    EXPECT_DOUBLE_EQ(backend.last_value_read().voltage, 11.62);
+    EXPECT_FALSE(backend.last_value_read().state_of_charge);
+    EXPECT_THROW(backend.read_values(), std::logic_error); // not connected
+
+    backend.load(nlohmann::json::parse(R"({"robot": "odysseus", "device": "battery"})"));
+    EXPECT_EQ(backend.channel().topic(), "odysseus/battery/data");
+    EXPECT_EQ(bitsim::sensors::backends::BatteryMonitorBackendBase::create("MQTT")
+                  ->backend_type_str(),
+              "MQTT");
 }
 
 // Talks to a broker on this computer, if there is one

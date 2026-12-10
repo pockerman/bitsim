@@ -6,11 +6,13 @@
 
 #include "bitsim/actuators/backends/mqtt_dc_motor_backend.h"
 #include "bitsim/bitsim_consts.h"
+#include "bitsim/sensors/backends/mqtt_battery_monitor_backend.h"
 #include "bitsim/sensors/backends/mqtt_gps_backend.h"
 #include "bitsim/sensors/backends/mqtt_imu_backend.h"
 #include "bitsim/sensors/backends/mqtt_infrared_backend.h"
 #include "bitsim/sensors/backends/mqtt_magnetometer_backend.h"
 #include "bitsim/sensors/backends/mqtt_ultrasound_backend.h"
+#include "bitsim/sensors/battery_monitor_sensor.h"
 #include "bitsim/sensors/gps_sensor.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
@@ -92,6 +94,15 @@ std::shared_ptr<sensors::SensorBase> build_magnetometer(const json &j)
     return sensor;
 }
 
+std::shared_ptr<sensors::SensorBase> build_battery_monitor(const json &j)
+{
+    auto sensor = sensors::BatteryMonitorSensor::create(board_backend(j, "sensor"),
+                                                        j.value("name", consts::INVALID_STR));
+    sensor->battery_monitor_backend()->load(j);
+    sensor->init();
+    return sensor;
+}
+
 std::shared_ptr<sensors::SensorBase> build_gps(const json &j)
 {
     auto sensor = sensors::GPSSensor::create(board_backend(j, "sensor"),
@@ -135,6 +146,7 @@ std::unordered_map<std::string, SensorFactory> &sensor_factories()
         {"imu", build_imu},
         {"magnetometer", build_magnetometer},
         {"gps", build_gps},
+        {"battery-monitor", build_battery_monitor},
 #ifdef BITSIM_OPENCV
         {CAMERA_TYPE, build_downward_camera},
 #endif
@@ -173,6 +185,14 @@ void connect_sensor(const sensors::SensorBase &sensor)
     {
         if (auto backend = std::dynamic_pointer_cast<sensors::backends::MQTT_MagnetometerBackend>(
                 magnetometer->magnetometer_backend()))
+        {
+            backend->connect();
+        }
+    }
+    else if (const auto *battery = dynamic_cast<const sensors::BatteryMonitorSensor *>(&sensor))
+    {
+        if (auto backend = std::dynamic_pointer_cast<sensors::backends::MQTT_BatteryMonitorBackend>(
+                battery->battery_monitor_backend()))
         {
             backend->connect();
         }

@@ -10,7 +10,9 @@
 #ifdef BITSIM_MQTT
 #include "bitsim/boards/dc_motor_board_base.h"
 #include "bitsim/runtime/board_diff_drive_robot.h"
+#include "bitsim/sensors/backends/mqtt_battery_monitor_backend.h"
 #include "bitsim/sensors/backends/mqtt_gps_backend.h"
+#include "bitsim/sensors/battery_monitor_sensor.h"
 #include "bitsim/sensors/backends/mqtt_imu_backend.h"
 #include "bitsim/sensors/backends/mqtt_magnetometer_backend.h"
 #include "bitsim/sensors/gps_sensor.h"
@@ -519,6 +521,17 @@ TEST(TestBoardDiffDriveRobot, BuildsMagnetometersAndGPSReceiversOnTheBoard)
     ASSERT_TRUE(gps_backend);
     EXPECT_EQ(gps_backend->channel().topic(), "odysseus/gps/data");
     EXPECT_DOUBLE_EQ(gps_backend->sampling_period(), 0.2);
+
+    // a battery monitor, such as an INA219 on the board
+    j["sensors"]["sensors"]["battery"] = {{"type", "battery-monitor"}, {"backend", "MQTT"}};
+    robot.load(j);
+    const auto battery = robot.sensors().get<bitsim::sensors::BatteryMonitorSensor>("battery");
+    ASSERT_TRUE(battery);
+    const auto battery_backend =
+        std::dynamic_pointer_cast<bitsim::sensors::backends::MQTT_BatteryMonitorBackend>(
+            battery->battery_monitor_backend());
+    ASSERT_TRUE(battery_backend);
+    EXPECT_EQ(battery_backend->channel().topic(), "odysseus/battery/data");
 
     // a board has no simulation to read a magnetometer from
     j["sensors"]["sensors"]["compass"]["backend"] = "SIMULATION";

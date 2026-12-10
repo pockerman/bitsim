@@ -63,8 +63,8 @@ client:
   the board started again;
 - \ref bitsim::network::StatusMessage "StatusMessage" is the robot's status.
 
-The MQTT backends of the IMU, the infrared array, the ultrasonic sensor, the magnetometer and the
-GPS receiver read these messages through
+The MQTT backends of the IMU, the infrared array, the ultrasonic sensor, the magnetometer, the
+GPS receiver and the battery monitor read these messages through
 \ref bitsim::sensors::backends::MQTT_SensorChannel "MQTT_SensorChannel", which rejects a message
 without the header before the backend sees it and counts the messages lost. A robot file
 names the robot once, in its `mqtt` section, and each device by its key:
@@ -81,6 +81,12 @@ The DC motor board, \ref bitsim::boards::arduino::DCArduinoBoardImpl "DCArduinoB
 \ref bitsim::boards::DCMotorsCommand "DCMotorsCommand" and reads
 \ref bitsim::boards::DCMotorsState "DCMotorsState", on the topics of the robot and its `motors`
 section. The sketch of \ref bitsim_example_real_dc_motors is a board that speaks them.
+
+A servo on a board is \ref bitsim::actuators::backends::MQTT_ServoBackend "MQTT_ServoBackend", a
+backend for an \ref bitsim::actuators::Servo "actuators::Servo" like the simulated one: it sends
+\ref bitsim::boards::ServoCommand "ServoCommand", the angle or the pulse width, and reads
+\ref bitsim::boards::ServoState "ServoState". A servo that measures no angle reads as the angle last
+commanded.
 
 ## Units and axes
 
