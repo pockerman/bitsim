@@ -149,9 +149,9 @@ convention":
 {"seq": 812, "t": 81.234, "accel": [0.12, -0.03, 9.79], "gyro": [0.001, -0.002, 0.35]}
 @endcode
 
-in m/s² and rad/s, along the axes of the IMU, with an optional `temp` [C] and `stamp`. Set
-`"backend": "MQTT"` in the `imu` section of the robot file, give the robot its name in the file's
-`mqtt` section, and connect the backend as for the
+in m/s² and rad/s, along the axes of the IMU, with an optional `temp` [C] and `stamp`. Give
+the `imu` section of the robot file the backend `MQTT`, give the robot its name in the `mqtt`
+section of the same file, and connect the backend as for the
 sensors of \ref bitsim_example_line_following_infrared_sonar_mqtt.
 
 ## Things to try

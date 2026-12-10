@@ -42,8 +42,8 @@ python feed.py       # in another terminal
 @endcode
 
 The robot of the line following examples reads its sonar through the same backend when its robot
-file says `"backend": "MQTT"`: the robot's name comes from the `mqtt` section of the robot file, and
-the device's from its key; see \ref bitsim_sensors.
+file gives it the backend `MQTT`. The name of the robot comes from the `mqtt` section of the robot file,
+and the name of the device from its key; see \ref bitsim_sensors.
 
 ## The code
 
