@@ -59,6 +59,7 @@ ENDIF()
 
 IF(BITSIM_MQTT)
 	BITSIM_ADD_TEST(test_mqtt_sensor_backends)
+	BITSIM_ADD_TEST(test_dc_arduino_board)
 ENDIF()
 
 IF(BITSIM_CHRONO)

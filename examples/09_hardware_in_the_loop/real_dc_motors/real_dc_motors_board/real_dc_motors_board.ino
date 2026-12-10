@@ -1,16 +1,18 @@
 // real_dc_motors_board: the motor side of the real_dc_motors example
 //
 // Drives the two wheel motors of a differential drive robot and talks to the
-// simulation over MQTT:
+// simulation over MQTT, in the messages of the bitsim MQTT convention
+// (doc/mqtt.md). The board is the device "motors" of the robot "odysseus":
 //
-//   subscribes to bitsim/dc_board/command  {"seq": 12, "left_speed": 2.5, "right_speed": 2.5}
-//   publishes  to bitsim/dc_board/state    {"ack": 12, "left_distance": 0.53, "right_distance": 0.52,
-//                                          "left_speed": 2.49, "right_speed": 2.51, "t_ms": 81234}
+//   subscribes to odysseus/motors/command  {"seq": 12, "t": 81.234, "speed": [2.5, 2.5]}
+//   publishes  to odysseus/motors/state    {"seq": 4095, "t": 81.240, "ack": 12,
+//                                          "angle": [41.85, 41.12], "speed": [2.49, 2.51]}
+//   and, retained, to odysseus/status      {"online": true, ...}, or {"online": false},
+//                                          its last will, when it drops off
 //
-// Speeds are wheel speeds in rad/s and distances are in m, counted from when
-// the board started. The simulation turns the distances back into wheel angles
-// with the same WHEEL_RADIUS, so keep it equal to the wheel radius of the
-// simulated robot.
+// Speeds and angles are those of the wheels, in rad/s and rad, left then right;
+// the angles count from when the board started. The board needs no wheel
+// radius: the simulation applies its own.
 //
 // Hardware: an Arduino UNO R4 WiFi or Nano 33 IoT, a TB6612FNG dual motor
 // driver, and two DC gear motors with quadrature encoders, such as the
@@ -39,7 +41,6 @@ const float SUPPLY_VOLTAGE = 12.0;   // the driver supply [V]
 const float GEAR_RATIO = 30.0;       // rotor turns per wheel turn
 const float EMF_CONSTANT = 0.0127;   // at the rotor [V s/rad]
 const long COUNTS_PER_TURN = 660;    // encoder counts per wheel turn: 2 edges x 11 pulses x 30
-const float WHEEL_RADIUS = 0.1;      // the wheel of the simulated robot [m]
 
 const float SPEED_KP = 0.03;         // duty cycle per rad/s of error
 const float SPEED_KI = 0.1;          // duty cycle per rad of error
@@ -64,9 +65,10 @@ const MotorPins PINS[2] = {
     {6, 10, 11, 3, 7, true}, // right
 };
 
-const char *COMMAND_TOPIC = "bitsim/dc_board/command";
-const char *STATE_TOPIC = "bitsim/dc_board/state";
-const char *NAMES[2] = {"left", "right"};
+// The topics: <robot>/<device>/<stream>, and the robot's status
+const char *COMMAND_TOPIC = "odysseus/motors/command";
+const char *STATE_TOPIC = "odysseus/motors/state";
+const char *STATUS_TOPIC = "odysseus/status";
 
 // The network is slow compared with the control loop, so we only talk to it
 // every NETWORK_PERIOD_MS
@@ -161,7 +163,8 @@ void stop_motors()
 WiFiClient wifi_client;
 MqttClient mqtt_client(wifi_client);
 
-long command_seq = -1;
+unsigned long command_seq = 0; // the seq of the last command, 0 before the first
+unsigned long state_seq = 0;   // counts the reports
 unsigned long last_command_ms = 0;
 
 // Finds "key": in a flat JSON object and reads the number after it. This is
@@ -180,6 +183,48 @@ bool json_number(const char *text, const char *key, double &value)
     return end != start + strlen(pattern);
 }
 
+// Reads "key": [a, b, ...] into values, which must have exactly n numbers
+bool json_numbers(const char *text, const char *key, double *values, int n)
+{
+    char pattern[32];
+    snprintf(pattern, sizeof(pattern), "\"%s\":", key);
+    const char *p = strstr(text, pattern);
+    if (p == nullptr)
+    {
+        return false;
+    }
+    p += strlen(pattern);
+    while (*p == ' ')
+    {
+        ++p;
+    }
+    if (*p != '[')
+    {
+        return false;
+    }
+    ++p;
+    for (int i = 0; i < n; ++i)
+    {
+        char *end = nullptr;
+        values[i] = strtod(p, &end);
+        if (end == p)
+        {
+            return false;
+        }
+        p = end;
+        while (*p == ' ')
+        {
+            ++p;
+        }
+        if (*p != (i + 1 < n ? ',' : ']'))
+        {
+            return false; // too few numbers, or too many
+        }
+        ++p;
+    }
+    return true;
+}
+
 void on_message(int size)
 {
     char text[160];
@@ -192,14 +237,12 @@ void on_message(int size)
     (void)size;
 
     double seq = 0.0;
-    double left = 0.0;
-    double right = 0.0;
-    if (json_number(text, "seq", seq) && json_number(text, "left_speed", left) &&
-        json_number(text, "right_speed", right))
+    double speed[2] = {0.0, 0.0};
+    if (json_number(text, "seq", seq) && seq >= 0.0 && json_numbers(text, "speed", speed, 2))
     {
-        command_seq = (long)seq;
-        controllers[0].target = (float)left;
-        controllers[1].target = (float)right;
+        command_seq = (unsigned long)seq;
+        controllers[0].target = (float)speed[0];
+        controllers[1].target = (float)speed[1];
         last_command_ms = millis();
     }
 }
@@ -218,6 +261,11 @@ void connect_to_network()
         delay(2000);
     }
 
+    // If the board drops off, the broker tells everyone
+    mqtt_client.beginWill(STATUS_TOPIC, true, 1);
+    mqtt_client.print("{\"online\": false}");
+    mqtt_client.endWill();
+
     while (!mqtt_client.connected())
     {
         Serial.print("Connecting to the MQTT broker ");
@@ -232,6 +280,12 @@ void connect_to_network()
 
     mqtt_client.onMessage(on_message);
     mqtt_client.subscribe(COMMAND_TOPIC);
+
+    mqtt_client.beginMessage(STATUS_TOPIC, true, 1);
+    mqtt_client.print("{\"online\": true, \"t\": ");
+    mqtt_client.print(millis() / 1000.0, 3);
+    mqtt_client.print(", \"board\": \"real_dc_motors_board\"}");
+    mqtt_client.endMessage();
     Serial.println("Connected");
 
     digitalWrite(STANDBY_PIN, HIGH);
@@ -240,23 +294,25 @@ void connect_to_network()
 void publish_state()
 {
     mqtt_client.beginMessage(STATE_TOPIC);
-    mqtt_client.print("{\"ack\": ");
+    mqtt_client.print("{\"seq\": ");
+    mqtt_client.print(state_seq++);
+    mqtt_client.print(", \"t\": ");
+    mqtt_client.print(millis() / 1000.0, 3);
+    mqtt_client.print(", \"ack\": ");
     mqtt_client.print(command_seq);
+    mqtt_client.print(", \"angle\": [");
     for (int m = 0; m < 2; ++m)
     {
-        const float distance = read_counts(m) * 2.0 * PI * WHEEL_RADIUS / COUNTS_PER_TURN;
-        mqtt_client.print(", \"");
-        mqtt_client.print(NAMES[m]);
-        mqtt_client.print("_distance\": ");
-        mqtt_client.print(distance, 5);
-        mqtt_client.print(", \"");
-        mqtt_client.print(NAMES[m]);
-        mqtt_client.print("_speed\": ");
+        mqtt_client.print(m == 0 ? "" : ", ");
+        mqtt_client.print(read_counts(m) * 2.0 * PI / COUNTS_PER_TURN, 5);
+    }
+    mqtt_client.print("], \"speed\": [");
+    for (int m = 0; m < 2; ++m)
+    {
+        mqtt_client.print(m == 0 ? "" : ", ");
         mqtt_client.print(controllers[m].measured, 4);
     }
-    mqtt_client.print(", \"t_ms\": ");
-    mqtt_client.print(millis());
-    mqtt_client.print("}");
+    mqtt_client.print("]}");
     mqtt_client.endMessage();
 }
 

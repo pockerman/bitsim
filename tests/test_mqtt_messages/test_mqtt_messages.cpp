@@ -1,3 +1,4 @@
+#include "bitsim/boards/dc_motor_messages.h"
 #include "bitsim/network/messages.h"
 
 #include <gtest/gtest.h>
@@ -133,4 +134,60 @@ TEST(TestStatusMessage, OnlineAndLastWill)
 
     EXPECT_FALSE(StatusMessage::read(nlohmann::json::parse(R"({"online": "yes"})")));
     EXPECT_FALSE(StatusMessage::read(nlohmann::json::parse(R"({"board": "x"})")));
+}
+
+TEST(TestMqttMessages, DCMotorCommandsAreSpeedsInChannelOrder)
+{
+    using bitsim::boards::DCMotorsCommand;
+    DCMotorsCommand command;
+    command.header.seq = 12;
+    command.header.t = 81.234;
+    command.speed = {2.5, -1.0};
+    const auto json = command.to_json();
+    EXPECT_EQ(json.at("seq"), 12);
+    EXPECT_EQ(json.at("speed"), nlohmann::json::parse("[2.5, -1.0]"));
+
+    const auto back = DCMotorsCommand::parse(json.dump());
+    ASSERT_TRUE(back);
+    EXPECT_EQ(back->header.seq, 12u);
+    EXPECT_EQ(back->speed, command.speed);
+
+    EXPECT_FALSE(DCMotorsCommand::parse(R"({"seq": 1, "t": 0, "speed": []})"));
+    EXPECT_FALSE(DCMotorsCommand::parse(R"({"seq": 1, "t": 0, "speed": [1, "fast"]})"));
+    // the format before the convention
+    EXPECT_FALSE(DCMotorsCommand::parse(R"({"seq": 12, "left_speed": 2.5, "right_speed": 2.5})"));
+}
+
+TEST(TestMqttMessages, DCMotorStatesAreAnglesAndSpeeds)
+{
+    using bitsim::boards::DCMotorsState;
+    const auto state = DCMotorsState::parse(
+        R"({"seq": 4095, "t": 81.24, "ack": 12, "angle": [41.85, 41.12], "speed": [2.49, 2.51],
+            "current": [0.31, 0.29]})");
+    ASSERT_TRUE(state);
+    EXPECT_EQ(state->header.seq, 4095u);
+    EXPECT_EQ(state->ack, 12u);
+    EXPECT_DOUBLE_EQ(state->angle[1], 41.12);
+    EXPECT_DOUBLE_EQ(state->speed[0], 2.49);
+    ASSERT_TRUE(state->current);
+    EXPECT_DOUBLE_EQ((*state->current)[1], 0.29);
+    EXPECT_EQ(DCMotorsState::parse(state->to_json())->angle, state->angle);
+
+    // current is optional; ack is 0 before the first command
+    const auto plain =
+        DCMotorsState::parse(R"({"seq": 0, "t": 0.0, "ack": 0, "angle": [0], "speed": [0]})");
+    ASSERT_TRUE(plain);
+    EXPECT_FALSE(plain->current);
+
+    EXPECT_FALSE(DCMotorsState::parse(R"({"seq": 1, "t": 0, "angle": [0], "speed": [0]})"));
+    EXPECT_FALSE(
+        DCMotorsState::parse(R"({"seq": 1, "t": 0, "ack": -1, "angle": [0], "speed": [0]})"));
+    EXPECT_FALSE(
+        DCMotorsState::parse(R"({"seq": 1, "t": 0, "ack": 0, "angle": [0, 1], "speed": [0]})"));
+    EXPECT_FALSE(DCMotorsState::parse(
+        R"({"seq": 1, "t": 0, "ack": 0, "angle": [0], "speed": [0], "current": [0, 1]})"));
+    // the format before the convention
+    EXPECT_FALSE(DCMotorsState::parse(
+        R"({"ack": 12, "left_distance": 0.53, "right_distance": 0.52, "left_speed": 2.49,
+            "right_speed": 2.51, "t_ms": 81234})"));
 }

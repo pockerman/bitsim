@@ -8,8 +8,10 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/boards/arduino/dc_arduino_board_impl.h"
+#include "bitsim/boards/dc_motor_messages.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/maths/math_utils.h"
+#include "bitsim/network/messages.h"
 #include "bitsim/network/mqtt_publisher.h"
 #include "bitsim/network/mqtt_subscriber.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
@@ -57,9 +59,14 @@ const real_t STEP_SIZE = 0.01;
 
 const std::string ROBOT_FILE = bitsim::consts::ROBOTS_DIR + "/bitsim_diff_drive_robot.json";
 
-// The topics of the board. The sketch uses the same
-const std::string COMMAND_TOPIC = "bitsim/dc_board/command";
-const std::string STATE_TOPIC = "bitsim/dc_board/state";
+// The board is the device "motors" of the robot "odysseus", so it talks on
+// odysseus/motors/command and odysseus/motors/state. The sketch uses the same
+const std::string ROBOT = "odysseus";
+const std::string DEVICE = "motors";
+const std::string COMMAND_TOPIC =
+    bitsim::network::topic(ROBOT, DEVICE, bitsim::network::Stream::COMMAND);
+const std::string STATE_TOPIC =
+    bitsim::network::topic(ROBOT, DEVICE, bitsim::network::Stream::STATE);
 
 // The board and the simulation exchange messages at 50 Hz
 const real_t NETWORK_PERIOD = 0.02;
@@ -166,8 +173,8 @@ void run_fake_board(const std::string &broker)
     const auto parameters = robot_motor_parameters();
     std::array<SIM_DCMotorBackend, 2> motors{SIM_DCMotorBackend(parameters),
                                              SIM_DCMotorBackend(parameters)};
-    const std::array<std::string, 2> names{"left", "right"};
-    long command_seq = -1;
+    std::uint64_t command_seq = 0; // the seq of the last command, 0 before the first
+    std::uint64_t state_seq = 0;
     auto last_command = Clock::now();
 
     // The motors run at 1 kHz and the board talks to the network every 20 ms
@@ -186,16 +193,15 @@ void run_fake_board(const std::string &broker)
         {
             while (const auto text = commands.poll(std::chrono::milliseconds(0)))
             {
-                const auto message = nlohmann::json::parse(*text, nullptr, false);
-                if (message.is_discarded() || !message.contains("seq") ||
-                    !message.contains("left_speed") || !message.contains("right_speed"))
+                const auto command = bitsim::boards::DCMotorsCommand::parse(*text);
+                if (!command || command->speed.size() != motors.size())
                 {
                     continue;
                 }
-                command_seq = message["seq"].get<long>();
-                for (std::size_t m = 0; m < 2; ++m)
+                command_seq = command->header.seq;
+                for (std::size_t m = 0; m < motors.size(); ++m)
                 {
-                    motors[m].set_target_speed(message[names[m] + "_speed"].get<real_t>());
+                    motors[m].set_target_speed(command->speed[m]);
                 }
                 last_command = Clock::now();
             }
@@ -209,15 +215,19 @@ void run_fake_board(const std::string &broker)
                 }
             }
 
-            nlohmann::json message{{"ack", command_seq}};
-            for (std::size_t m = 0; m < 2; ++m)
+            // What the encoders measure: the angles and speeds of the shafts, and the currents
+            bitsim::boards::DCMotorsState report;
+            report.header.seq = state_seq++;
+            report.header.t = n * dt;
+            report.ack = command_seq;
+            report.current.emplace();
+            for (const auto &motor : motors)
             {
-                message[names[m] + "_distance"] = wheel_radius * motors[m].encoder_angle();
-                message[names[m] + "_speed"] = motors[m].measured_speed();
+                report.angle.push_back(motor.encoder_angle());
+                report.speed.push_back(motor.measured_speed());
+                report.current->push_back(motor.current());
             }
-            message["t_ms"] =
-                std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
-            state.publish(message);
+            state.publish(report.to_json());
         }
 
         if (n % 1000 == 0)
@@ -371,9 +381,8 @@ std::shared_ptr<DCArduinoBoardImpl> connect_board(const std::string &broker)
 {
     DCArduinoBoardImpl::Config config;
     config.broker = broker;
-    config.command_topic = COMMAND_TOPIC;
-    config.state_topic = STATE_TOPIC;
-    config.wheel_radius = robot_wheel_radius();
+    config.robot = ROBOT;
+    config.device = DEVICE;
     config.command_period = NETWORK_PERIOD;
 
     auto board = std::make_shared<DCArduinoBoardImpl>(config);

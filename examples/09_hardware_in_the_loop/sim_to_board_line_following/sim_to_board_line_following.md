@@ -126,6 +126,8 @@ run
 ./sim_to_board_line_following --board [--broker tcp://localhost:1883] [--camera-url url]
 ```
 
+The robot is `odysseus` in the `mqtt` section of the file, so the Arduino talks on
+`odysseus/motors/command` and `odysseus/motors/state`, as in \ref bitsim_example_real_dc_motors.
 It waits until the Arduino reports on both motors and the camera sends frames, then runs the line
 follower until it loses the line for 5 s, the time limit passes, or you press Ctrl+C. When the board
 or the camera goes quiet, it stops the robot. At the end it prints how many ticks were late: a Pi that

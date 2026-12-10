@@ -18,9 +18,9 @@ the rest is simulated. Here the motors, their encoders and their speed controlle
 robot body, its wheels and the floor are simulated. The loop is:
 
 1. the simulation decides how fast each wheel should turn, and sends it to the board
-2. the board runs each motor at that speed, and sends back the distance its encoder has counted
-3. the simulation turns each simulated wheel to that distance, divided by the wheel radius, and Chrono
-   works out how the robot moves on the floor
+2. the board runs each motor at that speed, and sends back the angle its encoder has counted
+3. the simulation turns each simulated wheel to that angle, and Chrono works out how the robot moves on
+   the floor
 
 @note Lift the real robot, or just the motors, so that the wheels turn freely. The real motors do not
 carry the robot; the simulated ones do. We will see what that means for the result.
@@ -125,17 +125,24 @@ oscillate.
 
 ## MQTT
 
-The board and the simulation exchange JSON messages on two topics, 50 times a second:
+The board and the simulation exchange JSON messages 50 times a second, in the format of the
+\ref bitsim_mqtt "MQTT convention". The board is the device `motors` of the robot `odysseus`:
 
 | topic | from | message |
 |---|---|---|
-| `bitsim/dc_board/command` | simulation | `{"seq": 12, "left_speed": 2.5, "right_speed": 2.5}` |
-| `bitsim/dc_board/state` | board | `{"ack": 12, "left_distance": 0.53, "right_distance": 0.52, "left_speed": 2.49, "right_speed": 2.51, "t_ms": 81234}` |
+| `odysseus/motors/command` | simulation | `{"seq": 12, "t": 81.234, "speed": [2.5, 2.5]}` |
+| `odysseus/motors/state` | board | `{"seq": 4095, "t": 81.240, "ack": 12, "angle": [41.85, 41.12], "speed": [2.49, 2.51]}` |
+| `odysseus/status` | board, retained | `{"online": true, "t": 3.2, "board": "real_dc_motors_board"}`, and `{"online": false}` when it drops off |
 
-Speeds are wheel speeds in rad/s and distances are in m, counted from when the board started. The board
-turns encoder counts into distance with `WHEEL_RADIUS`, which must be the wheel radius of the simulated
-robot, 0.1 m. `ack` is the number of the last command the board received, which gives the round trip
-time. If the commands stop for half a second, the board stops the motors.
+`speed` and `angle` are those of the wheels, left then right, in rad/s and rad; the angles count from
+when the board started. The board needs no wheel radius: the simulation applies the robot's. `seq`
+counts the messages of each side, and `t` is its clock [s]. `ack` is the `seq` of the last command
+the board acted on, which gives the round trip time. If the commands stop for half a second, the
+board stops the motors.
+
+\ref bitsim::boards::arduino::DCArduinoBoardImpl "DCArduinoBoardImpl" is the board on the
+simulation's side, and \ref bitsim::boards::DCMotorsCommand "DCMotorsCommand" and
+\ref bitsim::boards::DCMotorsState "DCMotorsState" are the messages.
 
 The broker must accept connections from the network. With Mosquitto 2 that needs these two lines in its
 configuration:
@@ -205,7 +212,8 @@ robot as Chrono has it, and the pose from **odometry**: where the robot thinks i
 distances alone.
 
 `--fake-board` stands in for the Arduino. It uses the same topics and messages, and two
-`SIM_DCMotorBackend` motors that turn freely, as the real ones do with the wheels off the ground.
+`SIM_DCMotorBackend` motors that turn freely, as the real ones do with the wheels off the ground. It
+also reports the current of each motor, which the sketch cannot measure.
 
 With `--render`, the robot drives the square over and over in an Irrlicht window. The white line is the
 plan, the yellow line is where the robot went, and the red line is where odometry thinks it went.
