@@ -142,8 +142,8 @@ around: each turn took a few seconds, over which the drift is small.
 
 Like the other sensors, the IMU has an MQTT backend,
 \ref bitsim::sensors::backends::MQTT_IMUBackend "MQTT_IMUBackend", for a real IMU on a board that
-publishes each reading on `<robot>/<device>/data`, in the format of the \ref bitsim_mqtt "MQTT
-convention":
+publishes each reading on `<robot>/<device>/data`, in the format of the
+\ref bitsim_mqtt "MQTT convention":
 
 @code
 {"seq": 812, "t": 81.234, "accel": [0.12, -0.03, 9.79], "gyro": [0.001, -0.002, 0.35]}
