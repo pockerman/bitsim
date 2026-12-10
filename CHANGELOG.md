@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.0.0](https://github.com/pockerman/bitsim/compare/v9.12.0...v10.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sensors:** the MQTT sensor backends speak the MQTT convention ([#351](https://github.com/pockerman/bitsim/issues/351))
+
+### Features
+
+* **sensors:** the MQTT sensor backends speak the MQTT convention ([#351](https://github.com/pockerman/bitsim/issues/351)) ([dd64bf6](https://github.com/pockerman/bitsim/commit/dd64bf6b645541c1b5b5a0e8fb1d5a9535f09518))
+
 ## [9.12.0](https://github.com/pockerman/bitsim/compare/v9.11.1...v9.12.0) (2026-12-09)
 
 
