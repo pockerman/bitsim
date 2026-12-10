@@ -3,6 +3,8 @@
 #include "bitsim/actuators/dc_motor.h"
 #include "bitsim/actuators/h_bridge.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/sensors/backends/sim_battery_monitor_backend.h"
+#include "bitsim/sensors/battery_monitor_sensor.h"
 
 #include <gtest/gtest.h>
 
@@ -274,4 +276,48 @@ TEST(TestDCMotor, CreatedOnABattery)
     ASSERT_TRUE(backend);
     EXPECT_EQ(backend->battery(), battery);
     EXPECT_EQ(motor->name(), "left");
+}
+
+TEST(TestBattery, AMonitorReadsTheVoltageAndTheCurrent)
+{
+    using bitsim::sensors::BatteryMonitorSensor;
+    using bitsim::sensors::backends::SIM_BatteryMonitorBackend;
+
+    auto battery = std::make_shared<Battery>(BatteryParameters(), 0.8);
+    auto backend = std::make_shared<SIM_BatteryMonitorBackend>();
+    BatteryMonitorSensor monitor(backend, "battery");
+    monitor.init();
+    EXPECT_FALSE(monitor.state_of_charge());
+    EXPECT_THROW(monitor.read_values(), std::logic_error); // no battery
+
+    backend->set_battery(battery);
+    battery->draw(2.0);
+    battery->step(0.1);
+    monitor.read_values();
+    EXPECT_DOUBLE_EQ(monitor.voltage(), battery->voltage());
+    EXPECT_DOUBLE_EQ(monitor.current(), 2.0);
+    EXPECT_FALSE(monitor.state_of_charge()); // an INA219 does not know it
+    EXPECT_FALSE(monitor.is_cut_off());
+    EXPECT_EQ(monitor.sensor_units(), "V,A,1,1");
+
+    // a monitor that knows the state of charge, and noise that repeats with its seed
+    backend->load(nlohmann::json::parse(
+        R"({"report_soc": true, "voltage_noise": 0.05, "current_noise": 0.01, "seed": 3, "update_rate": 10})"));
+    EXPECT_DOUBLE_EQ(backend->sampling_period(), 0.1);
+    monitor.read_values();
+    ASSERT_TRUE(monitor.state_of_charge());
+    EXPECT_DOUBLE_EQ(*monitor.state_of_charge(), battery->state_of_charge());
+    EXPECT_NEAR(monitor.voltage(), battery->voltage(), 0.25);
+    EXPECT_NE(monitor.voltage(), battery->voltage());
+    const real_t first = monitor.voltage();
+    backend->set_errors(backend->errors()); // the noise starts again from its seed
+    monitor.read_values();
+    EXPECT_DOUBLE_EQ(monitor.voltage(), first);
+
+    auto negative = backend->errors();
+    negative.current_noise = -1.0;
+    EXPECT_THROW(backend->set_errors(negative), std::invalid_argument);
+    EXPECT_EQ(bitsim::sensors::backends::BatteryMonitorBackendBase::create("SIMULATION")
+                  ->backend_type_str(),
+              "SIMULATION");
 }

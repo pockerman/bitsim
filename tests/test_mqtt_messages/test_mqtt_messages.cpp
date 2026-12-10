@@ -1,4 +1,6 @@
 #include "bitsim/boards/dc_motor_messages.h"
+#include "bitsim/boards/servo_messages.h"
+#include "bitsim/sensors/messages/battery.h"
 #include "bitsim/network/messages.h"
 
 #include <gtest/gtest.h>
@@ -190,4 +192,64 @@ TEST(TestMqttMessages, DCMotorStatesAreAnglesAndSpeeds)
     EXPECT_FALSE(DCMotorsState::parse(
         R"({"ack": 12, "left_distance": 0.53, "right_distance": 0.52, "left_speed": 2.49,
             "right_speed": 2.51, "t_ms": 81234})"));
+}
+
+TEST(TestMqttMessages, BatteryMessagesHaveTheVoltageAndTheCurrent)
+{
+    using bitsim::sensors::BatteryMessage;
+    const auto m =
+        BatteryMessage::parse(R"({"seq": 812, "t": 81.234, "voltage": 11.62, "current": -0.84,
+            "soc": 0.71, "cut_off": false})");
+    ASSERT_TRUE(m);
+    EXPECT_DOUBLE_EQ(m->voltage, 11.62);
+    EXPECT_DOUBLE_EQ(m->current, -0.84); // charging
+    EXPECT_DOUBLE_EQ(*m->state_of_charge, 0.71);
+    EXPECT_FALSE(m->cut_off);
+
+    const auto plain = BatteryMessage::parse(R"({"seq": 1, "t": 0, "voltage": 0, "current": 0, "cut_off": true})");
+    ASSERT_TRUE(plain);
+    EXPECT_FALSE(plain->state_of_charge);
+    EXPECT_TRUE(plain->cut_off);
+
+    EXPECT_FALSE(BatteryMessage::parse(R"({"seq": 1, "t": 0, "voltage": 11.6})"));
+    EXPECT_FALSE(BatteryMessage::parse(R"({"seq": 1, "t": 0, "voltage": -1, "current": 0})"));
+    EXPECT_FALSE(BatteryMessage::parse(R"({"seq": 1, "t": 0, "voltage": 11, "current": 0, "soc": 1.2})"));
+    EXPECT_FALSE(BatteryMessage::parse(R"({"seq": 1, "t": 0, "voltage": 11, "current": 0, "cut_off": 1})"));
+    EXPECT_FALSE(BatteryMessage::parse(R"({"voltage": 11.6, "current": 0.8})")); // no header
+}
+
+TEST(TestMqttMessages, ServoCommandsAreAnAngleOrAPulse)
+{
+    using bitsim::boards::ServoCommand;
+    const auto angle = ServoCommand::parse(R"({"seq": 12, "t": 81.234, "angle": 0.35})");
+    ASSERT_TRUE(angle);
+    EXPECT_DOUBLE_EQ(*angle->angle, 0.35);
+    EXPECT_FALSE(angle->pulse_us);
+    const auto pulse = ServoCommand::parse(R"({"seq": 13, "t": 81.254, "pulse_us": 1667})");
+    ASSERT_TRUE(pulse);
+    EXPECT_DOUBLE_EQ(*pulse->pulse_us, 1667.0);
+    EXPECT_EQ(ServoCommand::parse(pulse->to_json())->pulse_us, pulse->pulse_us);
+
+    EXPECT_FALSE(ServoCommand::parse(R"({"seq": 1, "t": 0})"));
+    EXPECT_FALSE(ServoCommand::parse(R"({"seq": 1, "t": 0, "angle": 0.1, "pulse_us": 1500})"));
+    EXPECT_FALSE(ServoCommand::parse(R"({"seq": 1, "t": 0, "angle": "left"})"));
+}
+
+TEST(TestMqttMessages, ServoStatesNeedOnlyTheAck)
+{
+    using bitsim::boards::ServoState;
+    const auto hobby = ServoState::parse(R"({"seq": 4095, "t": 81.24, "ack": 13})");
+    ASSERT_TRUE(hobby);
+    EXPECT_EQ(hobby->ack, 13u);
+    EXPECT_FALSE(hobby->angle);
+    EXPECT_FALSE(hobby->current);
+
+    const auto smart =
+        ServoState::parse(R"({"seq": 4096, "t": 81.26, "ack": 13, "angle": 0.348, "current": 0.21})");
+    ASSERT_TRUE(smart);
+    EXPECT_DOUBLE_EQ(*smart->angle, 0.348);
+    EXPECT_DOUBLE_EQ(*ServoState::parse(smart->to_json())->current, 0.21);
+
+    EXPECT_FALSE(ServoState::parse(R"({"seq": 1, "t": 0})"));
+    EXPECT_FALSE(ServoState::parse(R"({"seq": 1, "t": 0, "ack": 0, "angle": "up"})"));
 }

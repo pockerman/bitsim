@@ -45,3 +45,30 @@ def test_motor_on_a_battery():
     alone = DCMotor()
     assert alone.battery is None
     assert alone.supply_current == 0.0
+
+
+def test_battery_monitor():
+    import math
+
+    from bitsim.sensors import BatteryMonitorSensor, SIM_BatteryMonitorBackend
+
+    battery = Battery(BatteryParameters(), 0.8)
+    backend = SIM_BatteryMonitorBackend()
+    backend.battery = battery
+    monitor = BatteryMonitorSensor(backend)
+    monitor.init()
+
+    battery.draw(2.0)
+    battery.step(0.1)
+    values = monitor.read_values()
+    assert monitor.voltage == pytest.approx(battery.voltage)
+    assert monitor.current == pytest.approx(2.0)
+    assert monitor.state_of_charge is None  # an INA219 does not know it
+    assert math.isnan(values[2])
+    assert not monitor.is_cut_off
+
+    errors = SIM_BatteryMonitorBackend.Errors()
+    errors.report_soc = True
+    backend.errors = errors
+    monitor.read_values()
+    assert monitor.state_of_charge == pytest.approx(battery.state_of_charge)

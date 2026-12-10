@@ -1,8 +1,10 @@
-// bitsim.sensors: simulated sensors: a magnetometer and a GPS receiver
+// bitsim.sensors: simulated sensors: a magnetometer, a GPS receiver and a battery monitor
 #include "common.h"
 
+#include "bitsim/sensors/backends/sim_battery_monitor_backend.h"
 #include "bitsim/sensors/backends/sim_gps_backend.h"
 #include "bitsim/sensors/backends/sim_magnetometer_backend.h"
+#include "bitsim/sensors/battery_monitor_sensor.h"
 #include "bitsim/sensors/gps_sensor.h"
 #include "bitsim/sensors/magnetometer_sensor.h"
 
@@ -122,6 +124,47 @@ void bind_sensors(py::module_ m)
         .def_property_readonly("fix", &GPSSensor::fix)
         .def_property_readonly("name", &GPSSensor::sensor_name)
         .def_property_readonly("sensor_units", &GPSSensor::sensor_units);
+
+    using backends::BatteryMonitorBackendBase;
+    using backends::SIM_BatteryMonitorBackend;
+    py::class_<BatteryMonitorBackendBase, std::shared_ptr<BatteryMonitorBackendBase>>(
+        m, "BatteryMonitorBackendBase")
+        .def("read_values", &BatteryMonitorBackendBase::read_values,
+             "The voltage [V], the current [A], the state of charge or NaN, and 1 if cut off")
+        .def_property("sampling_period", &BatteryMonitorBackendBase::sampling_period,
+                      &BatteryMonitorBackendBase::set_sampling_period)
+        .def_property_readonly("sensor_units", &BatteryMonitorBackendBase::sensor_units);
+
+    py::class_<SIM_BatteryMonitorBackend, BatteryMonitorBackendBase,
+               std::shared_ptr<SIM_BatteryMonitorBackend>>
+        monitor(m, "SIM_BatteryMonitorBackend",
+                "A battery monitor, such as an INA219, on a simulated Battery, with noise");
+    py::class_<SIM_BatteryMonitorBackend::Errors>(monitor, "Errors")
+        .def(py::init<>())
+        .def_readwrite("voltage_noise", &SIM_BatteryMonitorBackend::Errors::voltage_noise, "[V]")
+        .def_readwrite("current_noise", &SIM_BatteryMonitorBackend::Errors::current_noise, "[A]")
+        .def_readwrite("report_soc", &SIM_BatteryMonitorBackend::Errors::report_soc,
+                       "Whether the monitor knows the state of charge")
+        .def_readwrite("seed", &SIM_BatteryMonitorBackend::Errors::seed);
+    monitor.def(py::init<>())
+        .def_property("battery", &SIM_BatteryMonitorBackend::battery,
+                      &SIM_BatteryMonitorBackend::set_battery, "The bitsim.actuators.Battery read")
+        .def_property("errors", &SIM_BatteryMonitorBackend::errors,
+                      &SIM_BatteryMonitorBackend::set_errors);
+
+    py::class_<BatteryMonitorSensor, std::shared_ptr<BatteryMonitorSensor>>(
+        m, "BatteryMonitorSensor", "A battery monitor, with a backend")
+        .def(py::init<std::shared_ptr<BatteryMonitorBackendBase>, const std::string &>(),
+             py::arg("backend"), py::arg("name") = "battery")
+        .def("init", &BatteryMonitorSensor::init)
+        .def("read_values", &BatteryMonitorSensor::read_values)
+        .def_property_readonly("voltage", &BatteryMonitorSensor::voltage, "At the last read [V]")
+        .def_property_readonly("current", &BatteryMonitorSensor::current, "At the last read [A]")
+        .def_property_readonly("state_of_charge", &BatteryMonitorSensor::state_of_charge,
+                               "At the last read, or None if the monitor does not know it")
+        .def_property_readonly("is_cut_off", &BatteryMonitorSensor::is_cut_off)
+        .def_property_readonly("name", &BatteryMonitorSensor::sensor_name)
+        .def_property_readonly("sensor_units", &BatteryMonitorSensor::sensor_units);
 }
 
 } // namespace bitsim::python
