@@ -155,13 +155,20 @@ TEST(TestIMUSensor, LoadsItsSettingsFromJson)
 
 TEST(TestIMUSensor, ParsesMessages)
 {
-    const auto m = IMUMessage::parse(R"({"accel": [0.1, 0.2, 9.8], "gyro": [0, 0, 0.35]})");
+    const auto m = IMUMessage::parse(
+        R"({"seq": 3, "t": 1.5, "accel": [0.1, 0.2, 9.8], "gyro": [0, 0, 0.35], "temp": 31.5})");
     ASSERT_TRUE(m);
+    EXPECT_EQ(m->seq, 3u);
     EXPECT_DOUBLE_EQ(m->accel[2], 9.8);
     EXPECT_DOUBLE_EQ(m->gyro[2], 0.35);
-    EXPECT_FALSE(IMUMessage::parse(R"({"accel": [0.1, 0.2], "gyro": [0, 0, 0]})"));
-    EXPECT_FALSE(IMUMessage::parse(R"({"accel": [0.1, 0.2, 9.8]})"));
-    EXPECT_FALSE(IMUMessage::parse(R"({"accel": [0, 0, "up"], "gyro": [0, 0, 0]})"));
+    EXPECT_DOUBLE_EQ(*m->temp, 31.5);
+    EXPECT_FALSE(IMUMessage::parse(R"({"seq": 3, "t": 1.5, "accel": [0.1, 0.2], "gyro": [0, 0, 0]})"));
+    EXPECT_FALSE(IMUMessage::parse(R"({"seq": 3, "t": 1.5, "accel": [0.1, 0.2, 9.8]})"));
+    EXPECT_FALSE(IMUMessage::parse(R"({"seq": 3, "t": 1.5, "accel": [0, 0, "up"], "gyro": [0, 0, 0]})"));
+    EXPECT_FALSE(
+        IMUMessage::parse(R"({"seq": 3, "t": 1.5, "accel": [0, 0, 9.8], "gyro": [0, 0, 0], "temp": "warm"})"));
+    // no header: the format before the convention is not read
+    EXPECT_FALSE(IMUMessage::parse(R"({"accel": [0.1, 0.2, 9.8], "gyro": [0, 0, 0.35]})"));
     EXPECT_FALSE(IMUMessage::parse("nonsense"));
 }
 

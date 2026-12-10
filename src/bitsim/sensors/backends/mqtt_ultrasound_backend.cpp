@@ -44,21 +44,17 @@ void MQTT_UltrasonicBackend::load(const nlohmann::json &j)
 
 bool MQTT_UltrasonicBackend::receive(const std::string &text)
 {
-    if (!accept_(text))
-    {
-        return false;
-    }
-    channel_.mark_received();
-    return true;
+    return channel_.deliver(text,
+                            [this](const nlohmann::json &message) { return accept_(message); });
 }
 
-bool MQTT_UltrasonicBackend::accept_(const std::string &text)
+bool MQTT_UltrasonicBackend::accept_(const nlohmann::json &json)
 {
-    const auto message = UltrasoundMessage::parse(text);
+    const auto message = UltrasoundMessage::parse(json);
     if (!message)
     {
 #ifdef BITSIM_LOG
-        BITSIM_LOG_WARN << "Ignoring an invalid ultrasound message: " << text;
+        BITSIM_LOG_WARN << "Ignoring an invalid ultrasound message: " << json.dump();
 #endif
         return false;
     }
@@ -69,13 +65,15 @@ bool MQTT_UltrasonicBackend::accept_(const std::string &text)
 
 std::vector<real_t> MQTT_UltrasonicBackend::read_values()
 {
-    channel_.read([this](const std::string &text) { return accept_(text); });
+    channel_.read([this](const nlohmann::json &message) { return accept_(message); });
 
     if (!has_message_)
     {
         return {this->max_distance()};
     }
-    return {this->clamp_distance(last_message_.metres())};
+    // no echo within range reads as max_distance, as a simulated sensor's does
+    return {last_message_.distance ? this->clamp_distance(*last_message_.distance)
+                                   : this->max_distance()};
 }
 
 } // namespace sensors::backends

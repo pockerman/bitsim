@@ -63,6 +63,19 @@ client:
   the board started again;
 - \ref bitsim::network::StatusMessage "StatusMessage" is the robot's status.
 
+The MQTT backends of the IMU, the infrared array and the ultrasonic sensor read these messages
+through \ref bitsim::sensors::backends::MQTT_SensorChannel "MQTT_SensorChannel", which rejects a
+message without the header before the backend sees it and counts the messages lost. A robot file
+names the robot once, in its `mqtt` section, and each device by its key:
+
+@code{.json}
+"mqtt": {"robot": "odysseus", "broker": "tcp://localhost:1883"},
+"sensors": {"sensors": {"imu": {"type": "imu", "backend": "MQTT"}}}
+@endcode
+
+which reads the IMU on `odysseus/imu/data`. A device's section can set its own `broker`, or a
+`device` name other than its key.
+
 ## Units and axes
 
 - SI units throughout: metres, seconds, radians, m/s, rad/s, volts, amperes; magnetic fields in

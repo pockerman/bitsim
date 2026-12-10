@@ -223,5 +223,26 @@ nlohmann::json StatusMessage::to_json() const
     return j;
 }
 
+nlohmann::json device_section(const nlohmann::json &section, const std::string &device,
+                              const nlohmann::json &mqtt)
+{
+    nlohmann::json result = section;
+    if (!result.contains("device"))
+    {
+        result["device"] = device;
+    }
+    if (mqtt.is_object())
+    {
+        for (const char *key : {"robot", "broker"})
+        {
+            if (mqtt.contains(key) && !result.contains(key))
+            {
+                result[key] = mqtt.at(key);
+            }
+        }
+    }
+    return result;
+}
+
 } // namespace network
 } // namespace bitsim

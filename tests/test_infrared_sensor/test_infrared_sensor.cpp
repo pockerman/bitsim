@@ -121,18 +121,22 @@ TEST(TestInfraredSensor, LoadsElementsAndRateFromJson)
 
 TEST(TestInfraredSensor, ParsesMessages)
 {
-    const auto message = InfraredMessage::parse(R"({"values": [0.9, 1.4, -0.2]})");
+    const auto message = InfraredMessage::parse(R"({"seq": 7, "t": 2.0, "values": [0.9, 1.4, -0.2]})");
     ASSERT_TRUE(message);
+    EXPECT_EQ(message->seq, 7u);
     ASSERT_EQ(message->values.size(), 3u);
     EXPECT_DOUBLE_EQ(message->values[0], 0.9);
     EXPECT_DOUBLE_EQ(message->values[1], 1.0);
     EXPECT_DOUBLE_EQ(message->values[2], 0.0);
 
-    EXPECT_TRUE(InfraredMessage::parse(R"({"values": [0.5], "timestamp": "2026-11-18 10:15:02"})"));
+    EXPECT_TRUE(InfraredMessage::parse(
+        R"({"seq": 7, "t": 2.0, "values": [0.5], "stamp": "2026-12-09T14:03:21.125Z"})"));
     EXPECT_FALSE(InfraredMessage::parse("not json"));
-    EXPECT_FALSE(InfraredMessage::parse(R"({"values": []})"));
-    EXPECT_FALSE(InfraredMessage::parse(R"({"values": [0.5, "dark"]})"));
-    EXPECT_FALSE(InfraredMessage::parse(R"({"values": [0.5], "timestamp": "yesterday"})"));
+    EXPECT_FALSE(InfraredMessage::parse(R"({"seq": 7, "t": 2.0, "values": []})"));
+    EXPECT_FALSE(InfraredMessage::parse(R"({"seq": 7, "t": 2.0, "values": [0.5, "dark"]})"));
+    EXPECT_FALSE(InfraredMessage::parse(R"({"seq": 7, "t": 2.0, "values": [0.5], "stamp": "yesterday"})"));
+    // no header: the format before the convention is not read
+    EXPECT_FALSE(InfraredMessage::parse(R"({"values": [0.5]})"));
 }
 
 TEST(TestInfraredSensor, TheLineSensorOfTheRobotFileFollowsTheRobot)

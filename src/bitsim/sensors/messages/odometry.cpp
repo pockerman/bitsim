@@ -1,48 +1,37 @@
 #include "bitsim/sensors/messages/odometry.h"
-#include "bitsim/extern/nlohmann/json/json.hpp"
 
-#include <stdexcept>
+#include "bitsim/network/messages.h"
 
 namespace bitsim
 {
 namespace sensors
 {
-std::optional<OdometryMessage> OdometryMessage::parse(const std::string &msg)
+
+std::optional<OdometryMessage> OdometryMessage::parse(const nlohmann::json &message)
 {
-    const auto json = nlohmann::json::parse(msg, nullptr, false);
-    if (json.is_discarded() || !json.is_object())
+    OdometryMessage m;
+    if (!m.read_header(message))
     {
         return std::nullopt;
     }
-    for (const char *key : {"x", "y", "yaw"})
+    for (const auto &[key, value] : {std::pair<const char *, real_t *>{"x", &m.x},
+                                     std::pair<const char *, real_t *>{"y", &m.y},
+                                     std::pair<const char *, real_t *>{"yaw", &m.yaw}})
     {
-        if (!json.contains(key) || !json.at(key).is_number())
+        if (!message.contains(key) || !message.at(key).is_number())
         {
             return std::nullopt;
         }
+        *value = message.at(key).get<real_t>();
     }
-
-    OdometryMessage message;
-    message.x = json.at("x").get<real_t>();
-    message.y = json.at("y").get<real_t>();
-    message.yaw = json.at("yaw").get<real_t>();
-    message.source_timestamp = message.received_timestamp;
-    if (json.contains("timestamp"))
-    {
-        if (!json.at("timestamp").is_string())
-        {
-            return std::nullopt;
-        }
-        try
-        {
-            message.source_timestamp = parse_utc_timestamp(json.at("timestamp").get<std::string>());
-        }
-        catch (const std::runtime_error &)
-        {
-            return std::nullopt;
-        }
-    }
-    return message;
+    return m;
 }
+
+std::optional<OdometryMessage> OdometryMessage::parse(const std::string &text)
+{
+    const auto json = network::parse_message(text);
+    return json ? parse(*json) : std::nullopt;
+}
+
 } // namespace sensors
 } // namespace bitsim

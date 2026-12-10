@@ -39,21 +39,17 @@ void MQTT_InfraredBackend::load(const nlohmann::json &j)
 
 bool MQTT_InfraredBackend::receive(const std::string &text)
 {
-    if (!accept_(text))
-    {
-        return false;
-    }
-    channel_.mark_received();
-    return true;
+    return channel_.deliver(text,
+                            [this](const nlohmann::json &message) { return accept_(message); });
 }
 
-bool MQTT_InfraredBackend::accept_(const std::string &text)
+bool MQTT_InfraredBackend::accept_(const nlohmann::json &json)
 {
-    const auto message = InfraredMessage::parse(text);
+    const auto message = InfraredMessage::parse(json);
     if (!message || message->values.size() != n_elements())
     {
 #ifdef BITSIM_LOG
-        BITSIM_LOG_WARN << "Ignoring an invalid infrared message: " << text;
+        BITSIM_LOG_WARN << "Ignoring an invalid infrared message: " << json.dump();
 #endif
         return false;
     }
@@ -64,7 +60,7 @@ bool MQTT_InfraredBackend::accept_(const std::string &text)
 
 std::vector<real_t> MQTT_InfraredBackend::read_values()
 {
-    channel_.read([this](const std::string &text) { return accept_(text); });
+    channel_.read([this](const nlohmann::json &message) { return accept_(message); });
 
     if (!has_message_)
     {

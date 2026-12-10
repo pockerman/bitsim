@@ -142,14 +142,16 @@ around: each turn took a few seconds, over which the drift is small.
 
 Like the other sensors, the IMU has an MQTT backend,
 \ref bitsim::sensors::backends::MQTT_IMUBackend "MQTT_IMUBackend", for a real IMU on a board that
-publishes each reading as
+publishes each reading on `<robot>/<device>/data`, in the format of the \ref bitsim_mqtt "MQTT
+convention":
 
 @code
-{"accel": [0.12, -0.03, 9.79], "gyro": [0.001, -0.002, 0.35]}
+{"seq": 812, "t": 81.234, "accel": [0.12, -0.03, 9.79], "gyro": [0.001, -0.002, 0.35]}
 @endcode
 
-in m/s² and rad/s, along the axes of the IMU, with an optional `timestamp`. Set `"backend": "MQTT"`,
-`broker` and `topic` in the `imu` section of the robot file, and connect the backend as for the
+in m/s² and rad/s, along the axes of the IMU, with an optional `temp` [C] and `stamp`. Set
+`"backend": "MQTT"` in the `imu` section of the robot file, give the robot its name in the file's
+`mqtt` section, and connect the backend as for the
 sensors of \ref bitsim_example_line_following_infrared_sonar_mqtt.
 
 ## Things to try

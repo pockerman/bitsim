@@ -136,6 +136,14 @@ struct StatusMessage
     nlohmann::json to_json() const;
 };
 
+///
+/// @brief The section of a device in a robot file, with what the robot's `mqtt` section,
+/// `{"robot": "odysseus", "broker": "tcp://localhost:1883"}`, gives every device: its `robot` and
+/// `broker`, and its `device` name, its key in the robot file. What the section sets itself stays
+///
+nlohmann::json device_section(const nlohmann::json &section, const std::string &device,
+                              const nlohmann::json &mqtt);
+
 } // namespace network
 } // namespace bitsim
 

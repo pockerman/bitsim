@@ -150,6 +150,8 @@ odometry from the board's reports and the real-time clock.
 
 - Lower the control period in `LineFollowerApp::Settings` and see how the runner's tick follows it.
 - Add the sonars to `board_robot.json` with the backend `"MQTT"` and stop the robot in front of an
-  obstacle: the application reads them by name, in both places.
+  obstacle: the application reads them by name, in both places. The board publishes each one's
+  readings on `odysseus/<its key>/data`, with the robot's name from the file's `mqtt` section; see
+  \ref bitsim_mqtt.
 - Write an application of your own as a `DiffDriveApp`, test it in the simulation with an observer
   that checks what matters, and run it on the board unchanged.

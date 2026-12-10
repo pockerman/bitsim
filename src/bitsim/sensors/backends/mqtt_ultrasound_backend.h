@@ -22,15 +22,16 @@ namespace sensors::backends
  * @class MQTT_UltrasonicBackend
  * @ingroup bitsim_sensors_backends
  * @brief A real ultrasonic sensor on a board that publishes its readings over
- * MQTT, as an UltrasoundMessage:
+ * MQTT, as an UltrasoundMessage, on `<robot>/<device>/data` (\ref bitsim_mqtt):
  *
  * @code
- * {"distance": 62.0, "unit": "cm"}
+ * {"seq": 812, "t": 81.234, "distance": 0.62}
  * @endcode
  *
  * read_values() never waits for the board. It takes every message that has
- * arrived and reports the latest distance, in metres. Until the first reading
- * arrives it reports max_distance(), as if nothing were in range, so check
+ * arrived and reports the latest distance, in metres. With no echo, and until
+ * the first reading arrives, it reports max_distance(), as if nothing were in
+ * range, so check
  * is_alive() before trusting a reading: a board that has gone quiet keeps
  * reporting its last distance.
  */
@@ -44,13 +45,13 @@ class MQTT_UltrasonicBackend : public RangeSensorBackendBase
 
     ///
     /// @brief A backend that subscribes on its own, see connect(). Give it a
-    /// topic with set_channel_config() or load()
+    /// robot and a device with set_channel_config() or load()
     ///
     MQTT_UltrasonicBackend();
 
     ///
-    /// @brief A backend that subscribes on its own to the given broker and
-    /// topic, see connect()
+    /// @brief A backend that subscribes on its own to the given broker, robot
+    /// and device, see connect()
     ///
     explicit MQTT_UltrasonicBackend(const MQTT_SensorChannel::Config &config);
 
@@ -62,7 +63,8 @@ class MQTT_UltrasonicBackend : public RangeSensorBackendBase
 
     ///
     /// @brief Read the settings, see RangeSensorBackendBase::load(). Also
-    /// reads `broker`, `topic` and `timeout` [s], all optional
+    /// reads `broker`, `robot`, `device` and `timeout` [s], all optional; see
+    /// MQTT_SensorChannel::Config
     ///
     void load(const nlohmann::json &j) override;
 
@@ -121,7 +123,7 @@ class MQTT_UltrasonicBackend : public RangeSensorBackendBase
     const UltrasoundMessage &last_value_read() const { return last_message_; }
 
   private:
-    bool accept_(const std::string &text);
+    bool accept_(const nlohmann::json &message);
 
     MQTT_SensorChannel channel_;
 

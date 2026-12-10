@@ -1,5 +1,7 @@
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 
+#include "bitsim/network/messages.h"
+
 #ifdef BITSIM_CHRONO
 
 #include "bitsim/actuators/backends/sim_dc_motor_backend.h"
@@ -322,7 +324,10 @@ void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
                                    "RobotSensorManager::register_type before loading the robot");
         }
 
-        auto sensor = factory->second(entry, body);
+        // the robot and the broker of the robot's mqtt section, and the sensor's name, for the
+        // topic a real sensor is on
+        auto sensor =
+            factory->second(network::device_section(entry, key, j.value("mqtt", json())), body);
         if (!sensor)
         {
             throw std::logic_error("The factory of the sensor type " + type +
@@ -417,7 +422,13 @@ void CHRONO_DiffDriveRobot::load(const json &j)
     pose_.set_body(chassis_);
 
     // read the sensors
-    sensor_manager_.read(j.at("sensors"), chassis_);
+    // the sensors, with the robot's mqtt section for those on a board
+    json sensors = j.at("sensors");
+    if (j.contains("mqtt"))
+    {
+        sensors["mqtt"] = j.at("mqtt");
+    }
+    sensor_manager_.read(sensors, chassis_);
 
     odometry_.reset();
     is_loaded_ = true;

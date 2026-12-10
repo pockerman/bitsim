@@ -205,26 +205,35 @@ drove on and turned onto it. At 59 s, back at the start, the sonar hears the fir
 ## Real sensors over MQTT
 
 Both sensors have an MQTT backend for real sensors on a board, as the motors of
-\ref bitsim_example_real_dc_motors do. The board publishes each reading as JSON on a topic of its own:
+\ref bitsim_example_real_dc_motors do. The board publishes each reading as JSON, in the format of
+the \ref bitsim_mqtt "MQTT convention", on `<robot>/<device>/data`:
 
 @code
-ultrasonic: {"distance": 62.0, "unit": "cm"}
-infrared:   {"values": [0.91, 0.12, 0.88]}
+odysseus/front-sonar/data: {"seq": 812, "t": 81.234, "distance": 0.62}
+odysseus/line-sensor/data: {"seq": 4051, "t": 81.236, "values": [0.91, 0.12, 0.88]}
 @endcode
 
-`unit` is m, cm or mm, and m if it is missing. The infrared message has one reflectance per
-element, in the order of the robot file. Either message can also have a `timestamp`, in UTC, as
-`"2026-11-18 10:15:02"`.
+`seq` counts the messages and `t` is the board's clock [s]; a message can also have a `stamp`, the
+moment in UTC, as `"2026-12-09T14:03:21.125Z"`. The distance is in metres, `null` with no echo. The
+infrared message has one reflectance per element, in the order of the robot file. A message without
+the header is rejected.
 
 Reading the sensor never waits for the board: it takes every message that has arrived since the
 last read and reports the latest. Until the first message arrives the ultrasonic sensor reads
 `max_distance` and the infrared elements read white, so check `is_alive()`, which is true while
-messages keep arriving, before trusting a reading. To use them, set the backend in the robot file
-and connect it:
+messages keep arriving, before trusting a reading; the backend's `channel().sequence()` counts the
+messages lost on the way. To use them, give the robot its name in the `mqtt` section of the robot
+file, set the backends, and connect them. Each sensor's topic is made from the robot's name and the
+sensor's key:
 
 @code{.json}
-"front-sonar": {"backend": "MQTT", "broker": "tcp://localhost:1883", "topic": "odysseus/sonar", ...}
-"line-sensor": {"backend": "MQTT", "broker": "tcp://localhost:1883", "topic": "odysseus/ir", ...}
+"mqtt": {"robot": "odysseus", "broker": "tcp://localhost:1883"},
+"sensors": {
+  "sensors": {
+    "front-sonar": {"backend": "MQTT", ...},
+    "line-sensor": {"backend": "MQTT", ...}
+  }
+}
 @endcode
 
 @code{.cpp}
@@ -233,10 +242,11 @@ auto sonar = std::dynamic_pointer_cast<MQTT_UltrasonicBackend>(robot.get_sonar()
 sonar->connect();
 @endcode
 
-You can try them without a board, with a broker on your computer:
+A sensor section can set its own `broker`, or a `device` name other than its key. You can try them
+without a board, with a broker on your computer:
 
 @code{.sh}
-mosquitto_pub -t odysseus/sonar -m '{"distance": 35, "unit": "cm"}'
+mosquitto_pub -t odysseus/front-sonar/data -m '{"seq": 1, "t": 0.1, "distance": 0.35}'
 @endcode
 
 ## Things to try

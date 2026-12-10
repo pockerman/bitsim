@@ -22,10 +22,11 @@ namespace sensors::backends
  * @class MQTT_InfraredBackend
  * @ingroup bitsim_sensors_backends
  * @brief Real infrared reflectance elements on a board that publishes their
- * readings over MQTT, as an InfraredMessage with one value per element:
+ * readings over MQTT, as an InfraredMessage with one value per element, on
+ * `<robot>/<device>/data` (\ref bitsim_mqtt):
  *
  * @code
- * {"values": [0.91, 0.12, 0.88]}
+ * {"seq": 812, "t": 81.234, "values": [0.91, 0.12, 0.88]}
  * @endcode
  *
  * read_values() never waits for the board. It takes every message that has
@@ -41,7 +42,7 @@ class MQTT_InfraredBackend final : public InfraredBackendBase
 
     ///
     /// @brief A backend that subscribes on its own, see connect(). Give it a
-    /// topic with set_channel_config() or load()
+    /// robot and a device with set_channel_config() or load()
     ///
     MQTT_InfraredBackend();
 
@@ -55,7 +56,8 @@ class MQTT_InfraredBackend final : public InfraredBackendBase
 
     ///
     /// @brief Read the settings, see InfraredBackendBase::load(). Also reads
-    /// `broker`, `topic` and `timeout` [s], all optional
+    /// `broker`, `robot`, `device` and `timeout` [s], all optional; see
+    /// MQTT_SensorChannel::Config
     ///
     void load(const nlohmann::json &j) override;
 
@@ -93,7 +95,7 @@ class MQTT_InfraredBackend final : public InfraredBackendBase
     const InfraredMessage &last_value_read() const noexcept { return last_message_; }
 
   private:
-    bool accept_(const std::string &text);
+    bool accept_(const nlohmann::json &message);
 
     MQTT_SensorChannel channel_;
     InfraredMessage last_message_;
