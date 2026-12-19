@@ -1,5 +1,16 @@
 # Changelog
 
+## [18.0.0](https://github.com/pockerman/bitsim/compare/v17.0.0...v18.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** RobotInterfaceBase and DiffDriveInterfaceBase, not RobotIO and DiffDriveIO ([#399](https://github.com/pockerman/bitsim/issues/399))
+
+### Refactoring
+
+* **runtime:** RobotInterfaceBase and DiffDriveInterfaceBase, not RobotIO and DiffDriveIO ([#399](https://github.com/pockerman/bitsim/issues/399)) ([bd73531](https://github.com/pockerman/bitsim/commit/bd735313c0069dfab190fd943b45a79871b705f2))
+
 ## [17.0.0](https://github.com/pockerman/bitsim/compare/v16.2.0...v17.0.0) (2026-12-19)
 
 
