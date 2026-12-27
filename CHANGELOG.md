@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.1.1](https://github.com/pockerman/bitsim/compare/v22.1.0...v22.1.1) (2026-12-27)
+
+
+### Refactoring
+
+* **runtime:** the stack apart from what runs it ([#434](https://github.com/pockerman/bitsim/issues/434)) ([d41a27d](https://github.com/pockerman/bitsim/commit/d41a27d32b7d88bbed6c710c69ba2977fcbb1de0))
+
 ## [22.1.0](https://github.com/pockerman/bitsim/compare/v22.0.0...v22.1.0) (2026-12-25)
 
 
