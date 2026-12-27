@@ -225,12 +225,12 @@ class LinePlant final : public PlantBase
     std::shared_ptr<LineRobot> robot_;
 };
 
-// A sensor that reads the robot's position
+// A sensor that reads the position of the robot it is on, which owns it: so it does not own the robot
 class PositionSensor final : public bitsim::sensors::SensorBase
 {
   public:
-    explicit PositionSensor(std::shared_ptr<const LineRobot> robot)
-        : SensorBase("PositionSensor", "Position"), robot_(std::move(robot))
+    explicit PositionSensor(const LineRobot &robot)
+        : SensorBase("PositionSensor", "Position"), robot_(robot)
     {
     }
 
@@ -240,12 +240,12 @@ class PositionSensor final : public bitsim::sensors::SensorBase
     std::string sensor_units() const override { return "m"; }
 
   private:
-    std::shared_ptr<const LineRobot> robot_;
+    const LineRobot &robot_;
 };
 
 const std::vector<real_t> &PositionSensor::read_values()
 {
-    values_.assign(1, robot_->x);
+    values_.assign(1, robot_.x);
     return values_;
 }
 
@@ -270,7 +270,7 @@ struct LineWorld
 {
     LineWorld()
     {
-        robot->sensors().add(std::make_shared<PositionSensor>(robot));
+        robot->sensors().add(std::make_shared<PositionSensor>(*robot));
         robot->sensors().get("Position")->init();
     }
 

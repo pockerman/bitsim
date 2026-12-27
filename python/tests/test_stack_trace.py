@@ -43,9 +43,14 @@ def test_a_preempted_thread_goes_back_to_ready(events):
         (0.0, "ready"), (0.001, "running"), (0.005, "ready"), (0.006, "running"),
         (0.007, "sleeping")]
     running = stack_trace.intervals(events, "slow", "running")
-    assert running == pytest.approx([(0.001, 0.004), (0.006, 0.001)])
-    assert stack_trace.intervals(events, "slow", "ready") == pytest.approx(
-        [(0.0, 0.001), (0.005, 0.001)])
+    # approx() compares flat sequences only: one interval, a start and a length, at a time
+    assert len(running) == 2
+    assert running[0] == pytest.approx((0.001, 0.004))
+    assert running[1] == pytest.approx((0.006, 0.001))
+    ready = stack_trace.intervals(events, "slow", "ready")
+    assert len(ready) == 2
+    assert ready[0] == pytest.approx((0.0, 0.001))
+    assert ready[1] == pytest.approx((0.005, 0.001))
 
 
 def test_a_state_still_open_closes_at_the_end(events):
