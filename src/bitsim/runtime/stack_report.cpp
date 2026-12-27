@@ -151,6 +151,8 @@ real_t TaskStats::response_percentile(real_t p) const { return percentile_of(res
 
 real_t TaskStats::max_start_delay() const { return max_of(start_delays); }
 
+real_t TaskStats::mean_execution() const { return mean_of(execution_times); }
+
 real_t ChainStats::mean_latency() const { return mean_of(latencies); }
 
 real_t ChainStats::max_latency() const { return max_of(latencies); }

@@ -115,6 +115,10 @@ struct TaskStats
     /// @brief The response time of every finished job, from release to finish [s], in order
     std::vector<real_t> response_times;
 
+    /// @brief The time every finished job had the core [s], in order: what the execution time model
+    /// gave in a simulation, what was measured in a real run. SampledExecutionTime replays them
+    std::vector<real_t> execution_times;
+
     /// @brief How long every started job waited for the core, from release to start [s], in order
     std::vector<real_t> start_delays;
 
@@ -143,6 +147,8 @@ struct TaskStats
     real_t response_percentile(real_t p) const;
 
     real_t max_start_delay() const;
+
+    real_t mean_execution() const;
 };
 
 ///
@@ -253,11 +259,12 @@ struct ProcessStats
 
 ///
 /// @ingroup bitsim_runtime
-/// @brief What a StackSimulation reports: the trace and the statistics of each task and core
+/// @brief What a StackSimulation or a StackRunner reports: the trace and the statistics of each
+/// task and core
 ///
 struct StackReport
 {
-    /// @brief The simulated time the report covers [s]
+    /// @brief The time, simulated or real, the report covers [s]
     real_t duration{0.0};
 
     /// @brief Every event, in the order it happened

@@ -267,6 +267,7 @@ void StackModel::finish_job(const Job &job, Time now)
     auto &task = task_at(job.task);
     ++task.stats.n_finished;
     task.stats.response_times.push_back(to_seconds(now - job.release));
+    task.stats.execution_times.push_back(to_seconds(job.execution));
     record(now, TraceEventType::FINISH, task, job.number);
 }
 

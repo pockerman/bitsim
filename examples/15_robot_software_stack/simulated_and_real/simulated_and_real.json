@@ -1,0 +1,7 @@
+{
+  "seed": 3,
+  "duration": 5.0,
+  "stack": "simulated_and_real_stack.json",
+  "traces": {"guessed": "simulated_guessed.csv", "real": "real.csv",
+             "measured": "simulated_measured.csv"}
+}
