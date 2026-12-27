@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.1.2](https://github.com/pockerman/bitsim/compare/v22.1.1...v22.1.2) (2026-12-27)
+
+
+### Documentation
+
+* **examples:** every example page shows its code ([#437](https://github.com/pockerman/bitsim/issues/437)) ([3d93693](https://github.com/pockerman/bitsim/commit/3d93693a1ceaab05d3adb3b33e0d71a31a18f5a6))
+
 ## [22.1.1](https://github.com/pockerman/bitsim/compare/v22.1.0...v22.1.1) (2026-12-27)
 
 
