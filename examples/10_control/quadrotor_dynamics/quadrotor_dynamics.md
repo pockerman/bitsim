@@ -71,9 +71,11 @@ The Python version, `quadrotor_dynamics.py`, uses bitsim's <a href="https://gith
 
 <div class="tabbed">
 
-- <b class="tab-title">C++</b>
+- <b class="tab-title">quadrotor_dynamics.cpp</b>
   \include quadrotor_dynamics.cpp
-- <b class="tab-title">Python</b>
+- <b class="tab-title">quadrotor_dynamics.py</b>
   \include quadrotor_dynamics.py
+- <b class="tab-title">plot.py</b>
+  \include quadrotor_dynamics/plot.py
 
 </div>

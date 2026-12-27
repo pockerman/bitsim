@@ -398,3 +398,7 @@ horizontal, than at 90 degrees, where it hangs on the joint.
 5. Replace six-step commutation with sinusoidal commutation: apply a voltage to all three phases,
    proportional to their back-EMF shapes. You will need a model with three currents. What happens to the
    torque ripple?
+
+## The code
+
+\include bldc_motor.cpp

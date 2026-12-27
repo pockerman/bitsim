@@ -374,3 +374,18 @@ of 0.1 and 0.2 ms of the motor driver and the IMU driver mostly fall between two
   end; the tasks above it run as if alone.
 - The fair `NORMAL` policy shares the core by the time each thread has had: a light stack mostly
   wins against a heavy task, but now and then a job waits a few milliseconds.
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">cpu_overload.cpp</b>
+  \include cpu_overload.cpp
+- <b class="tab-title">cpu_overload_config.h</b>
+  \include cpu_overload_config.h
+- <b class="tab-title">cpu_overload_tasks.h</b>
+  \include cpu_overload_tasks.h
+- <b class="tab-title">cpu_overload.json</b>
+  \include cpu_overload.json
+
+</div>

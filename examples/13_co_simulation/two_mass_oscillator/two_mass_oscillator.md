@@ -120,4 +120,11 @@ python examples/13_co_simulation/two_mass_oscillator/plot.py oscillator.csv two_
 
 ## The code
 
-\include two_mass_oscillator.cpp
+<div class="tabbed">
+
+- <b class="tab-title">two_mass_oscillator.cpp</b>
+  \include two_mass_oscillator.cpp
+- <b class="tab-title">plot.py</b>
+  \include two_mass_oscillator/plot.py
+
+</div>

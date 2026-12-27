@@ -181,3 +181,6 @@ $$
 p_{wr} + R_{wr} p_{rc} = (0, 0, 0.22)
 $$
 
+## The code
+
+\include chrono_rigid_body.cpp

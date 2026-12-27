@@ -5,6 +5,8 @@ The examples live in examples/<section>/<name>/, with the source <name>.cpp. Eve
 - is built by its section: examples/<section>/CMakeLists.txt has BITSIM_ADD_EXAMPLE(<name> ...);
 - has a page <name>.md whose first line is
       \\page bitsim_example_<name> <title>
+- shows its code: the page has an \\include of every source of the example, its headers, scripts
+  and JSON files too. Scripts that only make a GIF for the page, *gif*.py, are left out;
 - is linked from examples/examples.md.
 
 Usage: ci/check_example_docs.py [path-to-bitsim]
@@ -12,6 +14,17 @@ Usage: ci/check_example_docs.py [path-to-bitsim]
 import re
 import sys
 from pathlib import Path
+
+
+# The files of an example that its page must show
+CODE = {".cpp", ".cu", ".h", ".ino", ".py", ".json"}
+
+
+def missing_code(directory: Path, page: str) -> list[str]:
+    """The files of the example in directory that its page does not include."""
+    included = {Path(name).name for name in re.findall(r"\\include(?:\{[^}]*\})? +(\S+)", page)}
+    return [str(path.relative_to(directory)) for path in sorted(directory.rglob("*"))
+            if path.suffix in CODE and "gif" not in path.name and path.name not in included]
 
 
 def main() -> int:
@@ -44,6 +57,8 @@ def main() -> int:
         if not re.fullmatch(rf"\\page bitsim_example_{name} \S.*", first):
             errors.append(f"{page.relative_to(root)}: the first line must be "
                           f"'\\page bitsim_example_{name} <title>', not '{first}'")
+        for path in missing_code(directory, text):
+            errors.append(f"{page.relative_to(root)} does not show {path}: add an \\include of it")
         if name not in linked:
             errors.append(f"examples/examples.md does not link to \\ref bitsim_example_{name}")
 
@@ -59,7 +74,7 @@ def main() -> int:
     for error in errors:
         print(f"error: {error}")
     if not errors:
-        print(f"{len(names)} examples are built, have a page and are linked from examples.md")
+        print(f"{len(names)} examples are built, have a page that shows their code, and are linked from examples.md")
     return 1 if errors else 0
 
 

@@ -33,4 +33,11 @@ on the way, and waits for a key before the next one; Esc stops it.
 
 ## The code
 
-\include mqtt_camera.cpp
+<div class="tabbed">
+
+- <b class="tab-title">mqtt_camera.cpp</b>
+  \include mqtt_camera.cpp
+- <b class="tab-title">camera_feed.py</b>
+  \include mqtt_camera/camera_feed.py
+
+</div>

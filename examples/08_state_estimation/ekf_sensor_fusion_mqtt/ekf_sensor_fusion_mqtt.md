@@ -96,4 +96,13 @@ estimate is smoother. The speed in the state is the input's, which is noisy, as 
 
 ## The code
 
-\include ekf_sensor_fusion_mqtt.cpp
+<div class="tabbed">
+
+- <b class="tab-title">ekf_sensor_fusion_mqtt.cpp</b>
+  \include ekf_sensor_fusion_mqtt.cpp
+- <b class="tab-title">extended_kalman_filter.py</b>
+  \include ekf_sensor_fusion_mqtt/extended_kalman_filter.py
+- <b class="tab-title">plot.py</b>
+  \include ekf_sensor_fusion_mqtt/plot.py
+
+</div>

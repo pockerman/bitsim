@@ -47,4 +47,11 @@ and the name of the device from its key; see \ref bitsim_sensors.
 
 ## The code
 
-\include mqtt_ultrasonic_sensor.cpp
+<div class="tabbed">
+
+- <b class="tab-title">mqtt_ultrasonic_sensor.cpp</b>
+  \include mqtt_ultrasonic_sensor.cpp
+- <b class="tab-title">feed.py</b>
+  \include mqtt_ultrasonic_sensor/feed.py
+
+</div>

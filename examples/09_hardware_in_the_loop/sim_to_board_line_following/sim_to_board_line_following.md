@@ -157,3 +157,16 @@ odometry from the board's reports and the real-time clock.
   \ref bitsim_mqtt.
 - Write an application of your own as a `DiffDriveApp`, test it in the simulation with an observer
   that checks what matters, and run it on the board unchanged.
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">sim_to_board_line_following.cpp</b>
+  \include sim_to_board_line_following.cpp
+- <b class="tab-title">line_follower_app.h</b>
+  \include sim_to_board_line_following/line_follower_app.h
+- <b class="tab-title">board_robot.json</b>
+  \include sim_to_board_line_following/board_robot.json
+
+</div>

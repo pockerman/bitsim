@@ -11,10 +11,12 @@ The Python version, `kalman_filter.py`, uses bitsim's <a href="https://github.co
 
 <div class="tabbed">
 
-- <b class="tab-title">C++</b>
+- <b class="tab-title">kalman_filter.cpp</b>
   \include kalman_filter.cpp
-- <b class="tab-title">Python</b>
+- <b class="tab-title">kalman_filter.py</b>
   \include kalman_filter.py
+- <b class="tab-title">plot.py</b>
+  \include 08_state_estimation/kalman_filter/plot.py
 
 </div>
 

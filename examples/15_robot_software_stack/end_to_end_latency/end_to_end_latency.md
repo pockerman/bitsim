@@ -170,3 +170,24 @@ From Python, `read_trace()`, `timeline()` and `plot_gantt()` give the same.
 - The phase of a periodic task matters as much as its rate: released when a fresh input is there,
   the controller acts on data 3.3 ms younger for the same work.
 - Waking a task by its input gives the least latency and age, at the cost of a job per message.
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">end_to_end_latency.cpp</b>
+  \include end_to_end_latency.cpp
+- <b class="tab-title">end_to_end_latency_config.h</b>
+  \include end_to_end_latency_config.h
+- <b class="tab-title">end_to_end_latency_tasks.h</b>
+  \include end_to_end_latency_tasks.h
+- <b class="tab-title">end_to_end_latency.json</b>
+  \include end_to_end_latency.json
+- <b class="tab-title">end_to_end_latency_aligned.json</b>
+  \include end_to_end_latency_aligned.json
+- <b class="tab-title">end_to_end_latency_sampled.json</b>
+  \include end_to_end_latency_sampled.json
+- <b class="tab-title">end_to_end_latency_triggered.json</b>
+  \include end_to_end_latency_triggered.json
+
+</div>

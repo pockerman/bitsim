@@ -252,3 +252,14 @@ controller's release to the wheels, and where the robot ended.
 
 The cores here were lightly loaded. The next example loads them until the tasks no longer fit,
 and shows which deadlines are missed first and what that does to the robot.
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">processes_and_messages.cpp</b>
+  \include processes_and_messages.cpp
+- <b class="tab-title">processes_and_messages.json</b>
+  \include processes_and_messages.json
+
+</div>

@@ -113,3 +113,7 @@ Here each task had a thread of its own with a fixed priority. The next example,
 \ref bitsim_example_processes_and_policies, places the same three tasks as a robot's software is
 placed: in processes, with the policy a process gets unless it asks for another, an executor that
 may run several tasks on one thread, and a second core.
+
+## The code
+
+\include task_scheduling.cpp
