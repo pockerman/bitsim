@@ -3,7 +3,7 @@
 
 /**
  * \file
- * \brief The checks a StackSimulation runs on what is added to it, before it adds it. Each throws
+ * \brief The checks a stack runs on what is added to it, before it adds it. Each throws
  * std::invalid_argument, saying what is wrong.
  */
 

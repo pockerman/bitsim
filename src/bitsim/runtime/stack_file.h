@@ -4,9 +4,10 @@
 // The rows of the table must stay one line each
 // clang-format off
 /// @file
-/// @brief Reading a stack file: the configurations of StackSimulation from JSON
+/// @brief Reading a stack file: the configurations of a StackSimulation or a StackRunner from JSON
 ///
-/// @details A stack file is a JSON object; StackSimulation::from_file() reads it. Its keys:
+/// @details A stack file is a JSON object; StackSimulation::from_file() reads it to simulate the
+/// stack, StackRunner::from_file() to run it for real. Its keys:
 ///
 /// | Key | Holds | Read by |
 /// | --- | ----- | ------- |
