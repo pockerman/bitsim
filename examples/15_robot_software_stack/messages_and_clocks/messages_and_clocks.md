@@ -172,3 +172,7 @@ controller read the pose.
 The messages so far carry made-up values. The next example puts the robot at the end of the
 chain: sensor tasks read its simulated sensors, the command topic drives its motors, and the
 timing of the software shows in how the robot moves.
+
+## The code
+
+\include messages_and_clocks.cpp

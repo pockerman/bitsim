@@ -272,3 +272,7 @@ of \f$E\f$ by both: this is the chain \f$X_{W1} X_{12} X_{23} X_{3E}\f$ at work.
    spatial arm for it.
 4. Plot the workspace of the planar arm when joint 2 can only move between \f$-90^\circ\f$ and
    \f$90^\circ\f$. Is it still a ring?
+
+## The code
+
+\include forward_kinematics.cpp

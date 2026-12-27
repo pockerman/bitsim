@@ -197,3 +197,26 @@ The four runs took 228 s of wall time together, on a laptop with 8 cores.
 - A job's code runs when the job starts; what its execution time changes is when the jobs after it
   start.
 - Independent simulations, each with its own Chrono system, run at once with parallel_map.
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">navigation_stack.cpp</b>
+  \include navigation_stack.cpp
+- <b class="tab-title">navigation_stack_app.h</b>
+  \include navigation_stack_app.h
+- <b class="tab-title">navigation_stack_config.h</b>
+  \include navigation_stack_config.h
+- <b class="tab-title">navigation_stack.json</b>
+  \include navigation_stack.json
+- <b class="tab-title">navigation_stack_ideal.json</b>
+  \include navigation_stack_ideal.json
+- <b class="tab-title">navigation_stack_one_thread.json</b>
+  \include navigation_stack_one_thread.json
+- <b class="tab-title">navigation_stack_slow_scan.json</b>
+  \include navigation_stack_slow_scan.json
+- <b class="tab-title">navigation_stack_threads.json</b>
+  \include navigation_stack_threads.json
+
+</div>

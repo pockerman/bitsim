@@ -175,3 +175,7 @@ behind each input was when it was used, and where the robot ended: really, and b
 Everything here ran in one process on one core. The next example splits the same stack into
 processes and puts them on two cores, and shows the latency each crossing adds from the sensors to
 the motors.
+
+## The code
+
+\include multi_rate_sensors.cpp

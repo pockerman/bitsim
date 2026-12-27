@@ -179,3 +179,7 @@ The trajectory is in first_robot_app.csv
 
 \ref bitsim_example_task_scheduling leaves the robot aside and gives the computer a cost: tasks
 whose jobs take time and share a core, and how their priorities decide when each one answers.
+
+## The code
+
+\include first_robot_app.cpp

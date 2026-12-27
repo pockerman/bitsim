@@ -96,9 +96,11 @@ The Python version, `extended_kalman_filter.py`, uses bitsim's <a href="https://
 
 <div class="tabbed">
 
-- <b class="tab-title">C++</b>
+- <b class="tab-title">extended_kalman_filter.cpp</b>
   \include extended_kalman_filter.cpp
-- <b class="tab-title">Python</b>
-  \include 08_state_estimation/extended_kalman_filter/extended_kalman_filter.py
+- <b class="tab-title">extended_kalman_filter.py</b>
+  \include extended_kalman_filter/extended_kalman_filter.py
+- <b class="tab-title">plot.py</b>
+  \include extended_kalman_filter/plot.py
 
 </div>

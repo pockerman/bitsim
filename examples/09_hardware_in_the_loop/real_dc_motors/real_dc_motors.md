@@ -289,3 +289,16 @@ hardware in the loop is for. A slower ramp of the speed targets, or stronger mot
 4. Double `speed_kp` in the robot file and rerun `--simulated-motors` and `--fake-board`. Which one gets
    better, and which one gets worse?
 5. Lower the friction of the floor to 0.2. How large does the error of odometry get after one square?
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">real_dc_motors.cpp</b>
+  \include real_dc_motors.cpp
+- <b class="tab-title">arduino_secrets.example.h</b>
+  \include real_dc_motors_board/arduino_secrets.example.h
+- <b class="tab-title">real_dc_motors_board.ino</b>
+  \include real_dc_motors_board.ino
+
+</div>

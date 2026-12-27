@@ -163,3 +163,26 @@ readings, and the clock's 1.25 ms moves it to the wrong side.
   rate too keeps the clock where the step put it.
 - An asymmetric path biases the clock by half the difference, and no stamp shows it: with 5 ms
   between IMU readings, 1.25 ms pairs a third of the images wrong.
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">clock_sync.cpp</b>
+  \include clock_sync.cpp
+- <b class="tab-title">clock_sync_config.h</b>
+  \include clock_sync_config.h
+- <b class="tab-title">clock_sync_tasks.h</b>
+  \include clock_sync_tasks.h
+- <b class="tab-title">clock_sync.json</b>
+  \include clock_sync.json
+- <b class="tab-title">clock_sync_asymmetric.json</b>
+  \include clock_sync_asymmetric.json
+- <b class="tab-title">clock_sync_none.json</b>
+  \include clock_sync_none.json
+- <b class="tab-title">clock_sync_rate.json</b>
+  \include clock_sync_rate.json
+- <b class="tab-title">clock_sync_steps.json</b>
+  \include clock_sync_steps.json
+
+</div>

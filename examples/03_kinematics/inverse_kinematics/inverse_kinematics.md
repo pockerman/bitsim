@@ -325,3 +325,7 @@ is why the elbow-up solution facing the target is the one the arm uses.
    iterations, and to the final error?
 5. Replace the closed-form solution in section 6 by the numerical one, starting from the joint angles of
    the previous step. How many iterations does it need per step?
+
+## The code
+
+\include inverse_kinematics.cpp

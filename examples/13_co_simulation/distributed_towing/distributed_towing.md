@@ -112,4 +112,11 @@ cost more than a round trip: a physics engine, a detailed model of a motor, or a
 
 ## The code
 
-\include distributed_towing.cpp
+<div class="tabbed">
+
+- <b class="tab-title">distributed_towing.cpp</b>
+  \include distributed_towing.cpp
+- <b class="tab-title">plot.py</b>
+  \include distributed_towing/plot.py
+
+</div>

@@ -147,3 +147,7 @@ level, and the fair scheduler has had no chance yet to tell them apart; by 200 m
 So far the tasks only take time. \ref bitsim_example_messages_and_clocks gives them something to
 say: messages on topics, with stamps, queues and latencies, a task woken by a message rather than
 a clock, and a clock for each process.
+
+## The code
+
+\include processes_and_policies.cpp

@@ -266,3 +266,14 @@ int main() {
     return 0;
 }
 @endcode
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">chrono_rigid_body_simulation.cpp</b>
+  \include chrono_rigid_body_simulation.cpp
+- <b class="tab-title">config.json</b>
+  \include chrono_rigid_body_simulation/config.json
+
+</div>

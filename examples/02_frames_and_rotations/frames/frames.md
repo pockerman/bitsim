@@ -199,3 +199,7 @@ changes too, because the sensor is not at the centre of the rotation.
 2. Mount the sensor tilted \f$30^\circ\f$ downwards. Hint: compose rotations with quaternion `operator*`.
 3. Compute `obstacle in S` at \f$t = 1\f$ by hand and compare it with the output.
 4. In section 5, transform `front_of_robot` as a direction instead of a point. Which values change, and why?
+
+## The code
+
+\include frames.cpp
