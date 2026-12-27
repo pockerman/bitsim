@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -20,18 +21,25 @@
 #include <utility>
 #include <vector>
 
+#include <pthread.h>
+#include <sched.h>
+#include <sys/resource.h>
+
 namespace
 {
 
+using bitsim::int_t;
 using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::runtime::ChainConfig;
 using bitsim::runtime::ClockCorrection;
 using bitsim::runtime::ConstantExecutionTime;
+using bitsim::runtime::CoreConfig;
 using bitsim::runtime::Executor;
 using bitsim::runtime::PlantBase;
 using bitsim::runtime::ProcessConfig;
 using bitsim::runtime::Publisher;
+using bitsim::runtime::SchedulingPolicy;
 using bitsim::runtime::StackContext;
 using bitsim::runtime::StackReport;
 using bitsim::runtime::StackRunner;
@@ -169,6 +177,91 @@ std::vector<TraceEvent> events_of(const StackReport &report, const std::string &
                  [&](const TraceEvent &event) { return event.task == task && event.type == type; });
     return events;
 }
+
+// The CPUs this program may run on, in order
+std::vector<uint_t> allowed_cpus()
+{
+    cpu_set_t cpus;
+    CPU_ZERO(&cpus);
+    sched_getaffinity(0, sizeof(cpus), &cpus);
+    std::vector<uint_t> allowed;
+    for (uint_t i = 0; i < CPU_SETSIZE; ++i)
+    {
+        if (CPU_ISSET(i, &cpus))
+        {
+            allowed.push_back(i);
+        }
+    }
+    return allowed;
+}
+
+CoreConfig core_on(const std::string &name, uint_t cpu)
+{
+    CoreConfig core;
+    core.name = name;
+    core.cpu = cpu;
+    return core;
+}
+
+// How the operating system schedules the calling thread
+struct Scheduled
+{
+    static Scheduled now();
+
+    std::vector<uint_t> cpus;
+    int policy{0};
+    int priority{0};
+    int nice{0};
+    std::string name;
+};
+
+Scheduled Scheduled::now()
+{
+    Scheduled scheduled;
+    scheduled.cpus = allowed_cpus();
+    scheduled.policy = sched_getscheduler(0);
+    sched_param parameters{};
+    sched_getparam(0, &parameters);
+    scheduled.priority = parameters.sched_priority;
+    scheduled.nice = getpriority(PRIO_PROCESS, 0);
+    std::array<char, 16> name{};
+    pthread_getname_np(pthread_self(), name.data(), name.size());
+    scheduled.name = name.data();
+    return scheduled;
+}
+
+// Whether this user may give a thread the real-time priority
+bool real_time_allowed(int_t priority)
+{
+    bool allowed = false;
+    std::thread probe(
+        [&]
+        {
+            sched_param parameters{};
+            parameters.sched_priority = static_cast<int>(priority);
+            allowed = sched_setscheduler(0, SCHED_FIFO, &parameters) == 0;
+        });
+    probe.join();
+    return allowed;
+}
+
+// Run a stack of one task, whose process is as given, with its scheduling applied; how its thread
+// was scheduled
+Scheduled run_scheduled(const CoreConfig &core, const ProcessConfig &config, int_t priority = 0)
+{
+    Scheduled scheduled;
+    StackRunnerOptions options;
+    options.apply_scheduling = true;
+    StackRunner runner(options);
+    auto task = periodic("task_with_a_long_name", 0.01);
+    task.priority = priority;
+    runner.add_core(core).add_process(config).add_task(
+        task, std::make_shared<CallTask>([&](TaskContextBase &) { scheduled = Scheduled::now(); }));
+    runner.run(0.01);
+    return scheduled;
+}
+
+const auto FIFO_PRIORITY = int_t{2};
 
 } // namespace
 
@@ -413,4 +506,96 @@ TEST(TestStackRunner, SimulationReportsExecutionTimes)
     const auto report = sim.run(0.015);
     EXPECT_EQ(report.task("task").execution_times, (std::vector<real_t>{0.002, 0.002}));
     EXPECT_DOUBLE_EQ(report.task("task").mean_execution(), 0.002);
+}
+
+// The thread runs on the last CPU this program may use, with its process's nice value, which anyone
+// may raise, and is named after its task, cut to Linux's 15 characters
+TEST(TestStackRunner, AppliesCpuAndNice)
+{
+    const auto cpu = allowed_cpus().back();
+    auto config = process("robot", Executor::THREAD_PER_TASK);
+    config.nice = 19;
+    const auto scheduled = run_scheduled(core_on("core0", cpu), config);
+    EXPECT_EQ(scheduled.cpus, std::vector<uint_t>{cpu});
+    EXPECT_EQ(scheduled.policy, SCHED_OTHER);
+    EXPECT_EQ(scheduled.nice, 19);
+    EXPECT_EQ(scheduled.name, "task_with_a_lon");
+    // This thread, which ran it, is as it was
+    EXPECT_EQ(allowed_cpus().back(), cpu);
+    EXPECT_NE(Scheduled::now().nice, 19);
+
+    config.executor = Executor::SINGLE_THREADED;
+    EXPECT_EQ(run_scheduled(core_on("core0", cpu), config).name, "robot");
+}
+
+TEST(TestStackRunner, AppliesRealTimePolicies)
+{
+    if (!real_time_allowed(FIFO_PRIORITY + 1))
+    {
+        GTEST_SKIP() << "this user may not use real-time priorities (ulimit -r)";
+    }
+    const auto core = core_on("core0", allowed_cpus().back());
+    auto config = process("robot", Executor::THREAD_PER_TASK);
+    config.policy = SchedulingPolicy::FIFO;
+    config.priority = FIFO_PRIORITY;
+    EXPECT_EQ(run_scheduled(core, config).policy, SCHED_FIFO);
+    EXPECT_EQ(run_scheduled(core, config).priority, FIFO_PRIORITY);
+    // The task's own priority
+    EXPECT_EQ(run_scheduled(core, config, FIFO_PRIORITY + 1).priority, FIFO_PRIORITY + 1);
+    config.policy = SchedulingPolicy::ROUND_ROBIN;
+    EXPECT_EQ(run_scheduled(core, config).policy, SCHED_RR);
+}
+
+// Without the rights the run does not start, and says which limit it needs
+TEST(TestStackRunner, SchedulingNotAllowed)
+{
+    if (real_time_allowed(FIFO_PRIORITY))
+    {
+        GTEST_SKIP() << "this user may use real-time priorities";
+    }
+    auto config = process("robot", Executor::THREAD_PER_TASK);
+    config.policy = SchedulingPolicy::FIFO;
+    config.priority = FIFO_PRIORITY;
+    try
+    {
+        run_scheduled(core_on("core0", allowed_cpus().back()), config);
+        FAIL() << "the run started";
+    }
+    catch (const std::runtime_error &error)
+    {
+        EXPECT_NE(std::string(error.what()).find("RLIMIT_RTPRIO"), std::string::npos);
+        EXPECT_NE(std::string(error.what()).find("robot"), std::string::npos);
+    }
+}
+
+// A core with a process needs a CPU of its own that exists; one without a process needs none
+TEST(TestStackRunner, ChecksTheCpus)
+{
+    const auto cpus = allowed_cpus();
+    const auto run = [](const std::vector<CoreConfig> &cores)
+    {
+        StackRunnerOptions options;
+        options.apply_scheduling = true;
+        StackRunner runner(options);
+        for (const auto &core : cores)
+        {
+            runner.add_core(core);
+        }
+        runner.add_process(process("robot", Executor::THREAD_PER_TASK));
+        if (cores.size() > 1)
+        {
+            auto second = process("second", Executor::THREAD_PER_TASK);
+            second.core = "core1";
+            runner.add_process(second);
+        }
+        runner.add_task(periodic("task", 0.01), std::make_shared<CountTask>("/count"));
+        return runner.run(0.01);
+    };
+    CoreConfig no_cpu;
+    no_cpu.name = "core0";
+    EXPECT_THROW(run({no_cpu}), std::invalid_argument);
+    EXPECT_THROW(run({core_on("core0", CPU_SETSIZE + 1)}), std::invalid_argument);
+    EXPECT_THROW(run({core_on("core0", cpus[0]), core_on("core1", cpus[0])}),
+                 std::invalid_argument);
+    EXPECT_EQ(run({core_on("core0", cpus[0])}).task("task").n_released, 2u);
 }

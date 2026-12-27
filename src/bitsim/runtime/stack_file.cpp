@@ -27,9 +27,12 @@ using utils::io::get_optional;
 // The keys of the stack, of each kind of entry, and of their objects
 const auto STACK_KEYS = std::vector<std::string>{"cores",  "processes",  "topics", "tasks",
                                                  "chains", "plant_step", "ideal"};
-const auto CORE_KEYS =
-    std::vector<std::string>{"name", "round_robin_slice", "normal_latency",
-                             "normal_min_granularity", "normal_wakeup_granularity"};
+const auto CORE_KEYS = std::vector<std::string>{"name",
+                                                "round_robin_slice",
+                                                "normal_latency",
+                                                "normal_min_granularity",
+                                                "normal_wakeup_granularity",
+                                                "cpu"};
 const auto CLOCK_KEYS = std::vector<std::string>{"offset", "drift_ppm", "jitter"};
 const auto PROCESS_KEYS =
     std::vector<std::string>{"name", "core", "executor", "policy", "priority", "nice", "clock"};
@@ -348,6 +351,7 @@ CoreConfig read_core_config(const json &core)
             config.normal_wakeup_granularity =
                 get_optional<real_t>(core, "normal_wakeup_granularity")
                     .value_or(config.normal_wakeup_granularity);
+            config.cpu = get_optional<uint_t>(core, "cpu");
             return config;
         });
 }

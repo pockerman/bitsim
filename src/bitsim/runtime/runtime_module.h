@@ -32,7 +32,8 @@
  *
  * A StackRunner runs the same stack for real, from the same description: each task's code on its
  * thread, in real time. Its report has the execution times it measured, which a
- * SampledExecutionTime gives back to the simulation.
+ * SampledExecutionTime gives back to the simulation. With StackRunnerOptions::apply_scheduling the
+ * threads get the CPUs, policies, priorities and nice values of the stack.
  *
  * A DiffDriveApp written for a Runner runs on a stack unchanged, as tasks, DiffDriveAppTasks:
  * sensor tasks hand it the readings that arrived on their topics, and a step task calls its step

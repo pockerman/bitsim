@@ -3,6 +3,7 @@
 
 #include "bitsim/bitsim_types.h"
 
+#include <optional>
 #include <string>
 
 namespace bitsim
@@ -37,6 +38,10 @@ struct CoreConfig
     /// @brief How far behind in virtual runtime a waking NORMAL thread must be to preempt the
     /// running one [s]
     real_t normal_wakeup_granularity{0.001};
+
+    /// @brief The number of the computer's CPU this core is, as Linux counts them, from 0: where a
+    /// StackRunner that applies the scheduling runs the core's threads. A simulation ignores it
+    std::optional<uint_t> cpu{};
 };
 
 } // namespace runtime

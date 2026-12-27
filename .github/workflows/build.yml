@@ -40,7 +40,10 @@ jobs:
         run: cmake --build build --parallel "$(nproc)"
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure --no-tests=error
+        # Real-time priorities for the tests of StackRunner's scheduling, which skip without them
+        run: |
+          sudo prlimit --pid $$ --rtprio=99
+          ctest --test-dir build --output-on-failure --no-tests=error
 
       - name: Check the install
         run: ./ci/check_install.sh build
