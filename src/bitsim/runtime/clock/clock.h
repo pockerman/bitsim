@@ -114,6 +114,12 @@ class RealTimeClock final : public Clock
     void restart();
 
     ///
+    /// @brief Restart, with the time 0 at start, which may be still to come: until then the time is
+    /// negative. Clocks of several processes of a computer restarted so agree
+    ///
+    void restart(std::chrono::steady_clock::time_point start);
+
+    ///
     /// @brief How many times wait_until() was called for a time that had passed
     ///
     uint_t n_overruns() const noexcept { return n_overruns_; }

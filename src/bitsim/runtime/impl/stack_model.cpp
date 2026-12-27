@@ -13,7 +13,15 @@ namespace runtime
 namespace impl
 {
 
-StackModel::StackModel(uint_t seed, bool keep_trace) : keep_trace(keep_trace), generator(seed) {}
+StackModel::StackModel(uint_t seed, bool keep_trace, std::string only_process)
+    : keep_trace(keep_trace), only_process(std::move(only_process)), generator(seed)
+{
+}
+
+bool StackModel::keeps(const std::string &process) const
+{
+    return only_process.empty() || process == only_process;
+}
 
 void StackModel::check_not_started() const
 {
@@ -46,7 +54,7 @@ void StackModel::add_process(const ProcessConfig &config)
     check_not_started();
     const uint_t core = check_process(config, cores, processes);
     processes.emplace_back(config, core);
-    if (config.executor == Executor::SINGLE_THREADED)
+    if (config.executor == Executor::SINGLE_THREADED && keeps(config.name))
     {
         auto &process = processes.back();
         process.thread = threads.size();
@@ -59,6 +67,10 @@ void StackModel::add_task(const TaskConfig &config, std::shared_ptr<TaskBase> co
 {
     check_not_started();
     const uint_t process_index = check_task(config, processes, tasks);
+    if (!keeps(config.process))
+    {
+        return;
+    }
     const auto &process = process_at(process_index);
     uint_t thread = 0;
     if (process.thread)
@@ -126,9 +138,26 @@ void StackModel::start(Time now)
     }
 }
 
+// Of a chain through processes that are elsewhere, only the topics used here are known, and what
+// starts them all has to check its links
 void StackModel::link_chain(uint_t index)
 {
     const auto &config = chain_at(index).config;
+    if (only_process.empty())
+    {
+        check_chain_links(config);
+    }
+    for (uint_t k = 0; k < config.topics.size(); ++k)
+    {
+        if (const auto topic = find_named(topics, config.topics[k]))
+        {
+            topic_at(*topic).chains.emplace_back(index, k);
+        }
+    }
+}
+
+void StackModel::check_chain_links(const ChainConfig &config) const
+{
     const auto fail = [&](const std::string &what)
     { throw std::invalid_argument("Stack: chain " + config.name + " " + what); };
 
@@ -157,10 +186,6 @@ void StackModel::link_chain(uint_t index)
     if (topic_at(path.back()).subscribers.empty())
     {
         fail("has no task that reads its last topic, " + config.topics.back());
-    }
-    for (uint_t k = 0; k < path.size(); ++k)
-    {
-        topic_at(path[k]).chains.emplace_back(index, k);
     }
 }
 

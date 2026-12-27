@@ -51,8 +51,13 @@ struct StackModel
     ///
     /// @param seed The seed of the execution times, the losses and the clocks' noise
     /// @param keep_trace Whether record() keeps the events
+    /// @param only_process The one process whose threads and tasks it keeps, the others of the
+    /// stack being elsewhere; empty for all of them
     ///
-    StackModel(uint_t seed, bool keep_trace);
+    StackModel(uint_t seed, bool keep_trace, std::string only_process = {});
+
+    // Whether the threads and tasks of the process are kept
+    bool keeps(const std::string &process) const;
 
     // Building the stack, before it starts. Each checks what it adds
     void check_not_started() const;
@@ -137,6 +142,7 @@ struct StackModel
     TopicPublisher &publisher_at(uint_t index) { return element(publishers, index); }
 
     bool keep_trace;
+    std::string only_process;
     ExecutionTimeBase::generator_type generator;
     std::vector<Core> cores;
     std::vector<Process> processes;
@@ -151,6 +157,7 @@ struct StackModel
 
   private:
     void link_chain(uint_t chain);
+    void check_chain_links(const ChainConfig &config) const;
     bool has_publisher(uint_t topic) const;
     bool has_hop(uint_t from, uint_t to) const;
     uint_t topic_named(const std::string &name);

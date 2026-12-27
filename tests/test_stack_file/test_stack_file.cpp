@@ -519,3 +519,17 @@ TEST(TestTaskRegistry, TheLibrarysTypesAreRegistered)
     EXPECT_THROW(TaskRegistry::keys("absent"), std::invalid_argument);
     EXPECT_THROW(TaskRegistry::register_type("", {}), std::invalid_argument);
 }
+
+// The transport of a stack that names none is MQTT; one that is wrong is an error in a simulation
+// too, which does not use it
+TEST_F(TestStackFile, ATransport)
+{
+    auto stack = TWO_TASKS;
+    EXPECT_EQ(bitsim::runtime::read_transport(stack), json({{"type", "mqtt"}}));
+    stack["transport"] = {{"type", "unix_socket"}};
+    EXPECT_EQ(bitsim::runtime::read_transport(stack), stack["transport"]);
+    EXPECT_NO_THROW(StackSimulation::from_json(stack, NO_CONTEXT, OPTIONS));
+    stack["transport"]["broker"] = "tcp://localhost:1883";
+    const auto error = error_of([&] { StackSimulation::from_json(stack, NO_CONTEXT, OPTIONS); });
+    EXPECT_TRUE(contains(error, "broker")) << error;
+}

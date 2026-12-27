@@ -35,6 +35,11 @@
  * SampledExecutionTime gives back to the simulation. With StackRunnerOptions::apply_scheduling the
  * threads get the CPUs, policies, priorities and nice values of the stack.
  *
+ * It can also run one process of the stack, StackRunnerOptions::process, whose topics
+ * StackRunner::connect() joins to the other processes over a distributed::Transport: MQTT or Unix
+ * sockets, as the "transport" of the stack file says. The MessageRegistry has the types of message
+ * that can cross, and an application adds its own.
+ *
  * A DiffDriveApp written for a Runner runs on a stack unchanged, as tasks, DiffDriveAppTasks:
  * sensor tasks hand it the readings that arrived on their topics, and a step task calls its step
  * with the robot over topics, the odometry that arrived and commands published, so that it can be

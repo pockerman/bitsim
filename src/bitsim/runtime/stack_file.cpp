@@ -1,4 +1,5 @@
 #include "bitsim/runtime/stack_file.h"
+#include "bitsim/distributed/transport_registry.h"
 #include "bitsim/runtime/execution_time_base.h"
 #include "bitsim/runtime/execution_time_models.h"
 #include "bitsim/runtime/stack_runner.h"
@@ -26,7 +27,10 @@ using utils::io::get_optional;
 
 // The keys of the stack, of each kind of entry, and of their objects
 const auto STACK_KEYS = std::vector<std::string>{"cores",  "processes",  "topics", "tasks",
-                                                 "chains", "plant_step", "ideal"};
+                                                 "chains", "plant_step", "ideal",  "transport"};
+
+// How the processes of a stack that does not say reach each other
+const auto DEFAULT_TRANSPORT = json{{"type", "mqtt"}};
 const auto CORE_KEYS = std::vector<std::string>{"name",
                                                 "round_robin_slice",
                                                 "normal_latency",
@@ -229,15 +233,18 @@ std::vector<std::string> keys_of(const std::optional<std::string> &type)
     return keys;
 }
 
+// Without the code of a task of another process than only, if that is given: its robot is there
 template <typename Stack>
-void add_task_from_json(Stack &stack, const json &task, const StackContext &context, bool ideal)
+void add_task_from_json(Stack &stack, const json &task, const StackContext &context, bool ideal,
+                        const std::string &only)
 {
     const auto what = entry_name("task", task);
     check_object(task, what);
     const auto type = task_type(task, what);
     check_keys(task, keys_of(type), what);
     const auto config = read_task_config(task);
-    auto code = type ? TaskRegistry::create(*type, task, context) : nullptr;
+    const bool runs_here = only.empty() || config.process == only;
+    auto code = type && runs_here ? TaskRegistry::create(*type, task, context) : nullptr;
     stack.add_task(ideal ? ideal_task(config) : config, std::move(code));
 }
 
@@ -245,6 +252,7 @@ void check_stack(const json &stack)
 {
     check_object(stack, "the stack");
     check_keys(stack, STACK_KEYS, "the stack");
+    read_transport(stack);
 }
 
 bool is_ideal(const json &stack)
@@ -266,9 +274,11 @@ void check_real(const json &stack, const StackContext &context)
     }
 }
 
-// Add the entries of a stack file to a StackSimulation or a StackRunner
+// Add the entries of a stack file to a StackSimulation or a StackRunner, which may run only one
+// process
 template <typename Stack>
-void add_entries(Stack &stack, const json &file, const StackContext &context, bool ideal)
+void add_entries(Stack &stack, const json &file, const StackContext &context, bool ideal,
+                 const std::string &only = {})
 {
     for (const auto &core : list(file, "cores"))
     {
@@ -289,7 +299,7 @@ void add_entries(Stack &stack, const json &file, const StackContext &context, bo
     }
     for (const auto &task : list(file, "tasks"))
     {
-        add_task_from_json(stack, task, context, ideal);
+        add_task_from_json(stack, task, context, ideal, only);
     }
     if (const auto chains = optional_list(file, "chains"))
     {
@@ -473,6 +483,20 @@ ChainConfig read_chain_config(const json &chain)
                                    });
 }
 
+json read_transport(const json &stack)
+{
+    const auto transport = get_optional<json>(stack, "transport").value_or(DEFAULT_TRANSPORT);
+    try
+    {
+        distributed::TransportRegistry::check(transport);
+    }
+    catch (const std::invalid_argument &error)
+    {
+        throw std::invalid_argument(std::string("stack file: ") + error.what());
+    }
+    return transport;
+}
+
 const std::vector<std::string> &task_keys() { return TASK_KEYS; }
 
 StackSimulation StackSimulation::from_json(const json &stack, const StackContext &context,
@@ -498,7 +522,7 @@ std::unique_ptr<StackRunner> StackRunner::from_json(const json &stack, const Sta
     check_stack(stack);
     check_real(stack, context);
     auto runner = std::make_unique<StackRunner>(options);
-    add_entries(*runner, stack, context, false);
+    add_entries(*runner, stack, context, false, options.process);
     return runner;
 }
 

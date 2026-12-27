@@ -3,6 +3,8 @@
 #include "bitsim/runtime/impl/stack_model.h"
 #include "bitsim/runtime/impl/thread_scheduling.h"
 #include "bitsim/runtime/impl/thread_usage.h"
+#include "bitsim/runtime/impl/wire_message.h"
+#include "bitsim/runtime/message_registry.h"
 
 #include <algorithm>
 #include <chrono>
@@ -10,8 +12,10 @@
 #include <deque>
 #include <exception>
 #include <latch>
+#include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -29,7 +33,12 @@ using impl::MessageInTransit;
 using impl::PendingMessage;
 using impl::Time;
 using impl::to_time;
+using impl::WireMessage;
 using Lock = std::unique_lock<std::mutex>;
+using TimePoint = std::chrono::steady_clock::time_point;
+
+// How long the receiver waits for a message before it looks whether the run has ended
+constexpr auto RECEIVE_TIMEOUT = std::chrono::milliseconds(10);
 
 void check_duration(real_t duration)
 {
@@ -39,6 +48,17 @@ void check_duration(real_t duration)
     }
 }
 
+// How a process of the stack reaches the others
+struct Connection
+{
+    bool carries(const std::string &topic) const { return topics.count(topic) > 0; }
+
+    std::unique_ptr<distributed::Transport> transport;
+    std::set<std::string> topics;
+    // the number the next message of a process on a topic should have, by both their names
+    std::map<std::pair<std::string, std::string>, uint_t> expected;
+};
+
 } // namespace
 
 // The stack, and the threads that run it. The mutex guards everything here and in the model from
@@ -46,23 +66,34 @@ void check_duration(real_t duration)
 struct StackRunner::Impl : public impl::StackModel
 {
     explicit Impl(const StackRunnerOptions &options)
-        : impl::StackModel(options.seed, options.trace), options(options)
+        : impl::StackModel(options.seed, options.trace, options.process), options(options)
     {
     }
 
     class Context;
 
     void check_not_run() const;
+    void check_process() const;
+    void check_connected_topics() const;
     void prepare_scheduling();
+    impl::ThreadScheduling receiver_scheduling() const;
     std::string thread_name(uint_t thread) const;
     std::exception_ptr enter_thread(uint_t thread) const;
-    void run_threads(Time duration);
+    StackReport run(Time duration, std::optional<TimePoint> start);
+    void run_threads(Time duration, std::optional<TimePoint> start);
+    void start_time(Time duration, std::optional<TimePoint> start);
     void work(uint_t thread);
     void run_jobs(uint_t thread, Lock &lock);
     void run_job(Job &job, Lock &lock);
     Time execute(Job &job, Time now, Lock &lock);
     void finish(Job &job, Time now);
     void publish(const Job &job, const PendingMessage &held);
+    void hand_over(uint_t topic, const impl::StoredMessage &message, Time published);
+    void receive();
+    void receive_messages();
+    void take_in(const std::string &bytes);
+    void check_marks(const WireMessage &wire) const;
+    uint_t count_lost(const WireMessage &wire);
     void push_job(uint_t task, Time release);
     void push_due_jobs(uint_t thread, Time now);
     Time next_wakeup(uint_t thread) const;
@@ -77,6 +108,7 @@ struct StackRunner::Impl : public impl::StackModel
     StackRunnerOptions options;
     // how each thread is to be scheduled; empty if the scheduling is not applied
     std::vector<impl::ThreadScheduling> schedulings;
+    Connection connection;
     std::mutex mutex;
     // one for each thread, notified when it may have something to do
     std::deque<std::condition_variable> wakeups;
@@ -128,6 +160,30 @@ void StackRunner::Impl::check_not_run() const
     }
 }
 
+void StackRunner::Impl::check_process() const
+{
+    if (!only_process.empty() && !impl::find_named(processes, only_process))
+    {
+        throw std::invalid_argument("StackRunner: the stack has no process " + only_process);
+    }
+}
+
+// The topics that go to other processes, or come from them, need a type that can be written
+void StackRunner::Impl::check_connected_topics() const
+{
+    for (const auto &topic : topics)
+    {
+        if (connection.carries(topic.config.name) && topic.type &&
+            !MessageRegistry::is_registered(*topic.type))
+        {
+            throw std::invalid_argument("StackRunner: topic " + topic.config.name +
+                                        " joins two processes, and its type of message, the C++ "
+                                        "type " +
+                                        topic.type->name() + ", is not in the MessageRegistry");
+        }
+    }
+}
+
 // Read how the threads are to be scheduled, and check that they can be, before anything runs
 void StackRunner::Impl::prepare_scheduling()
 {
@@ -136,6 +192,13 @@ void StackRunner::Impl::prepare_scheduling()
         schedulings = impl::read_scheduling(threads, processes, cores);
         impl::check_scheduling_allowed(schedulings);
     }
+}
+
+// As the thread of the process with the highest priority: a message taken in late delays its task
+impl::ThreadScheduling StackRunner::Impl::receiver_scheduling() const
+{
+    return *std::max_element(schedulings.begin(), schedulings.end(),
+                             [](const auto &a, const auto &b) { return a.priority < b.priority; });
 }
 
 // Its task, or the process whose tasks it all runs
@@ -169,15 +232,52 @@ std::exception_ptr StackRunner::Impl::enter_thread(uint_t index) const
     return nullptr;
 }
 
+StackReport StackRunner::Impl::run(Time duration, std::optional<TimePoint> start_at)
+{
+    check_not_run();
+    check_process();
+    prepare_scheduling();
+    start(0);
+    check_connected_topics();
+    run_threads(duration, start_at);
+    if (error)
+    {
+        std::rethrow_exception(error);
+    }
+    return report_in_order();
+}
+
+// Let the threads go: the time is 0 now, or at start
+void StackRunner::Impl::start_time(Time duration, std::optional<TimePoint> start)
+{
+    const auto now = std::chrono::steady_clock::now();
+    if (!error && start && *start < now)
+    {
+        error = std::make_exception_ptr(std::runtime_error(
+            "StackRunner: the time the run was to start had passed when its tasks were ready"));
+        stopped = true;
+    }
+    end = stopped ? 0 : duration;
+    clock.restart(stopped ? now : start.value_or(now));
+    running = true;
+}
+
 // Start a thread for each of the stack's, and wait for them all to end
-void StackRunner::Impl::run_threads(Time duration)
+void StackRunner::Impl::run_threads(Time duration, std::optional<TimePoint> start)
 {
     // Each thread is the stack's, on its CPU with its policy, before the time is 0
     std::latch ready(static_cast<std::ptrdiff_t>(threads.size()));
+    std::thread receiver;
     std::vector<std::exception_ptr> failures(threads.size());
     std::vector<std::thread> workers;
-    const auto join = [&workers]
-    { std::for_each(workers.begin(), workers.end(), [](std::thread &worker) { worker.join(); }); };
+    const auto join = [&]
+    {
+        std::for_each(workers.begin(), workers.end(), [](std::thread &worker) { worker.join(); });
+        if (receiver.joinable())
+        {
+            receiver.join();
+        }
+    };
     try
     {
         // The threads wait for the lock, so that none runs before the time is 0
@@ -197,6 +297,10 @@ void StackRunner::Impl::run_threads(Time duration)
                     work(i);
                 });
         }
+        if (connection.transport)
+        {
+            receiver = std::thread([this] { receive(); });
+        }
         ready.wait();
         const auto failed = std::find_if(failures.begin(), failures.end(),
                                          [](const auto &failure) { return failure != nullptr; });
@@ -205,9 +309,7 @@ void StackRunner::Impl::run_threads(Time duration)
             error = *failed;
             stopped = true;
         }
-        end = stopped ? 0 : duration;
-        clock.restart();
-        running = true;
+        start_time(duration, start);
         for (uint_t i = 0; i < tasks.size(); ++i)
         {
             if (task_at(i).periodic)
@@ -330,7 +432,22 @@ void StackRunner::Impl::publish(const Job &job, const PendingMessage &held)
 {
     const Time published = time();
     const auto message = StackModel::publish(job, held, published);
-    for (const uint_t index : topic_at(publisher_at(held.publisher).topic).subscribers)
+    const uint_t index = publisher_at(held.publisher).topic;
+    const auto &topic = topic_at(index);
+    hand_over(index, message, published);
+    // With the lock, so that the messages leave in the order of their numbers
+    if (connection.carries(topic.config.name))
+    {
+        const WireMessage wire(only_process, topic.config.name, MessageRegistry::name(*topic.type),
+                               message, published);
+        connection.transport->publish(impl::encode(wire, *topic.type));
+    }
+}
+
+// Give a message to the topic's subscribers here, and wake those it triggers
+void StackRunner::Impl::hand_over(uint_t topic, const impl::StoredMessage &message, Time published)
+{
+    for (const uint_t index : topic_at(topic).subscribers)
     {
         const Time arrived = time();
         deliver(MessageInTransit{index, message, published}, arrived);
@@ -341,6 +458,92 @@ void StackRunner::Impl::publish(const Job &job, const PendingMessage &held)
             wakeups[task_at(subscription.task).thread].notify_one();
         }
     }
+}
+
+// What the receiver's thread does, from its start to the end of the run
+void StackRunner::Impl::receive()
+{
+    try
+    {
+        impl::name_thread("rx_" + only_process);
+        if (!schedulings.empty())
+        {
+            impl::apply_scheduling(receiver_scheduling());
+        }
+        receive_messages();
+    }
+    catch (...)
+    {
+        const Lock lock(mutex);
+        fail(std::current_exception());
+    }
+}
+
+void StackRunner::Impl::receive_messages()
+{
+    const auto ended = [this]
+    {
+        const Lock lock(mutex);
+        return time() >= end;
+    };
+    while (!ended())
+    {
+        if (const auto bytes = connection.transport->receive(RECEIVE_TIMEOUT))
+        {
+            take_in(*bytes);
+        }
+    }
+}
+
+// Queue a message from another process, if a task here reads its topic. The topics and their
+// subscribers do not change during a run, so its value is decoded without the lock
+void StackRunner::Impl::take_in(const std::string &bytes)
+{
+    auto wire = impl::decode(bytes);
+    const auto index = impl::find_named(topics, wire.topic);
+    // A transport may give back what this process sent
+    if (wire.process == only_process || !index || !connection.carries(wire.topic) ||
+        topic_at(*index).subscribers.empty())
+    {
+        return;
+    }
+    check_marks(wire);
+    // Without a type only tasks without code read it: they are triggered, and see no value
+    if (const auto type = topic_at(*index).type)
+    {
+        wire.message.data = impl::decode_value(wire, *type);
+    }
+    const Lock lock(mutex);
+    if (time() < end)
+    {
+        auto &topic = topic_at(*index);
+        topic.stats.n_lost += count_lost(wire) * topic.subscribers.size();
+        hand_over(*index, wire.message, wire.published);
+    }
+}
+
+// The chains of its marks are numbered as in the stack: another stack may have fewer
+void StackRunner::Impl::check_marks(const WireMessage &wire) const
+{
+    for (const auto &mark : wire.message.chains)
+    {
+        if (mark.chain >= chains.size() || mark.position >= chains[mark.chain].config.topics.size())
+        {
+            throw std::invalid_argument("StackRunner: a message on topic " + wire.topic +
+                                        " from process " + wire.process +
+                                        " is of a chain this stack does not have");
+        }
+    }
+}
+
+// How many messages of its process on its topic are missing between it and the one before
+uint_t StackRunner::Impl::count_lost(const WireMessage &wire)
+{
+    auto &expected = connection.expected[{wire.process, wire.topic}];
+    const uint_t number = wire.message.sequence;
+    const uint_t n_lost = number > expected ? number - expected : 0;
+    expected = std::max(expected, number + 1);
+    return n_lost;
 }
 
 // Release a job to its thread, whose jobs wait in the order they were released: a periodic one may
@@ -451,6 +654,12 @@ StackReport StackRunner::Impl::report_in_order() const
     auto result = report(std::max(end, last_finish));
     std::stable_sort(result.trace.begin(), result.trace.end(),
                      [](const TraceEvent &a, const TraceEvent &b) { return a.time < b.time; });
+    if (!only_process.empty())
+    {
+        result.chains.clear();
+        std::erase_if(result.processes,
+                      [this](const ProcessStats &process) { return process.name != only_process; });
+    }
     return result;
 }
 
@@ -498,24 +707,40 @@ StackRunner &StackRunner::add_chain(const ChainConfig &config)
     return *this;
 }
 
+StackRunner &StackRunner::connect(std::unique_ptr<distributed::Transport> transport,
+                                  const std::vector<std::string> &topics)
+{
+    impl_->check_not_run();
+    if (impl_->only_process.empty())
+    {
+        throw std::logic_error("StackRunner: one that runs all the processes connects to no other");
+    }
+    if (!transport)
+    {
+        throw std::invalid_argument("StackRunner: no transport to connect with");
+    }
+    impl_->connection.transport = std::move(transport);
+    impl_->connection.topics = {topics.begin(), topics.end()};
+    return *this;
+}
+
 StackReport StackRunner::run(real_t duration)
 {
     check_duration(duration);
-    impl_->check_not_run();
-    impl_->prepare_scheduling();
-    impl_->start(0);
-    impl_->run_threads(to_time(duration));
-    if (impl_->error)
-    {
-        std::rethrow_exception(impl_->error);
-    }
-    return impl_->report_in_order();
+    return impl_->run(to_time(duration), std::nullopt);
+}
+
+StackReport StackRunner::run(real_t duration, std::chrono::steady_clock::time_point start)
+{
+    check_duration(duration);
+    return impl_->run(to_time(duration), start);
 }
 
 void StackRunner::stop()
 {
     const Lock lock(impl_->mutex);
-    impl_->end_now(impl_->running ? impl_->time() : 0);
+    // Before the time is 0, the run ends as it starts
+    impl_->end_now(impl_->running ? std::max(impl_->time(), Time{0}) : 0);
 }
 
 std::shared_ptr<TaskBase> StackRunner::task(const std::string &name) const

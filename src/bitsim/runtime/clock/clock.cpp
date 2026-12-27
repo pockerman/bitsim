@@ -80,9 +80,11 @@ void RealTimeClock::wait_until(real_t t)
     std::this_thread::sleep_until(start_ + to_duration(t));
 }
 
-void RealTimeClock::restart()
+void RealTimeClock::restart() { restart(std::chrono::steady_clock::now()); }
+
+void RealTimeClock::restart(std::chrono::steady_clock::time_point start)
 {
-    start_ = std::chrono::steady_clock::now();
+    start_ = start;
     n_overruns_ = 0;
     max_lateness_ = 0.0;
 }

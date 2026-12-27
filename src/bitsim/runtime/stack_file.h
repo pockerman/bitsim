@@ -17,6 +17,7 @@
 /// | "tasks" | a list of tasks | read_task_config(), and the TaskRegistry for one with a "type" |
 /// | "chains" | a list of chains, optional | read_chain_config() |
 /// | "plant_step" | the plant's step [s], when the StackContext has a plant | |
+/// | "transport" | how the processes reach each other when each is a program of its own, {"type": "mqtt"} if left out; a StackSimulation, and a StackRunner of all of them, do not use it | read_transport() |
 /// | "ideal" | true for no execution times, latencies, losses or clock errors; false by default | |
 ///
 /// For example:
@@ -133,6 +134,14 @@ TaskConfig read_task_config(const nlohmann::json &task);
 /// @throws as read_core_config()
 ///
 ChainConfig read_chain_config(const nlohmann::json &chain);
+
+///
+/// @ingroup bitsim_runtime
+/// @brief The "transport" of a stack, the whole JSON object, for
+/// distributed::TransportRegistry::create(); MQTT on this computer's broker if it has none
+/// @throws std::invalid_argument as distributed::TransportRegistry::check()
+///
+nlohmann::json read_transport(const nlohmann::json &stack);
 
 ///
 /// @ingroup bitsim_runtime
