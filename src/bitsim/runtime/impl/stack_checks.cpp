@@ -13,11 +13,11 @@ namespace impl
 void check_core(const CoreConfig &config, const std::vector<Core> &cores)
 {
     const auto fail = [&](const std::string &what)
-    { throw std::invalid_argument("StackSimulation: core " + config.name + " " + what); };
+    { throw std::invalid_argument("Stack: core " + config.name + " " + what); };
 
     if (config.name.empty())
     {
-        throw std::invalid_argument("StackSimulation: a core needs a name");
+        throw std::invalid_argument("Stack: a core needs a name");
     }
     if (find_named(cores, config.name))
     {
@@ -46,7 +46,7 @@ void check_cores(const std::vector<std::string> &names, const std::vector<Core> 
         check_core(CoreConfig{name}, cores);
         if (!seen.insert(name).second)
         {
-            throw std::invalid_argument("StackSimulation: core " + name + " is there twice");
+            throw std::invalid_argument("Stack: core " + name + " is there twice");
         }
     }
 }
@@ -56,11 +56,11 @@ uint_t check_process(const ProcessConfig &config, const std::vector<Core> &cores
                      const std::vector<Process> &processes)
 {
     const auto fail = [&](const std::string &what)
-    { throw std::invalid_argument("StackSimulation: process " + config.name + " " + what); };
+    { throw std::invalid_argument("Stack: process " + config.name + " " + what); };
 
     if (config.name.empty())
     {
-        throw std::invalid_argument("StackSimulation: a process needs a name");
+        throw std::invalid_argument("Stack: a process needs a name");
     }
     if (find_named(processes, config.name))
     {
@@ -82,7 +82,7 @@ uint_t check_process(const ProcessConfig &config, const std::vector<Core> &cores
     const auto core = find_named(cores, config.core);
     if (!core)
     {
-        fail("is on core " + config.core + ", which the simulation does not have");
+        fail("is on core " + config.core + ", which the stack does not have");
     }
     return *core;
 }
@@ -92,11 +92,11 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
                   const std::vector<Task> &tasks)
 {
     const auto fail = [&](const std::string &what)
-    { throw std::invalid_argument("StackSimulation: task " + config.name + " " + what); };
+    { throw std::invalid_argument("Stack: task " + config.name + " " + what); };
 
     if (config.name.empty())
     {
-        throw std::invalid_argument("StackSimulation: a task needs a name");
+        throw std::invalid_argument("Stack: a task needs a name");
     }
     if (find_named(tasks, config.name))
     {
@@ -129,7 +129,7 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
     const auto process = find_named(processes, config.process);
     if (!process)
     {
-        fail("is in process " + config.process + ", which the simulation does not have");
+        fail("is in process " + config.process + ", which the stack does not have");
     }
     if (config.priority != 0)
     {
@@ -151,11 +151,11 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
 void check_topic(const TopicConfig &config)
 {
     const auto fail = [&](const std::string &what)
-    { throw std::invalid_argument("StackSimulation: topic " + config.name + " " + what); };
+    { throw std::invalid_argument("Stack: topic " + config.name + " " + what); };
 
     if (config.name.empty())
     {
-        throw std::invalid_argument("StackSimulation: a topic needs a name");
+        throw std::invalid_argument("Stack: a topic needs a name");
     }
     if (config.depth == 0)
     {
@@ -175,11 +175,11 @@ void check_topic(const TopicConfig &config)
 void check_chain(const ChainConfig &config, const std::vector<Chain> &chains)
 {
     const auto fail = [&](const std::string &what)
-    { throw std::invalid_argument("StackSimulation: chain " + config.name + " " + what); };
+    { throw std::invalid_argument("Stack: chain " + config.name + " " + what); };
 
     if (config.name.empty())
     {
-        throw std::invalid_argument("StackSimulation: a chain needs a name");
+        throw std::invalid_argument("Stack: a chain needs a name");
     }
     if (find_named(chains, config.name))
     {

@@ -25,6 +25,11 @@ constexpr std::array<Time, 40> NICE_TO_WEIGHT{
 
 Time weight_of(int_t nice) { return NICE_TO_WEIGHT.at(static_cast<uint_t>(nice - MIN_NICE)); }
 
+Job::Job(uint_t task, uint_t number, Time release, Time execution)
+    : task(task), number(number), release(release), remaining(execution)
+{
+}
+
 Process::Process(const ProcessConfig &config, uint_t core)
     : config(config), core(core), clock(config.clock)
 {
