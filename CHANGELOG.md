@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.2.0](https://github.com/pockerman/bitsim/compare/v22.1.2...v22.2.0) (2026-12-27)
+
+
+### Features
+
+* **runtime:** StackRunner applies the stack's scheduling ([#440](https://github.com/pockerman/bitsim/issues/440)) ([45ea834](https://github.com/pockerman/bitsim/commit/45ea8347d1e6278991847502fd22bfafcf55119c))
+
 ## [22.1.2](https://github.com/pockerman/bitsim/compare/v22.1.1...v22.1.2) (2026-12-27)
 
 
