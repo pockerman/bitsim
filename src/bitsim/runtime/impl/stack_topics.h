@@ -3,7 +3,7 @@
 
 /**
  * \file
- * \brief A StackSimulation's topics and the tasks at their two ends.
+ * \brief A stack's topics and the tasks at their two ends.
  */
 
 #include "bitsim/bitsim_types.h"

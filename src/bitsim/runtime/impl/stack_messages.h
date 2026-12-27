@@ -3,7 +3,7 @@
 
 /**
  * \file
- * \brief The messages as a StackSimulation keeps them, without their type: a topic checks the
+ * \brief The messages as a stack keeps them, without their type: a topic checks the
  * type when a task subscribes or advertises.
  */
 

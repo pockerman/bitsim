@@ -3,7 +3,7 @@
 
 /**
  * \file
- * \brief What a StackSimulation schedules: its cores, processes, threads, tasks and their jobs.
+ * \brief What a stack schedules: its cores, processes, threads, tasks and their jobs.
  */
 
 #include "bitsim/bitsim_types.h"
@@ -47,9 +47,14 @@ inline bool is_real_time(SchedulingPolicy policy) { return policy != SchedulingP
 // A job of a task: released, perhaps started, not finished
 struct Job
 {
+    // released at the time release, to run for the time execution
+    Job(uint_t task, uint_t number, Time release, Time execution);
+
     uint_t task;
     uint_t number;
     Time release;
+    // the time on the core it needs, or took; and what is left of it
+    Time execution;
     Time remaining;
     bool started{false};
     // the oldest origin of the messages the job read

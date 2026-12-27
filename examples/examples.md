@@ -174,6 +174,8 @@ The examples build on each other; read them in order:
 10. \ref bitsim_example_navigation_stack. A navigation application, written for a Runner, on the
     stack as tasks: a mission across the warehouse on the ideal computer, on one core, with a slow
     scan, and in threads, the four runs at once.
+11. \ref bitsim_example_simulated_and_real. The same stack file simulated and run for real, on
+    threads of your computer, and the simulation given the execution times that run measured.
 
 ## The robotics course {#bitsim_examples_course}
 

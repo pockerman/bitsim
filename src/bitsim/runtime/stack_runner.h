@@ -1,0 +1,150 @@
+#ifndef BITSIM_RUNTIME_STACK_RUNNER_H
+#define BITSIM_RUNTIME_STACK_RUNNER_H
+
+#include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json.hpp"
+#include "bitsim/runtime/chain_config.h"
+#include "bitsim/runtime/core_config.h"
+#include "bitsim/runtime/process_config.h"
+#include "bitsim/runtime/stack_context.h"
+#include "bitsim/runtime/stack_report.h"
+#include "bitsim/runtime/task_base.h"
+#include "bitsim/runtime/task_config.h"
+#include "bitsim/runtime/topic_config.h"
+
+#include <boost/noncopyable.hpp>
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace bitsim
+{
+namespace runtime
+{
+
+///
+/// @ingroup bitsim_runtime
+/// @brief How a StackRunner runs
+///
+struct StackRunnerOptions
+{
+    /// @brief The seed of the execution times it emulates
+    uint_t seed{42};
+
+    /// @brief Keep a trace of every event; without it only the statistics are kept
+    bool trace{true};
+
+    /// @brief Keep a task's thread computing, after its code, until the job has used the time its
+    /// execution time model gives. For stand-in tasks, whose code takes less time than the real
+    /// one will. A task without code always does
+    bool emulate_execution{false};
+};
+
+///
+/// @ingroup bitsim_runtime
+/// @brief Runs a stack for real: the tasks of a StackSimulation, unchanged, on threads and in real
+/// time
+///
+/// @details The stack is described as for a StackSimulation, in C++ or by the same stack file, and
+/// the report is the same, so a real and a simulated run can be compared. A job's code runs when
+/// the job gets its thread, for as long as it takes; what it publishes leaves when it finishes.
+///
+/// All the processes of the stack run in this program. Each runs its tasks by its Executor: on a
+/// thread per task, or on one thread, in the order their jobs were released. A thread sleeps until
+/// a job is released; a job released while its thread is busy waits for it.
+///
+/// What a StackSimulation models and here is real:
+/// - **execution times** are measured, as the time the job had the CPU: TaskStats::execution_times.
+///   The model of a TaskConfig is used only to emulate, see StackRunnerOptions;
+/// - **topics** are queues in memory: their depth is kept, their latencies and losses are not used;
+/// - **clocks**: the processes share the computer's steady clock, which is 0 when the run starts,
+/// so
+///   the offset, drift and jitter of a ClockConfig are not used. A task can still correct its
+///   process's clock, for that process alone;
+/// - **scheduling** is the operating system's, on all its cores, with the policy this program has.
+///   The cores, policies, priorities and nice values of the stack are checked and not applied: the
+///   report names the cores of the stack, not those the threads ran on, and a trace has no
+///   preemptions. The busy time of a core is that of the tasks assigned to it, so its load can
+///   pass 1, and its context switches are those the system counted for their threads.
+///
+/// A task's code runs on its thread, at the same time as the others': tasks that share something
+/// other than topics must protect it.
+///
+class StackRunner : private boost::noncopyable
+{
+  public:
+    explicit StackRunner(const StackRunnerOptions &options = {});
+    ~StackRunner();
+
+    ///
+    /// @brief The stack a JSON object describes, as StackSimulation::from_json() reads it. Its
+    /// "plant_step" is not used: the robot is real
+    /// @throws std::invalid_argument for a context with a plant, or a stack that is "ideal"; or as
+    /// StackSimulation::from_json()
+    ///
+    static std::unique_ptr<StackRunner> from_json(const nlohmann::json &stack,
+                                                  const StackContext &context,
+                                                  const StackRunnerOptions &options);
+
+    ///
+    /// @brief The stack the JSON file describes, as from_json()
+    /// @throws as StackSimulation::from_file()
+    ///
+    static std::unique_ptr<StackRunner> from_file(const std::filesystem::path &file,
+                                                  const StackContext &context,
+                                                  const StackRunnerOptions &options);
+
+    ///
+    /// @brief Add to the stack, as the methods of StackSimulation of the same names
+    /// @throws as they do
+    ///
+    StackRunner &add_core(const CoreConfig &config);
+    StackRunner &add_cores(const std::vector<std::string> &names);
+    StackRunner &add_process(const ProcessConfig &config);
+    StackRunner &add_topic(const TopicConfig &config);
+    StackRunner &add_task(const TaskConfig &config, std::shared_ptr<TaskBase> code = nullptr);
+    StackRunner &add_chain(const ChainConfig &config);
+
+    ///
+    /// @brief Set up the tasks, run them for duration seconds, and report. It returns when the jobs
+    /// that were running at the end have finished; jobs still waiting then are not started. A
+    /// runner runs once
+    /// @throws std::invalid_argument for a duration that is not positive, or as
+    /// StackSimulation::run_until()
+    /// @throws std::logic_error if it ran already
+    /// @throws what a task's code throws, once every thread has stopped
+    ///
+    StackReport run(real_t duration);
+
+    ///
+    /// @brief End the run now: from another thread, or from a task. A run that has not started yet
+    /// ends as it starts
+    ///
+    void stop();
+
+    ///
+    /// @brief The code of a task, as StackSimulation::task()
+    /// @throws std::out_of_range for a task the stack does not have
+    ///
+    std::shared_ptr<TaskBase> task(const std::string &name) const;
+
+    ///
+    /// @brief The code of a task, as task(), of the type T; none if it is not a T
+    /// @throws as task()
+    ///
+    template <typename T> std::shared_ptr<T> task(const std::string &name) const
+    {
+        return std::dynamic_pointer_cast<T>(task(name));
+    }
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace runtime
+} // namespace bitsim
+
+#endif // BITSIM_RUNTIME_STACK_RUNNER_H

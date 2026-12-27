@@ -18,9 +18,9 @@ namespace runtime
 /// once a job, when the job starts: it reads, computes and publishes. The code itself takes no
 /// simulated time; the task's ExecutionTimeBase model does.
 ///
-/// run() neither loops nor sleeps: between jobs the task's thread sleeps, and the StackSimulation
-/// releases the next job when its period comes, or when a message arrives on one of its triggers,
-/// as a ROS 2 executor calls a timer's or a subscription's callback.
+/// run() neither loops nor sleeps: between jobs the task's thread sleeps, and the StackSimulation,
+/// or the StackRunner, releases the next job when its period comes, or when a message arrives on
+/// one of its triggers, as a ROS 2 executor calls a timer's or a subscription's callback.
 ///
 /// A task is added to a StackSimulation by shared pointer and never copied.
 ///
