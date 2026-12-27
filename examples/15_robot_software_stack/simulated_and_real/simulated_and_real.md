@@ -88,3 +88,20 @@ takes 0.016 ms, take 0.12 to 0.19 ms to respond in run 2 and 0.016 ms in run 3.
   try other periods, threads and priorities in the simulation.
 - Calibrated so, the simulation predicts the waits the stack causes; not the time the operating
   system takes to wake a thread.
+
+## The code
+
+<div class="tabbed">
+
+- <b class="tab-title">simulated_and_real.cpp</b>
+  \include simulated_and_real.cpp
+- <b class="tab-title">simulated_and_real_config.h</b>
+  \include simulated_and_real_config.h
+- <b class="tab-title">simulated_and_real_tasks.h</b>
+  \include simulated_and_real_tasks.h
+- <b class="tab-title">simulated_and_real.json</b>
+  \include simulated_and_real.json
+- <b class="tab-title">simulated_and_real_stack.json</b>
+  \include simulated_and_real_stack.json
+
+</div>
