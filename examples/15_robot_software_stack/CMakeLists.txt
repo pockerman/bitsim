@@ -12,3 +12,5 @@ BITSIM_ADD_EXAMPLE(clock_sync FILES clock_sync.json clock_sync_none.json clock_s
 BITSIM_ADD_EXAMPLE(navigation_stack REQUIRES CHRONO FILES navigation_stack.json
 	navigation_stack_ideal.json navigation_stack_one_thread.json navigation_stack_slow_scan.json
 	navigation_stack_threads.json SMOKE_TEST SMOKE_ARGS --time-limit 1)
+BITSIM_ADD_EXAMPLE(simulated_and_real FILES simulated_and_real.json simulated_and_real_stack.json
+	SMOKE_TEST)

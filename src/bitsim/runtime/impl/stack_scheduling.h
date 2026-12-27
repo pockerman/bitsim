@@ -53,6 +53,8 @@ struct Job
     uint_t task;
     uint_t number;
     Time release;
+    // the time on the core it needs, or took; and what is left of it
+    Time execution;
     Time remaining;
     bool started{false};
     // the oldest origin of the messages the job read

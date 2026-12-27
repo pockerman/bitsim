@@ -1,6 +1,7 @@
 #include "bitsim/runtime/stack_file.h"
 #include "bitsim/runtime/execution_time_base.h"
 #include "bitsim/runtime/execution_time_models.h"
+#include "bitsim/runtime/stack_runner.h"
 #include "bitsim/runtime/stack_simulation.h"
 #include "bitsim/runtime/task_registry.h"
 #include "bitsim/utils/io/json_file_reader.h"
@@ -225,8 +226,8 @@ std::vector<std::string> keys_of(const std::optional<std::string> &type)
     return keys;
 }
 
-void add_task_from_json(StackSimulation &sim, const json &task, const StackContext &context,
-                        bool ideal)
+template <typename Stack>
+void add_task_from_json(Stack &stack, const json &task, const StackContext &context, bool ideal)
 {
     const auto what = entry_name("task", task);
     check_object(task, what);
@@ -234,7 +235,84 @@ void add_task_from_json(StackSimulation &sim, const json &task, const StackConte
     check_keys(task, keys_of(type), what);
     const auto config = read_task_config(task);
     auto code = type ? TaskRegistry::create(*type, task, context) : nullptr;
-    sim.add_task(ideal ? ideal_task(config) : config, std::move(code));
+    stack.add_task(ideal ? ideal_task(config) : config, std::move(code));
+}
+
+void check_stack(const json &stack)
+{
+    check_object(stack, "the stack");
+    check_keys(stack, STACK_KEYS, "the stack");
+}
+
+bool is_ideal(const json &stack)
+{
+    return read_entry<bool>("ideal",
+                            [&] { return get_optional<bool>(stack, "ideal").value_or(false); });
+}
+
+// Only a simulation has a plant, or an ideal computer
+void check_real(const json &stack, const StackContext &context)
+{
+    if (context.plant)
+    {
+        throw std::invalid_argument("stack file: a StackRunner takes no plant: its robot is real");
+    }
+    if (is_ideal(stack))
+    {
+        throw std::invalid_argument("stack file: a StackRunner cannot run an \"ideal\" stack");
+    }
+}
+
+// Add the entries of a stack file to a StackSimulation or a StackRunner
+template <typename Stack>
+void add_entries(Stack &stack, const json &file, const StackContext &context, bool ideal)
+{
+    for (const auto &core : list(file, "cores"))
+    {
+        stack.add_core(read_core_config(core));
+    }
+    for (const auto &process : list(file, "processes"))
+    {
+        const auto config = read_process_config(process);
+        stack.add_process(ideal ? ideal_process(config) : config);
+    }
+    if (const auto topics = optional_list(file, "topics"))
+    {
+        for (const auto &topic : *topics)
+        {
+            const auto config = read_topic_config(topic);
+            stack.add_topic(ideal ? ideal_topic(config) : config);
+        }
+    }
+    for (const auto &task : list(file, "tasks"))
+    {
+        add_task_from_json(stack, task, context, ideal);
+    }
+    if (const auto chains = optional_list(file, "chains"))
+    {
+        for (const auto &chain : *chains)
+        {
+            stack.add_chain(read_chain_config(chain));
+        }
+    }
+}
+
+json read_json(const std::filesystem::path &file)
+{
+    std::ifstream stream(file);
+    if (!stream)
+    {
+        throw std::runtime_error("stack file: cannot read " + file.string());
+    }
+    try
+    {
+        return json::parse(stream);
+    }
+    catch (const json::parse_error &error)
+    {
+        throw std::invalid_argument("stack file: " + file.string() +
+                                    " is not JSON: " + error.what());
+    }
 }
 
 } // namespace
@@ -396,41 +474,10 @@ const std::vector<std::string> &task_keys() { return TASK_KEYS; }
 StackSimulation StackSimulation::from_json(const json &stack, const StackContext &context,
                                            const StackSimulationOptions &options)
 {
-    check_object(stack, "the stack");
-    check_keys(stack, STACK_KEYS, "the stack");
-    const auto ideal = read_entry<bool>(
-        "ideal", [&] { return get_optional<bool>(stack, "ideal").value_or(false); });
-
+    check_stack(stack);
     StackSimulation sim(options);
-    for (const auto &core : list(stack, "cores"))
-    {
-        sim.add_core(read_core_config(core));
-    }
     set_plant_from_json(sim, stack, context);
-    for (const auto &process : list(stack, "processes"))
-    {
-        const auto config = read_process_config(process);
-        sim.add_process(ideal ? ideal_process(config) : config);
-    }
-    if (const auto topics = optional_list(stack, "topics"))
-    {
-        for (const auto &topic : *topics)
-        {
-            const auto config = read_topic_config(topic);
-            sim.add_topic(ideal ? ideal_topic(config) : config);
-        }
-    }
-    for (const auto &task : list(stack, "tasks"))
-    {
-        add_task_from_json(sim, task, context, ideal);
-    }
-    if (const auto chains = optional_list(stack, "chains"))
-    {
-        for (const auto &chain : *chains)
-        {
-            sim.add_chain(read_chain_config(chain));
-        }
-    }
+    add_entries(sim, stack, context, is_ideal(stack));
     return sim;
 }
 
@@ -438,22 +485,24 @@ StackSimulation StackSimulation::from_file(const std::filesystem::path &file,
                                            const StackContext &context,
                                            const StackSimulationOptions &options)
 {
-    std::ifstream stream(file);
-    if (!stream)
-    {
-        throw std::runtime_error("stack file: cannot read " + file.string());
-    }
-    json stack;
-    try
-    {
-        stack = json::parse(stream);
-    }
-    catch (const json::parse_error &error)
-    {
-        throw std::invalid_argument("stack file: " + file.string() +
-                                    " is not JSON: " + error.what());
-    }
-    return from_json(stack, context, options);
+    return from_json(read_json(file), context, options);
+}
+
+std::unique_ptr<StackRunner> StackRunner::from_json(const json &stack, const StackContext &context,
+                                                    const StackRunnerOptions &options)
+{
+    check_stack(stack);
+    check_real(stack, context);
+    auto runner = std::make_unique<StackRunner>(options);
+    add_entries(*runner, stack, context, false);
+    return runner;
+}
+
+std::unique_ptr<StackRunner> StackRunner::from_file(const std::filesystem::path &file,
+                                                    const StackContext &context,
+                                                    const StackRunnerOptions &options)
+{
+    return from_json(read_json(file), context, options);
 }
 
 } // namespace runtime
