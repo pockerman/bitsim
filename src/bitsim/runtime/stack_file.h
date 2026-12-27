@@ -11,7 +11,7 @@
 ///
 /// | Key | Holds | Read by |
 /// | --- | ----- | ------- |
-/// | "cores" | a list of cores: a name, or an object | read_core_config() |
+/// | "cores" | a list of cores: a name, or an object, with the "cpu" it is for a StackRunner that applies the scheduling | read_core_config() |
 /// | "processes" | a list of processes | read_process_config() |
 /// | "topics" | a list of topics, optional: a topic not listed has the defaults of TopicConfig | read_topic_config() |
 /// | "tasks" | a list of tasks | read_task_config(), and the TaskRegistry for one with a "type" |

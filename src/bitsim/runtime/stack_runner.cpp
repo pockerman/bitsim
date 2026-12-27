@@ -1,6 +1,7 @@
 #include "bitsim/runtime/stack_runner.h"
 #include "bitsim/runtime/clock/clock.h"
 #include "bitsim/runtime/impl/stack_model.h"
+#include "bitsim/runtime/impl/thread_scheduling.h"
 #include "bitsim/runtime/impl/thread_usage.h"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 #include <condition_variable>
 #include <deque>
 #include <exception>
+#include <latch>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -51,6 +53,9 @@ struct StackRunner::Impl : public impl::StackModel
     class Context;
 
     void check_not_run() const;
+    void prepare_scheduling();
+    std::string thread_name(uint_t thread) const;
+    std::exception_ptr enter_thread(uint_t thread) const;
     void run_threads(Time duration);
     void work(uint_t thread);
     void run_jobs(uint_t thread, Lock &lock);
@@ -70,6 +75,8 @@ struct StackRunner::Impl : public impl::StackModel
     Time time() const { return to_time(clock.now()); }
 
     StackRunnerOptions options;
+    // how each thread is to be scheduled; empty if the scheduling is not applied
+    std::vector<impl::ThreadScheduling> schedulings;
     std::mutex mutex;
     // one for each thread, notified when it may have something to do
     std::deque<std::condition_variable> wakeups;
@@ -121,9 +128,53 @@ void StackRunner::Impl::check_not_run() const
     }
 }
 
+// Read how the threads are to be scheduled, and check that they can be, before anything runs
+void StackRunner::Impl::prepare_scheduling()
+{
+    if (options.apply_scheduling)
+    {
+        schedulings = impl::read_scheduling(threads, processes, cores);
+        impl::check_scheduling_allowed(schedulings);
+    }
+}
+
+// Its task, or the process whose tasks it all runs
+std::string StackRunner::Impl::thread_name(uint_t index) const
+{
+    const auto &process = process_at(thread_at(index).process);
+    if (process.thread)
+    {
+        return process.config.name;
+    }
+    const auto task = std::find_if(tasks.begin(), tasks.end(),
+                                   [&](const impl::Task &task) { return task.thread == index; });
+    return task->config.name;
+}
+
+// Make the calling thread the stack's; what went wrong, or none
+std::exception_ptr StackRunner::Impl::enter_thread(uint_t index) const
+{
+    try
+    {
+        impl::name_thread(thread_name(index));
+        if (!schedulings.empty())
+        {
+            impl::apply_scheduling(schedulings.at(index));
+        }
+    }
+    catch (...)
+    {
+        return std::current_exception();
+    }
+    return nullptr;
+}
+
 // Start a thread for each of the stack's, and wait for them all to end
 void StackRunner::Impl::run_threads(Time duration)
 {
+    // Each thread is the stack's, on its CPU with its policy, before the time is 0
+    std::latch ready(static_cast<std::ptrdiff_t>(threads.size()));
+    std::vector<std::exception_ptr> failures(threads.size());
     std::vector<std::thread> workers;
     const auto join = [&workers]
     { std::for_each(workers.begin(), workers.end(), [](std::thread &worker) { worker.join(); }); };
@@ -138,7 +189,21 @@ void StackRunner::Impl::run_threads(Time duration)
         workers.reserve(threads.size());
         for (uint_t i = 0; i < threads.size(); ++i)
         {
-            workers.emplace_back([this, i] { work(i); });
+            workers.emplace_back(
+                [this, i, &ready, &failures]
+                {
+                    failures[i] = enter_thread(i);
+                    ready.count_down();
+                    work(i);
+                });
+        }
+        ready.wait();
+        const auto failed = std::find_if(failures.begin(), failures.end(),
+                                         [](const auto &failure) { return failure != nullptr; });
+        if (failed != failures.end())
+        {
+            error = *failed;
+            stopped = true;
         }
         end = stopped ? 0 : duration;
         clock.restart();
@@ -437,6 +502,7 @@ StackReport StackRunner::run(real_t duration)
 {
     check_duration(duration);
     impl_->check_not_run();
+    impl_->prepare_scheduling();
     impl_->start(0);
     impl_->run_threads(to_time(duration));
     if (impl_->error)

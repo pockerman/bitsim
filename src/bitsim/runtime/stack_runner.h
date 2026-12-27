@@ -40,6 +40,12 @@ struct StackRunnerOptions
     /// execution time model gives. For stand-in tasks, whose code takes less time than the real
     /// one will. A task without code always does
     bool emulate_execution{false};
+
+    /// @brief Give the threads the CPUs, policies, priorities and nice values of the stack. Then
+    /// every core with a process needs a CoreConfig::cpu, and the user the rights: a run that
+    /// cannot apply them all does not start. Without it the operating system runs the threads where
+    /// it likes, with the policy this program has
+    bool apply_scheduling{false};
 };
 
 ///
@@ -63,11 +69,18 @@ struct StackRunnerOptions
 /// so
 ///   the offset, drift and jitter of a ClockConfig are not used. A task can still correct its
 ///   process's clock, for that process alone;
-/// - **scheduling** is the operating system's, on all its cores, with the policy this program has.
-///   The cores, policies, priorities and nice values of the stack are checked and not applied: the
-///   report names the cores of the stack, not those the threads ran on, and a trace has no
-///   preemptions. The busy time of a core is that of the tasks assigned to it, so its load can
-///   pass 1, and its context switches are those the system counted for their threads.
+/// - **scheduling** is the operating system's. With StackRunnerOptions::apply_scheduling it gives
+/// the
+///   threads the CPUs, policies, priorities and nice values of the stack; the ROUND_ROBIN slice and
+///   the settings of the NORMAL policy in a CoreConfig stay the kernel's own. Without, it runs them
+///   on any CPU, and the report's cores are the stack's, not those the threads ran on: the load of
+///   one, the CPU time of its tasks, can then pass 1. A core's context switches are those the
+///   system counted for its threads, and a trace has no preemptions.
+///
+/// Linux keeps real-time threads from taking a CPU whole: by default they get 0.95 s of each
+/// second.
+///
+/// Each thread is named after its task, or its process if that is SINGLE_THREADED, for top -H.
 ///
 /// A task's code runs on its thread, at the same time as the others': tasks that share something
 /// other than topics must protect it.
@@ -114,6 +127,10 @@ class StackRunner : private boost::noncopyable
     /// @throws std::invalid_argument for a duration that is not positive, or as
     /// StackSimulation::run_until()
     /// @throws std::logic_error if it ran already
+    /// @throws std::invalid_argument, when it applies the scheduling, for a core with a process
+    /// that has no CPU, that of another core, or one this program may not run on
+    /// @throws std::runtime_error, when it applies the scheduling, if the operating system does not
+    /// allow it. Both are checked before the tasks are set up
     /// @throws what a task's code throws, once every thread has stopped
     ///
     StackReport run(real_t duration);

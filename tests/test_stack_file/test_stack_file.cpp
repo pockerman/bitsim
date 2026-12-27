@@ -498,6 +498,8 @@ TEST(TestStackFileReaders, ACoreIsANameOrAnObject)
     EXPECT_EQ(core.name, "c");
     EXPECT_EQ(core.normal_latency, 0.01);
     EXPECT_EQ(core.round_robin_slice, bitsim::runtime::CoreConfig{}.round_robin_slice);
+    EXPECT_FALSE(core.cpu);
+    EXPECT_EQ(bitsim::runtime::read_core_config(json::parse(R"({"name": "c", "cpu": 3})")).cpu, 3u);
 }
 
 TEST(TestStackFileReaders, PoliciesAndExecutorsByName)
