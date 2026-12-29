@@ -7,6 +7,7 @@
  */
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json_fwd.hpp"
 
 namespace bitsim
 {
@@ -58,6 +59,16 @@ struct Pose
     /// @brief The pose of A in B, for this the pose of B in A
     ///
     Pose inverse() const;
+
+    /// @brief As JSON, as it goes from one process to another: "position", {x, y, z}, and
+    /// "rotation", the rows of the matrix
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static Pose from_json(const nlohmann::json &value);
 };
 
 ///

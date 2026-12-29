@@ -32,6 +32,11 @@ inline const real_t TOLERANCE = 1.0e-8;
 inline const real_t PPM = 1.0e-6;
 
 ///
+/// @brief The address of the MQTT broker where none is given: this computer's, on MQTT's port
+///
+inline const std::string DEFAULT_MQTT_BROKER = "tcp://localhost:1883";
+
+///
 /// @brief The directory that holds the robot, sensor and world definitions
 ///
 /// It is, in this order of preference:

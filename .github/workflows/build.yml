@@ -39,11 +39,24 @@ jobs:
       - name: Build
         run: cmake --build build --parallel "$(nproc)"
 
+      - name: Start an MQTT broker
+        # For the tests over MQTT, which skip without one
+        run: |
+          sudo apt-get install -y mosquitto
+          printf 'listener 18831 127.0.0.1\nallow_anonymous true\n' > "$RUNNER_TEMP/mosquitto.conf"
+          mosquitto -d -c "$RUNNER_TEMP/mosquitto.conf"
+
       - name: Test
         # Real-time priorities for the tests of StackRunner's scheduling, which skip without them
+        env:
+          BITSIM_TEST_BROKER: tcp://127.0.0.1:18831
         run: |
           sudo prlimit --pid $$ --rtprio=99
           ctest --test-dir build --output-on-failure --no-tests=error
+
+      - name: List the tests that skipped
+        # ctest counts a test program whose tests skip as passed
+        run: grep -h 'SKIPPED.*ms)' build/Testing/Temporary/LastTest.log || echo "None skipped"
 
       - name: Check the install
         run: ./ci/check_install.sh build
