@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.4.0](https://github.com/pockerman/bitsim/compare/v22.3.0...v22.4.0) (2026-12-29)
+
+
+### Features
+
+* **runtime:** StackLauncher runs a stack's processes as processes ([#445](https://github.com/pockerman/bitsim/issues/445)) ([707566f](https://github.com/pockerman/bitsim/commit/707566fe2ff23b2cbb4cdf463b788c778b9f2b4d))
+
 ## [22.3.0](https://github.com/pockerman/bitsim/compare/v22.2.0...v22.3.0) (2026-12-29)
 
 
