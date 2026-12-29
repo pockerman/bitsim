@@ -14,3 +14,5 @@ BITSIM_ADD_EXAMPLE(navigation_stack REQUIRES CHRONO FILES navigation_stack.json
 	navigation_stack_threads.json SMOKE_TEST SMOKE_ARGS --time-limit 1)
 BITSIM_ADD_EXAMPLE(simulated_and_real FILES simulated_and_real.json simulated_and_real_stack.json
 	SMOKE_TEST)
+BITSIM_ADD_EXAMPLE(stack_in_processes FILES stack_in_processes.json stack_in_processes_stack.json
+	SMOKE_TEST)

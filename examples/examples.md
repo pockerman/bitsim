@@ -176,6 +176,8 @@ The examples build on each other; read them in order:
     scan, and in threads, the four runs at once.
 11. \ref bitsim_example_simulated_and_real. The same stack file simulated and run for real, on
     threads of your computer, and the simulation given the execution times that run measured.
+12. \ref bitsim_example_stack_in_processes. The same stack with its processes run as processes, over
+    Unix sockets and MQTT: what the messages take, what that does to the simulation, and a crash.
 
 ## The robotics course {#bitsim_examples_course}
 

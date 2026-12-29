@@ -4,10 +4,12 @@
 // The rows of the table must stay one line each
 // clang-format off
 /// @file
-/// @brief Reading a stack file: the configurations of a StackSimulation or a StackRunner from JSON
+/// @brief Reading a stack file: the configurations of a StackSimulation, a StackRunner or a StackLauncher
+/// from JSON
 ///
 /// @details A stack file is a JSON object; StackSimulation::from_file() reads it to simulate the
-/// stack, StackRunner::from_file() to run it for real. Its keys:
+/// stack, StackRunner::from_file() to run it for real, StackLauncher::from_file() to run each of its
+/// processes as one of the operating system. Its keys:
 ///
 /// | Key | Holds | Read by |
 /// | --- | ----- | ------- |
@@ -17,7 +19,7 @@
 /// | "tasks" | a list of tasks | read_task_config(), and the TaskRegistry for one with a "type" |
 /// | "chains" | a list of chains, optional | read_chain_config() |
 /// | "plant_step" | the plant's step [s], when the StackContext has a plant | |
-/// | "transport" | how the processes reach each other when each is a program of its own, {"type": "mqtt"} if left out; a StackSimulation, and a StackRunner of all of them, do not use it | read_transport() |
+/// | "transport" | how the processes reach each other when each is a program of its own, {"type": "mqtt"} if left out; a StackLauncher uses it, a StackSimulation and a StackRunner of all of them do not | read_transport() |
 /// | "ideal" | true for no execution times, latencies, losses or clock errors; false by default | |
 ///
 /// For example:

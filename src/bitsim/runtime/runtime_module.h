@@ -38,7 +38,9 @@
  * It can also run one process of the stack, StackRunnerOptions::process, whose topics
  * StackRunner::connect() joins to the other processes over a distributed::Transport: MQTT or Unix
  * sockets, as the "transport" of the stack file says. The MessageRegistry has the types of message
- * that can cross, and an application adds its own.
+ * that can cross, and an application adds its own. A StackLauncher does it for a whole stack: it
+ * starts every process of the stack file as one of the operating system, together, ends them
+ * together, and gives one report, chains across processes included.
  *
  * A DiffDriveApp written for a Runner runs on a stack unchanged, as tasks, DiffDriveAppTasks:
  * sensor tasks hand it the readings that arrived on their topics, and a step task calls its step

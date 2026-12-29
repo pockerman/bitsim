@@ -1,5 +1,6 @@
 #include "bitsim/runtime/clock/process_clock.h"
 #include "bitsim/bitsim_consts.h"
+#include "bitsim/extern/nlohmann/json/json.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -69,6 +70,40 @@ auto ProcessClock::piece_at(real_t t) const -> const Piece &
         std::upper_bound(pieces_.begin(), pieces_.end(), t,
                          [](real_t time, const Piece &piece) { return time < piece.from; });
     return after == pieces_.begin() ? pieces_.front() : *std::prev(after);
+}
+
+nlohmann::json ProcessClock::to_json() const
+{
+    auto pieces = nlohmann::json::array();
+    for (const auto &piece : pieces_)
+    {
+        pieces.push_back({piece.from, piece.offset, piece.rate});
+    }
+    auto corrections = nlohmann::json::array();
+    for (const auto &record : corrections_)
+    {
+        corrections.push_back({record.time, record.correction.step, record.correction.rate_ppm});
+    }
+    return {{"pieces", pieces}, {"jitter", jitter_}, {"corrections", corrections}};
+}
+
+ProcessClock ProcessClock::from_json(const nlohmann::json &value)
+{
+    ProcessClock clock(ClockConfig{});
+    clock.pieces_.clear();
+    for (const auto &piece : value.at("pieces"))
+    {
+        clock.pieces_.push_back(
+            {piece.at(0).get<real_t>(), piece.at(1).get<real_t>(), piece.at(2).get<real_t>()});
+    }
+    clock.jitter_ = value.at("jitter").get<real_t>();
+    for (const auto &record : value.at("corrections"))
+    {
+        clock.corrections_.push_back(
+            {record.at(0).get<real_t>(),
+             ClockCorrection{record.at(1).get<real_t>(), record.at(2).get<real_t>()}});
+    }
+    return clock;
 }
 
 } // namespace runtime

@@ -2,6 +2,8 @@
 #include "bitsim/distributed/message_transport_registry.h"
 #include "bitsim/runtime/execution_time_base.h"
 #include "bitsim/runtime/execution_time_models.h"
+#include "bitsim/runtime/impl/stack_model.h"
+#include "bitsim/runtime/stack_launcher.h"
 #include "bitsim/runtime/stack_runner.h"
 #include "bitsim/runtime/stack_simulation.h"
 #include "bitsim/runtime/task_registry.h"
@@ -13,6 +15,7 @@
 #include <map>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 namespace bitsim
 {
@@ -28,6 +31,9 @@ using utils::io::get_optional;
 // The keys of the stack, of each kind of entry, and of their objects
 const auto STACK_KEYS = std::vector<std::string>{"cores",  "processes",  "topics", "tasks",
                                                  "chains", "plant_step", "ideal",  "transport"};
+
+// To read a stack without the code of any task: the name of no process
+const auto NO_PROCESS = std::string("(none)");
 
 // How the processes of a stack that does not say reach each other
 const auto DEFAULT_TRANSPORT = json{{"type", "mqtt"}};
@@ -531,6 +537,23 @@ std::unique_ptr<StackRunner> StackRunner::from_file(const std::filesystem::path 
                                                     const StackRunnerOptions &options)
 {
     return from_json(read_json(file), context, options);
+}
+
+StackLauncher StackLauncher::from_json(const json &stack, ContextMaker make_context,
+                                       const StackRunnerOptions &options)
+{
+    check_stack(stack);
+    check_real(stack, {});
+    // Every entry is checked here, before a process starts; the code is built in its process
+    impl::StackModel outline(options.seed, false, NO_PROCESS);
+    add_entries(outline, stack, {}, false, NO_PROCESS);
+    return {stack, std::move(make_context), options};
+}
+
+StackLauncher StackLauncher::from_file(const std::filesystem::path &file, ContextMaker make_context,
+                                       const StackRunnerOptions &options)
+{
+    return from_json(read_json(file), std::move(make_context), options);
 }
 
 } // namespace runtime

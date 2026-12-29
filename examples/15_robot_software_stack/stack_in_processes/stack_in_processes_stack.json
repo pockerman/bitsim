@@ -1,0 +1,23 @@
+{
+  "transport": {"type": "unix_socket"},
+  "cores": ["core0", "core1"],
+  "processes": [
+    {"name": "drivers", "core": "core0"},
+    {"name": "autonomy", "core": "core1", "executor": "SINGLE_THREADED"}
+  ],
+  "tasks": [
+    {"name": "imu_driver", "process": "drivers", "type": "work", "output": "/imu",
+     "size": 20, "period": 0.005, "execution": {"constant": 0.0001}},
+    {"name": "estimator", "process": "autonomy", "type": "work", "input": "/imu",
+     "output": "/pose", "size": 60, "triggers": ["/imu"], "execution": {"constant": 0.001}},
+    {"name": "planner", "process": "autonomy", "type": "work", "input": "/pose",
+     "output": "/path", "size": 300, "period": 0.1, "execution": {"constant": 0.02}},
+    {"name": "controller", "process": "autonomy", "type": "work", "input": "/pose",
+     "output": "/cmd_vel", "size": 60, "period": 0.02, "execution": {"constant": 0.001}},
+    {"name": "motor_driver", "process": "drivers", "type": "work", "input": "/cmd_vel",
+     "size": 20, "triggers": ["/cmd_vel"], "execution": {"constant": 0.0001}}
+  ],
+  "chains": [
+    {"name": "imu_to_motors", "topics": ["/imu", "/pose", "/cmd_vel"]}
+  ]
+}

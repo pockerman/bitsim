@@ -2,6 +2,7 @@
 #define BITSIM_RUNTIME_STACK_REPORT_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json_fwd.hpp"
 #include "bitsim/runtime/clock/process_clock.h"
 
 #include <filesystem>
@@ -50,6 +51,13 @@ std::string to_string(TraceEventType type);
 
 ///
 /// @ingroup bitsim_runtime
+/// @brief The event with a name to_string() gives
+/// @throws std::invalid_argument for another name
+///
+TraceEventType read_trace_event_type(const std::string &name);
+
+///
+/// @ingroup bitsim_runtime
 /// @brief What a task's thread is doing, as Linux sees a thread
 ///
 enum class TaskState
@@ -94,6 +102,15 @@ struct TraceEvent
     std::string core;
     /// @brief The topic of a message event; empty for a job's
     std::string topic;
+
+    /// @brief As JSON, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static TraceEvent from_json(const nlohmann::json &value);
 };
 
 ///
@@ -149,6 +166,15 @@ struct TaskStats
     real_t max_start_delay() const;
 
     real_t mean_execution() const;
+
+    /// @brief As JSON, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static TaskStats from_json(const nlohmann::json &value);
 };
 
 ///
@@ -176,6 +202,21 @@ struct TopicStats
     real_t max_latency() const;
     real_t max_age() const;
     real_t mean_age() const;
+
+    ///
+    /// @brief The latency that a fraction p of the deliveries did not exceed, p in [0, 1], by the
+    /// nearest rank; 0 with none
+    ///
+    real_t latency_percentile(real_t p) const;
+
+    /// @brief As JSON, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static TopicStats from_json(const nlohmann::json &value);
 };
 
 ///
@@ -223,6 +264,15 @@ struct ChainStats
     ///
     real_t latency_percentile(real_t p) const;
     real_t age_percentile(real_t p) const;
+
+    /// @brief As JSON, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static ChainStats from_json(const nlohmann::json &value);
 };
 
 ///
@@ -238,6 +288,15 @@ struct CoreStats
 
     /// @brief How many times the core gave itself to another thread than the one it ran last
     uint_t n_context_switches{0};
+
+    /// @brief As JSON, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static CoreStats from_json(const nlohmann::json &value);
 };
 
 ///
@@ -255,12 +314,21 @@ struct ProcessStats
     std::string name;
     std::string core;
     ProcessClock clock;
+
+    /// @brief As JSON, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static ProcessStats from_json(const nlohmann::json &value);
 };
 
 ///
 /// @ingroup bitsim_runtime
-/// @brief What a StackSimulation or a StackRunner reports: the trace and the statistics of each
-/// task and core
+/// @brief What a StackSimulation, a StackRunner or a StackLauncher reports: the trace and the
+/// statistics of each task and core
 ///
 struct StackReport
 {
@@ -346,6 +414,15 @@ struct StackReport
     /// the processes' clocks if one was corrected, to print
     ///
     std::string summary() const;
+
+    /// @brief As JSON, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static StackReport from_json(const nlohmann::json &value);
 };
 
 } // namespace runtime
