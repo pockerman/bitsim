@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.3.0](https://github.com/pockerman/bitsim/compare/v22.2.0...v22.3.0) (2026-12-29)
+
+
+### Features
+
+* **runtime:** StackRunner runs one process of a stack, over MQTT or Unix sockets ([#442](https://github.com/pockerman/bitsim/issues/442)) ([792638b](https://github.com/pockerman/bitsim/commit/792638b1a52b3f332bfabb78dc851206047d403c))
+
 ## [22.2.0](https://github.com/pockerman/bitsim/compare/v22.1.2...v22.2.0) (2026-12-27)
 
 
