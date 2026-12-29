@@ -5,8 +5,12 @@
 //
 // 1. For real, the messages between the processes over Unix sockets.
 // 2. For real, over an MQTT broker, if there is one.
-// 3. Simulated, with the execution times and the latencies measured in run 1.
-// 4. For real, with a task that crashes: its process ends, and the launcher stops the other.
+// 3. For real, with a task that crashes: its process ends, and the launcher stops the other.
+// 4. Simulated, with the execution times and the latencies measured in run 1.
+//
+// The simulation is last, as it may leave this program with more threads than one: the tasks'
+// matrix products use OpenMP where bitsim is built with it, and then no more processes can be
+// launched.
 //
 // It prints how the latencies of the topics and of the chain from the IMU to the motors compare.
 // The real runs take as long as they say, and their numbers differ from run to run.
@@ -172,17 +176,17 @@ std::optional<RunResult> run_over_mqtt(const json &stack, const ExampleConfig &c
 
 void run_with_crash(const json &stack, const ExampleConfig &config)
 {
-    std::cout << "\n4. Processes, " << config.crash_task << " crashes at job " << config.crash_job
+    std::cout << "3. Processes, " << config.crash_task << " crashes at job " << config.crash_job
               << "\n\n";
     try
     {
         run_in_processes(with_crash(stack, config), config);
-        std::cout << "The run ended before that job\n";
+        std::cout << "The run ended before that job\n\n";
     }
     catch (const std::runtime_error &error)
     {
         std::cout << "The launcher stopped the other process, and this program goes on. It threw:\n"
-                  << error.what() << '\n';
+                  << error.what() << "\n\n";
     }
 }
 
@@ -225,9 +229,9 @@ int main(int argc, char **argv)
     {
         results.push_back(*mqtt);
     }
-    results.push_back(
-        show("3. Simulated, as measured in 1", simulate(measured, config), config.simulated_trace));
-    std::cout << comparison(results);
     run_with_crash(stack, config);
+    results.push_back(
+        show("4. Simulated, as measured in 1", simulate(measured, config), config.simulated_trace));
+    std::cout << comparison(results);
     return 0;
 }

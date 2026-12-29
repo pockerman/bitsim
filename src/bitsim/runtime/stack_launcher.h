@@ -39,8 +39,9 @@ class LaunchedProcesses;
 /// @endcode
 ///
 /// - **The processes are copies of this program**, made with fork() when run() is called. They have
-///   the task and message types it registered. The program must have no other threads then: an MQTT
-///   client, for example, starts some.
+///   the task and message types it registered. The program must have no other threads then. An MQTT
+///   client starts some, and so do the matrix products of a build with OpenMP, as one with Chrono
+///   is: launch a stack before simulating one in the same program.
 /// - **The robot is made in the process that uses it.** The function that makes a context is
 ///   called in each process, with its name: give the drivers the robot, and the others nothing.
 ///   What the tasks keep is in their processes too, and is gone when run() returns: the report, and

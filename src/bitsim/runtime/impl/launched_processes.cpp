@@ -84,7 +84,8 @@ void check_single_threaded()
             throw std::logic_error("StackLauncher: the program has other threads, and the "
                                    "processes are copies of it that would lack them: launch the "
                                    "stack before anything that starts threads, such as an MQTT "
-                                   "client, and make the robot in the function that makes a "
+                                   "client or a simulation whose matrix products use OpenMP, and "
+                                   "make the robot in the function that makes a "
                                    "process's context");
         }
         std::this_thread::sleep_for(THREADS_INTERVAL);

@@ -12,26 +12,30 @@ thread. Two topics go from one process to the other, `/imu` and `/cmd_vel`. Four
 
 1. for real, with these messages over Unix sockets;
 2. for real, over an MQTT broker;
-3. simulated, with the execution times and the latencies measured in run 1;
-4. for real, with an estimator that crashes after a second.
+3. for real, with an estimator that crashes after a second;
+4. simulated, with the execution times and the latencies measured in run 1.
 
 ## What you need
 
-Nothing for runs 1, 3 and 4. Run 2 needs bitsim built with MQTT and a broker, such as Mosquitto, at the
+Only run 2 needs something: bitsim built with MQTT and a broker, such as Mosquitto, at the
 address in `stack_in_processes.json`; without one the example says so and goes on.
 
 ## What it introduces
 
 | Piece | What it is | Here |
 | ----- | ---------- | ---- |
-| \ref bitsim::runtime::StackLauncher "StackLauncher" | starts a process of the operating system for each of the stack file's, together, and gives one report | runs 1, 2 and 4 |
+| \ref bitsim::runtime::StackLauncher "StackLauncher" | starts a process of the operating system for each of the stack file's, together, and gives one report | runs 1 to 3 |
 | `"transport"` | how the processes reach each other: `"unix_socket"`, or `"mqtt"`, the default | the stack file has the first; run 2 changes it |
 | \ref bitsim::runtime::MessageRegistry "MessageRegistry" | how a type of message is written as bytes, and read | `register_message_type()`: the messages here are numbers |
-| \ref bitsim::runtime::TopicStats "TopicStats" `latencies` | what each message took to arrive | measured in runs 1 and 2; run 3 takes the medians |
+| \ref bitsim::runtime::TopicStats "TopicStats" `latencies` | what each message took to arrive | measured in runs 1 and 2; run 4 takes the medians |
 
 The processes are copies of this program, made when the launcher runs: that is why `main()` registers
 the task and message types first. A stack with a robot also gives the launcher a function that makes
 it, called in the process that uses it.
+
+A copy has only the thread that made it, so the launcher refuses to run in a program with others. That is
+why the simulation comes last. It computes the tasks' matrix products in this program, and where bitsim
+is built with OpenMP, as with Chrono, Eigen spreads them over threads that stay.
 
 ## How to run
 
@@ -48,26 +52,31 @@ else to do, and Mosquitto as it is installed.
 
 The code is in three files: `stack_in_processes_config.h` reads the configuration;
 `stack_in_processes_tasks.h` holds the task type `"work"` and the message type;
-`stack_in_processes.cpp` does the runs and compares them. After the summaries of runs 1 to 3 it prints:
+`stack_in_processes.cpp` does the runs and compares them. After the summaries
+of runs 1 and 2 it prints:
+
+```
+3. Processes, estimator crashes at job 200
+
+The launcher stopped the other process, and this program goes on. It threw:
+StackLauncher: process autonomy: was ended by signal 6, Aborted
+```
+
+and after that of run 4:
 
 ```
 Latencies [ms]:
 
                 run                               median      95%      max
-/imu            1. Processes, Unix sockets         0.237    0.313    5.343
-/imu            2. Processes, MQTT                10.974   27.659   33.271
-/imu            3. Simulated, as measured in 1     0.237    0.237    0.237
-/cmd_vel        1. Processes, Unix sockets         0.188    0.264    0.437
-/cmd_vel        2. Processes, MQTT                 5.337    5.549    8.912
-/cmd_vel        3. Simulated, as measured in 1     0.188    0.188    0.188
-imu_to_motors   1. Processes, Unix sockets        15.336   28.874   34.141
-imu_to_motors   2. Processes, MQTT                35.589   50.558   55.680
-imu_to_motors   3. Simulated, as measured in 1    15.309   28.855   34.006
-
-4. Processes, estimator crashes at job 200
-
-The launcher stopped the other process, and this program goes on. It threw:
-StackLauncher: process autonomy: was ended by signal 6, Aborted
+/imu            1. Processes, Unix sockets         0.246    0.321    0.599
+/imu            2. Processes, MQTT                11.055   27.717   34.473
+/imu            4. Simulated, as measured in 1     0.246    0.246    0.246
+/cmd_vel        1. Processes, Unix sockets         0.189    0.272    0.427
+/cmd_vel        2. Processes, MQTT                 5.338    5.611    9.818
+/cmd_vel        4. Simulated, as measured in 1     0.189    0.189    0.189
+imu_to_motors   1. Processes, Unix sockets        15.405   28.932   34.430
+imu_to_motors   2. Processes, MQTT                35.740   50.574   55.763
+imu_to_motors   4. Simulated, as measured in 1    15.314   28.857   34.074
 ```
 
 **Sockets.** A message takes about 0.2 ms, most of it to wake the thread that waits for it. The chain
@@ -88,9 +97,9 @@ imu_to_motors   set_tcp_nodelay true              15.590   27.272   35.742
 
 So set it on a robot whose stack uses a broker.
 
-**The simulation** of run 3 has one latency a topic, the median, and still gives the chain's latency
+**The simulation** of run 4 has one latency a topic, the median, and still gives the chain's latency
 within 1 %, because the waits that make it are the stack's own. It does not have the rare long ones,
-such as the 5.3 ms.
+up to 0.6 ms here.
 
 **The crash** ended the process `autonomy`, with its three tasks. The launcher noticed, stopped
 `drivers`, and threw, saying which process and what ended it. On a robot this is where the motors

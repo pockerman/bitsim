@@ -30,7 +30,7 @@ struct ExampleConfig
     std::filesystem::path stack;
     // the MQTT broker of run 2
     std::string broker;
-    // the task whose process crashes in run 4, and at which of its jobs
+    // the task whose process crashes in run 3, and at which of its jobs
     std::string crash_task;
     uint_t crash_job;
     // where the trace of each run goes
