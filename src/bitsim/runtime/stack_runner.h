@@ -26,6 +26,13 @@ namespace bitsim
 namespace runtime
 {
 
+namespace impl
+{
+class StackProcess;
+struct ChainEvent;
+struct TopicUse;
+} // namespace impl
+
 ///
 /// @ingroup bitsim_runtime
 /// @brief How a StackRunner runs
@@ -103,6 +110,8 @@ struct StackRunnerOptions
 ///   other. The processes must start together, see run();
 /// - the report has the process's own tasks and topics, and no chains: a chain that crosses
 ///   processes cannot be counted in one of them.
+///
+/// A StackLauncher does all this: it starts every process of a stack, and gives one report.
 ///
 class StackRunner : private boost::noncopyable
 {
@@ -198,6 +207,12 @@ class StackRunner : private boost::noncopyable
     }
 
   private:
+    // A process of a StackLauncher, which sets the tasks up before it knows when the run starts
+    friend class impl::StackProcess;
+    void set_up_();
+    std::vector<impl::TopicUse> topic_uses_() const;
+    const std::vector<impl::ChainEvent> &chain_events_() const;
+
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

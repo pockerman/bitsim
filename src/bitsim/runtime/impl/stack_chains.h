@@ -2,6 +2,7 @@
 #define BITSIM_RUNTIME_IMPL_STACK_CHAINS_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json_fwd.hpp"
 #include "bitsim/runtime/chain_config.h"
 #include "bitsim/runtime/impl/stack_time.h"
 #include "bitsim/runtime/stack_report.h"
@@ -97,6 +98,38 @@ void enter(Chain &chain, Time origin);
 /// @param now The true time of the read
 ///
 void reach_end(Chain &chain, const ChainMark &mark, Time now);
+
+///
+/// @brief A reading entered a chain, or the chain reached an end, in one of the processes it goes
+/// through: what chain_stats() counts the chain from
+///
+struct ChainEvent
+{
+    static ChainEvent entry(uint_t chain, Time origin, Time now);
+    static ChainEvent end(const ChainMark &mark, Time now);
+
+    /// @brief As JSON, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static ChainEvent from_json(const nlohmann::json &value);
+
+    uint_t chain;
+    bool is_end;
+    // when it happened, and the oldest and the newest reading of it: of an entry, its reading
+    Time time;
+    Time oldest;
+    Time newest;
+};
+
+///
+/// @brief What went through each chain, from the events of all the processes, in any order
+///
+std::vector<ChainStats> chain_stats(const std::vector<ChainConfig> &chains,
+                                    std::vector<ChainEvent> events);
 
 } // namespace impl
 } // namespace runtime

@@ -16,13 +16,29 @@ namespace bitsim
 namespace runtime
 {
 
+namespace
+{
+
+// In the order of TraceEventType
+const auto TRACE_EVENT_NAMES =
+    std::array<std::string, 10>{"release",       "start",   "preempt", "resume", "finish",
+                                "deadline_miss", "publish", "deliver", "drop",   "loss"};
+
+} // namespace
+
 std::string to_string(TraceEventType type)
 {
-    // In the order of TraceEventType
-    static const std::array<std::string, 10> names{"release", "start",         "preempt", "resume",
-                                                   "finish",  "deadline_miss", "publish", "deliver",
-                                                   "drop",    "loss"};
-    return names.at(static_cast<uint_t>(type));
+    return TRACE_EVENT_NAMES.at(static_cast<uint_t>(type));
+}
+
+TraceEventType read_trace_event_type(const std::string &name)
+{
+    const auto found = std::find(TRACE_EVENT_NAMES.begin(), TRACE_EVENT_NAMES.end(), name);
+    if (found == TRACE_EVENT_NAMES.end())
+    {
+        throw std::invalid_argument("StackReport: no trace event is called " + name);
+    }
+    return static_cast<TraceEventType>(found - TRACE_EVENT_NAMES.begin());
 }
 
 std::string to_string(TaskState state)
@@ -166,6 +182,8 @@ real_t ChainStats::latency_percentile(real_t p) const { return percentile_of(lat
 real_t ChainStats::age_percentile(real_t p) const { return percentile_of(ages, p); }
 
 real_t TopicStats::max_latency() const { return max_of(latencies); }
+
+real_t TopicStats::latency_percentile(real_t p) const { return percentile_of(latencies, p); }
 
 real_t TopicStats::max_age() const { return max_of(ages); }
 

@@ -1,5 +1,6 @@
 #include "bitsim/runtime/impl/stack_model.h"
 #include "bitsim/runtime/impl/stack_checks.h"
+#include "bitsim/runtime/message_registry.h"
 
 #include <algorithm>
 #include <cmath>
@@ -145,7 +146,7 @@ void StackModel::link_chain(uint_t index)
     const auto &config = chain_at(index).config;
     if (only_process.empty())
     {
-        check_chain_links(config);
+        check_chain_links(config, topic_uses());
     }
     for (uint_t k = 0; k < config.topics.size(); ++k)
     {
@@ -156,58 +157,49 @@ void StackModel::link_chain(uint_t index)
     }
 }
 
-void StackModel::check_chain_links(const ChainConfig &config) const
+TopicUse StackModel::use_of(uint_t task, uint_t topic, bool publishes) const
 {
-    const auto fail = [&](const std::string &what)
-    { throw std::invalid_argument("Stack: chain " + config.name + " " + what); };
+    const auto &user = task_at(task).config;
+    const auto &used = topic_at(topic);
+    std::string type;
+    if (used.type)
+    {
+        type = MessageRegistry::is_registered(*used.type) ? MessageRegistry::name(*used.type)
+                                                          : used.type->name();
+    }
+    return {user.process, user.name, used.config.name, publishes, type};
+}
 
-    std::vector<uint_t> path;
-    for (const auto &name : config.topics)
+std::vector<TopicUse> StackModel::topic_uses() const
+{
+    std::vector<TopicUse> uses;
+    for (const auto &publisher : publishers)
     {
-        const auto topic = find_named(topics, name);
-        if (!topic)
-        {
-            fail("has a topic no task uses: " + name);
-        }
-        path.push_back(*topic);
+        uses.push_back(use_of(publisher.task, publisher.topic, true));
     }
-    if (!has_publisher(path.front()))
+    for (const auto &subscriber : subscribers)
     {
-        fail("has no task that publishes its first topic, " + config.topics.front());
+        uses.push_back(use_of(subscriber.task, subscriber.topic, false));
     }
-    for (uint_t k = 0; k + 1 < path.size(); ++k)
+    return uses;
+}
+
+void StackModel::enter_chain(uint_t chain, Time origin, Time now)
+{
+    enter(chain_at(chain), origin);
+    if (!only_process.empty())
     {
-        if (!has_hop(path[k], path[k + 1]))
-        {
-            fail("has no task that reads " + config.topics[k] + " and publishes " +
-                 config.topics[k + 1]);
-        }
-    }
-    if (topic_at(path.back()).subscribers.empty())
-    {
-        fail("has no task that reads its last topic, " + config.topics.back());
+        chain_events.push_back(ChainEvent::entry(chain, origin, now));
     }
 }
 
-bool StackModel::has_publisher(uint_t topic) const
+void StackModel::end_chain(const ChainMark &mark, Time now)
 {
-    return std::any_of(publishers.begin(), publishers.end(),
-                       [&](const TopicPublisher &publisher) { return publisher.topic == topic; });
-}
-
-// Whether a task reads the topic from and publishes on the topic to
-bool StackModel::has_hop(uint_t from, uint_t to) const
-{
-    const auto &readers = topic_at(from).subscribers;
-    return std::any_of(
-        publishers.begin(), publishers.end(),
-        [&](const TopicPublisher &publisher)
-        {
-            return publisher.topic == to &&
-                   std::any_of(readers.begin(), readers.end(),
-                               [&](uint_t reader)
-                               { return element(subscribers, reader).task == publisher.task; });
-        });
+    reach_end(chain_at(mark.chain), mark, now);
+    if (!only_process.empty())
+    {
+        chain_events.push_back(ChainEvent::end(mark, now));
+    }
 }
 
 uint_t StackModel::topic_named(const std::string &name)
@@ -305,7 +297,7 @@ StoredMessage StackModel::publish(const Job &job, const PendingMessage &held, Ti
     {
         if (mark.position == 0)
         {
-            enter(chain_at(mark.chain), mark.oldest);
+            enter_chain(mark.chain, mark.oldest, now);
         }
     }
     record(now, TraceEventType::PUBLISH, task_at(job.task), job.number, topic.config.name);
@@ -513,10 +505,9 @@ auto TaskContext::read_(uint_t subscription, const StoredMessage &message) -> Ra
     // On a chain's last topic the read is an end of the chain; on another, its readings pass on
     for (const auto &mark : message.chains)
     {
-        auto &chain = model_.chain_at(mark.chain);
-        if (mark.position + 1 == chain.config.topics.size())
+        if (mark.position + 1 == model_.chain_at(mark.chain).config.topics.size())
         {
-            reach_end(chain, mark, now);
+            model_.end_chain(mark, now);
         }
         else
         {

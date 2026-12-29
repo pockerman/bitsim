@@ -1,0 +1,9 @@
+{
+  "seed": 3,
+  "duration": 5.0,
+  "stack": "stack_in_processes_stack.json",
+  "broker": "tcp://localhost:1883",
+  "crash": {"task": "estimator", "job": 200},
+  "traces": {"sockets": "processes_sockets.csv", "mqtt": "processes_mqtt.csv",
+             "simulated": "processes_simulated.csv"}
+}

@@ -16,6 +16,7 @@
 #include "bitsim/runtime/impl/stack_scheduling.h"
 #include "bitsim/runtime/impl/stack_time.h"
 #include "bitsim/runtime/impl/stack_topics.h"
+#include "bitsim/runtime/impl/topic_use.h"
 #include "bitsim/runtime/process_config.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"
@@ -67,6 +68,10 @@ struct StackModel
     void add_topic(const TopicConfig &config);
     void add_task(const TaskConfig &config, std::shared_ptr<TaskBase> code);
     void add_chain(const ChainConfig &config);
+
+    // Count that a reading entered a chain, or that the chain reached an end
+    void enter_chain(uint_t chain, Time origin, Time now);
+    void end_chain(const ChainMark &mark, Time now);
 
     ///
     /// @brief Set up the tasks, at the true time now, and link the chains to the topics they use
@@ -120,6 +125,11 @@ struct StackModel
     StackReport report(Time now) const;
 
     ///
+    /// @brief What its tasks publish and read, once it has started
+    ///
+    std::vector<TopicUse> topic_uses() const;
+
+    ///
     /// @brief The code of a task, by name
     /// @throws std::out_of_range for a task the stack does not have
     ///
@@ -153,13 +163,13 @@ struct StackModel
     std::vector<TopicPublisher> publishers;
     std::vector<Chain> chains;
     std::vector<TraceEvent> trace;
+    // of one process alone, for the program that started them all to count the chains from
+    std::vector<ChainEvent> chain_events;
     bool started{false};
 
   private:
     void link_chain(uint_t chain);
-    void check_chain_links(const ChainConfig &config) const;
-    bool has_publisher(uint_t topic) const;
-    bool has_hop(uint_t from, uint_t to) const;
+    TopicUse use_of(uint_t task, uint_t topic, bool publishes) const;
     uint_t topic_named(const std::string &name);
     void set_type(Topic &topic, std::type_index type);
 };

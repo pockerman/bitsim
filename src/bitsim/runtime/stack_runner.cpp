@@ -73,6 +73,7 @@ struct StackRunner::Impl : public impl::StackModel
     class Context;
 
     void check_not_run() const;
+    void set_up();
     void check_process() const;
     void check_connected_topics() const;
     void prepare_scheduling();
@@ -113,6 +114,7 @@ struct StackRunner::Impl : public impl::StackModel
     // one for each thread, notified when it may have something to do
     std::deque<std::condition_variable> wakeups;
     RealTimeClock clock;
+    bool ran{false};
     bool running{false};
     bool stopped{false};
     // when the run ends, and when its last job finished
@@ -154,7 +156,7 @@ auto StackRunner::Impl::Context::latest_(uint_t subscription) -> std::optional<R
 
 void StackRunner::Impl::check_not_run() const
 {
-    if (started)
+    if (ran)
     {
         throw std::logic_error("StackRunner: a runner runs once");
     }
@@ -232,12 +234,22 @@ std::exception_ptr StackRunner::Impl::enter_thread(uint_t index) const
     return nullptr;
 }
 
-StackReport StackRunner::Impl::run(Time duration, std::optional<TimePoint> start_at)
+// Set up the tasks, if the scheduling asked for is possible
+void StackRunner::Impl::set_up()
 {
-    check_not_run();
     check_process();
     prepare_scheduling();
     start(0);
+}
+
+StackReport StackRunner::Impl::run(Time duration, std::optional<TimePoint> start_at)
+{
+    check_not_run();
+    ran = true;
+    if (!started)
+    {
+        set_up();
+    }
     check_connected_topics();
     run_threads(duration, start_at);
     if (error)
@@ -741,6 +753,15 @@ void StackRunner::stop()
     const Lock lock(impl_->mutex);
     // Before the time is 0, the run ends as it starts
     impl_->end_now(impl_->running ? std::max(impl_->time(), Time{0}) : 0);
+}
+
+void StackRunner::set_up_() { impl_->set_up(); }
+
+std::vector<impl::TopicUse> StackRunner::topic_uses_() const { return impl_->topic_uses(); }
+
+const std::vector<impl::ChainEvent> &StackRunner::chain_events_() const
+{
+    return impl_->chain_events;
 }
 
 std::shared_ptr<TaskBase> StackRunner::task(const std::string &name) const

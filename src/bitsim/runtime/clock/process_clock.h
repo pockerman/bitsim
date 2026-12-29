@@ -2,6 +2,7 @@
 #define BITSIM_RUNTIME_CLOCK_PROCESS_CLOCK_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json_fwd.hpp"
 
 #include <random>
 #include <vector>
@@ -111,6 +112,15 @@ class ProcessClock
     /// @brief How much faster than the true time the clock runs now, in parts per million
     ///
     real_t drift_ppm() const;
+
+    /// @brief As JSON, with its corrections, as it goes from one process to another
+    nlohmann::json to_json() const;
+
+    ///
+    /// @brief The one that to_json() wrote
+    /// @throws nlohmann::json::exception if the JSON is not one
+    ///
+    static ProcessClock from_json(const nlohmann::json &value);
 
   private:
     // A piece of the clock: from the true time from on, it shows offset + rate t
