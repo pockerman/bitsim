@@ -2,6 +2,7 @@
 #define BITSIM_ESTIMATION_DIFF_DRIVE_ODOMETRY_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json_fwd.hpp"
 
 #include <ostream>
 
@@ -48,6 +49,15 @@ class DiffDriveOdometry
         real_t x{0.0};
         real_t y{0.0};
         real_t yaw{0.0};
+
+        /// @brief As JSON, as it goes from one process to another
+        nlohmann::json to_json() const;
+
+        ///
+        /// @brief The one that to_json() wrote
+        /// @throws nlohmann::json::exception if the JSON is not one
+        ///
+        static Pose from_json(const nlohmann::json &value);
     };
 
     ///

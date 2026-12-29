@@ -1,5 +1,6 @@
 #include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/bitsim_consts.h"
+#include "bitsim/extern/nlohmann/json/json.hpp"
 
 #include <cmath>
 #include <iomanip>
@@ -10,6 +11,17 @@ namespace bitsim
 {
 namespace estimation
 {
+
+nlohmann::json DiffDriveOdometry::Pose::to_json() const
+{
+    return {{"x", x}, {"y", y}, {"yaw", yaw}};
+}
+
+DiffDriveOdometry::Pose DiffDriveOdometry::Pose::from_json(const nlohmann::json &value)
+{
+    return {value.at("x").get<real_t>(), value.at("y").get<real_t>(),
+            value.at("yaw").get<real_t>()};
+}
 
 DiffDriveOdometry::DiffDriveOdometry(real_t wheel_radius, real_t axle_length)
     : wheel_radius_(wheel_radius), axle_length_(axle_length)

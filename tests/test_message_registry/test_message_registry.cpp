@@ -2,6 +2,7 @@
 
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
+#include "bitsim/geometry/pose.h"
 #include "bitsim/runtime/clock/clock_sync_messages.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/message_registry.h"
@@ -20,6 +21,7 @@ namespace
 
 using bitsim::real_t;
 using bitsim::control::cmds::DiffDriveVelocityCmd;
+using bitsim::geometry::Pose;
 using bitsim::runtime::ClockSyncRequest;
 using bitsim::runtime::ClockSyncResponse;
 using bitsim::runtime::DiffDriveInterfaceBase;
@@ -29,6 +31,15 @@ using json = nlohmann::json;
 
 struct Goal
 {
+    real_t x{0.0};
+};
+
+// A type that writes and reads itself
+struct Waypoint
+{
+    json to_json() const { return {{"x", x}}; }
+    static Waypoint from_json(const json &value) { return {value.at("x").get<real_t>()}; }
+
     real_t x{0.0};
 };
 
@@ -89,6 +100,25 @@ TEST(TestMessageRegistry, ClientsRegisterTheirOwn)
     EXPECT_THROW(MessageRegistry::register_type<Goal>("", write_goal, read_goal),
                  std::invalid_argument);
     EXPECT_THROW(MessageRegistry::register_type<Goal>("goal", nullptr, read_goal),
+                 std::invalid_argument);
+}
+
+TEST(TestMessageRegistry, ATypeThatWritesItselfNeedsOnlyAName)
+{
+    MessageRegistry::register_type<Waypoint>("waypoint");
+    EXPECT_EQ(MessageRegistry::name(typeid(Waypoint)), "waypoint");
+    EXPECT_EQ(sent(Waypoint{4.2}).x, 4.2);
+}
+
+// An aircraft's: every element of the position and the rotation, exactly
+TEST(TestMessageRegistry, APoseIn3D)
+{
+    const auto pose =
+        Pose::from_yaw_pitch_roll(bitsim::RealColVec3d(10.0, -20.0, 120.5), 0.3, -0.1, 0.7);
+    const auto read = sent(pose);
+    EXPECT_EQ(read.position, pose.position);
+    EXPECT_EQ(read.rotation, pose.rotation);
+    EXPECT_THROW(MessageRegistry::from_json(typeid(Pose), {{"position", {1.0, 2.0}}}),
                  std::invalid_argument);
 }
 

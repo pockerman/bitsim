@@ -3,7 +3,7 @@
 // runners run on threads of the test: a StackRunner does not know where the others are.
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/distributed/transport_registry.h"
+#include "bitsim/distributed/message_transport_registry.h"
 #include "bitsim/runtime/message_registry.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_runner.h"
@@ -31,7 +31,7 @@ using bitsim::uint_t;
 using bitsim::distributed::InProcessBus;
 using bitsim::distributed::LossyTransport;
 using bitsim::distributed::Transport;
-using bitsim::distributed::TransportRegistry;
+using bitsim::distributed::MessageTransportRegistry;
 using bitsim::runtime::Executor;
 using bitsim::runtime::MessageRegistry;
 using bitsim::runtime::ProcessConfig;
@@ -208,7 +208,7 @@ const std::string &no_broker()
     {
         try
         {
-            TransportRegistry::create({{"type", "mqtt"}, {"broker", broker()}}, "bitsim-test");
+            MessageTransportRegistry::create({{"type", "mqtt"}, {"broker", broker()}}, "bitsim-test");
         }
         catch (const std::runtime_error &error)
         {
@@ -237,7 +237,7 @@ class TestStackProcessOver : public TestStackProcess,
 {
   protected:
     void SetUp() override;
-    std::unique_ptr<Transport> join() const { return TransportRegistry::create(transport_, world_); }
+    std::unique_ptr<Transport> join() const { return MessageTransportRegistry::create(transport_, world_); }
 
     json transport_;
     std::string world_{"bitsim-test-stack-" + std::to_string(getpid())};

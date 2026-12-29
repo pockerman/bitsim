@@ -1,5 +1,5 @@
-#ifndef BITSIM_RUNTIME_IMPL_WIRE_MESSAGE_H
-#define BITSIM_RUNTIME_IMPL_WIRE_MESSAGE_H
+#ifndef BITSIM_RUNTIME_IMPL_PROCESS_MESSAGE_H
+#define BITSIM_RUNTIME_IMPL_PROCESS_MESSAGE_H
 
 /**
  * \file
@@ -26,10 +26,10 @@ namespace impl
 /// @brief A message that left a process, or arrived from one. Its times are true times, which the
 /// processes share: they run on one computer, from the same time 0
 ///
-struct WireMessage
+struct ProcessMessage
 {
-    WireMessage(std::string process, std::string topic, std::string type, StoredMessage message,
-                Time published);
+    ProcessMessage(std::string process, std::string topic, std::string type, StoredMessage stored,
+                   Time published);
 
     // the process it comes from, its topic and the name of its type in the MessageRegistry
     std::string process;
@@ -37,7 +37,7 @@ struct WireMessage
     std::string type;
     // its data is none once decoded: decode_value() gives it. Its sequence counts the messages of
     // its process on its topic
-    StoredMessage message;
+    StoredMessage stored;
     Time published;
     // the value, as bytes
     std::string value;
@@ -47,23 +47,23 @@ struct WireMessage
 /// @brief The bytes of a message whose data is of the C++ type given
 /// @throws std::invalid_argument for a type that is not registered
 ///
-std::string encode(const WireMessage &message, std::type_index type);
+std::string encode(const ProcessMessage &message, std::type_index type);
 
 ///
 /// @brief The message in the bytes, its value still as bytes: most of what arrives on a stack's
 /// transport may be for other processes
 /// @throws std::invalid_argument if they are not a message
 ///
-WireMessage decode(const std::string &bytes);
+ProcessMessage decode(const std::string &bytes);
 
 ///
 /// @brief The value of a decoded message, for a subscriber to the C++ type given
 /// @throws std::invalid_argument if the message is of another type, or its value is not one
 ///
-std::shared_ptr<const void> decode_value(const WireMessage &message, std::type_index type);
+std::shared_ptr<const void> decode_value(const ProcessMessage &message, std::type_index type);
 
 } // namespace impl
 } // namespace runtime
 } // namespace bitsim
 
-#endif // BITSIM_RUNTIME_IMPL_WIRE_MESSAGE_H
+#endif // BITSIM_RUNTIME_IMPL_PROCESS_MESSAGE_H

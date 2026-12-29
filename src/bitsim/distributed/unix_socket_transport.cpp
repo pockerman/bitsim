@@ -14,6 +14,7 @@
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -27,6 +28,8 @@ namespace
 
 namespace fs = std::filesystem;
 
+// The permissions of a directory that only its user may read, write and enter. mode_t is POSIX's
+// type for them, from <sys/types.h>
 constexpr mode_t ONLY_THE_USER = 0700;
 
 // How often to make a socket whose name is taken, or whose directory another participant removed as
@@ -62,23 +65,25 @@ sockaddr_un address_of(const fs::path &path)
 }
 
 // A datagram socket, closed with its owner
-class Socket : private boost::noncopyable
+class UnixSocket : private boost::noncopyable
 {
   public:
-    Socket() : descriptor_(socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0))
-    {
-        if (descriptor_ < 0)
-        {
-            fail("cannot make a socket", errno);
-        }
-    }
-    ~Socket() { close(descriptor_); }
+    UnixSocket();
+    ~UnixSocket() { close(descriptor_); }
 
     int descriptor() const noexcept { return descriptor_; }
 
   private:
     int descriptor_;
 };
+
+UnixSocket::UnixSocket() : descriptor_(socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0))
+{
+    if (descriptor_ < 0)
+    {
+        fail("cannot make a socket", errno);
+    }
+}
 
 // The directory, of this user alone: no one else may put a socket in it
 void make_directory(const fs::path &directory)
@@ -101,7 +106,9 @@ void make_directory(const fs::path &directory)
     }
 }
 
-// Where the worlds' directories are
+// The directory that holds a directory for each world, where its participants' sockets are: bitsim/
+// in the user's runtime directory, which Linux makes at login and only the user can enter, or,
+// without one, as in a container or a service, bitsim-<user id>/ in the temporary directory
 fs::path base_directory()
 {
     const char *runtime = std::getenv("XDG_RUNTIME_DIR");
@@ -128,15 +135,15 @@ struct UnixSocketTransport::Impl
     void bind_socket();
     std::vector<fs::path> others() const;
     void update_peers();
-    bool send_to(const fs::path &peer, const Socket &socket, const std::string &bytes) const;
+    bool send_to(const fs::path &peer, const UnixSocket &socket, const std::string &bytes) const;
 
     fs::path directory;
     fs::path path;
-    Socket inbox;
+    UnixSocket inbox;
     // publish() may be called from several threads
     std::mutex mutex;
     // a socket for each of the others, so that one that does not read fills no other's queue
-    std::map<fs::path, std::unique_ptr<Socket>> peers;
+    std::map<fs::path, std::unique_ptr<UnixSocket>> peers;
 };
 
 void UnixSocketTransport::Impl::bind_socket()
@@ -189,7 +196,7 @@ void UnixSocketTransport::Impl::update_peers()
         {
             continue;
         }
-        auto socket = std::make_unique<Socket>();
+        auto socket = std::make_unique<UnixSocket>();
         const auto address = address_of(peer);
         if (connect(socket->descriptor(), reinterpret_cast<const sockaddr *>(&address),
                     sizeof(address)) == 0)
@@ -209,7 +216,7 @@ void UnixSocketTransport::Impl::update_peers()
 }
 
 // Send, without waiting; whether the peer is still there
-bool UnixSocketTransport::Impl::send_to(const fs::path &peer, const Socket &socket,
+bool UnixSocketTransport::Impl::send_to(const fs::path &peer, const UnixSocket &socket,
                                         const std::string &bytes) const
 {
     if (send(socket.descriptor(), bytes.data(), bytes.size(), MSG_DONTWAIT | MSG_NOSIGNAL) >= 0)

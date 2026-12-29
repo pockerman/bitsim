@@ -1,9 +1,9 @@
 #include "bitsim/runtime/stack_runner.h"
 #include "bitsim/runtime/clock/clock.h"
+#include "bitsim/runtime/impl/process_message.h"
 #include "bitsim/runtime/impl/stack_model.h"
 #include "bitsim/runtime/impl/thread_scheduling.h"
 #include "bitsim/runtime/impl/thread_usage.h"
-#include "bitsim/runtime/impl/wire_message.h"
 #include "bitsim/runtime/message_registry.h"
 
 #include <algorithm>
@@ -31,9 +31,9 @@ namespace
 using impl::Job;
 using impl::MessageInTransit;
 using impl::PendingMessage;
+using impl::ProcessMessage;
 using impl::Time;
 using impl::to_time;
-using impl::WireMessage;
 using Lock = std::unique_lock<std::mutex>;
 using TimePoint = std::chrono::steady_clock::time_point;
 
@@ -49,7 +49,7 @@ void check_duration(real_t duration)
 }
 
 // How a process of the stack reaches the others
-struct Connection
+struct ProcessConnection
 {
     bool carries(const std::string &topic) const { return topics.count(topic) > 0; }
 
@@ -92,8 +92,8 @@ struct StackRunner::Impl : public impl::StackModel
     void receive();
     void receive_messages();
     void take_in(const std::string &bytes);
-    void check_marks(const WireMessage &wire) const;
-    uint_t count_lost(const WireMessage &wire);
+    void check_marks(const ProcessMessage &message) const;
+    uint_t count_lost(const ProcessMessage &message);
     void push_job(uint_t task, Time release);
     void push_due_jobs(uint_t thread, Time now);
     Time next_wakeup(uint_t thread) const;
@@ -108,7 +108,7 @@ struct StackRunner::Impl : public impl::StackModel
     StackRunnerOptions options;
     // how each thread is to be scheduled; empty if the scheduling is not applied
     std::vector<impl::ThreadScheduling> schedulings;
-    Connection connection;
+    ProcessConnection connection;
     std::mutex mutex;
     // one for each thread, notified when it may have something to do
     std::deque<std::condition_variable> wakeups;
@@ -431,16 +431,16 @@ void StackRunner::Impl::finish(Job &job, Time now)
 void StackRunner::Impl::publish(const Job &job, const PendingMessage &held)
 {
     const Time published = time();
-    const auto message = StackModel::publish(job, held, published);
+    const auto stored = StackModel::publish(job, held, published);
     const uint_t index = publisher_at(held.publisher).topic;
     const auto &topic = topic_at(index);
-    hand_over(index, message, published);
+    hand_over(index, stored, published);
     // With the lock, so that the messages leave in the order of their numbers
     if (connection.carries(topic.config.name))
     {
-        const WireMessage wire(only_process, topic.config.name, MessageRegistry::name(*topic.type),
-                               message, published);
-        connection.transport->publish(impl::encode(wire, *topic.type));
+        const ProcessMessage message(only_process, topic.config.name,
+                                     MessageRegistry::name(*topic.type), stored, published);
+        connection.transport->publish(impl::encode(message, *topic.type));
     }
 }
 
@@ -499,48 +499,48 @@ void StackRunner::Impl::receive_messages()
 // subscribers do not change during a run, so its value is decoded without the lock
 void StackRunner::Impl::take_in(const std::string &bytes)
 {
-    auto wire = impl::decode(bytes);
-    const auto index = impl::find_named(topics, wire.topic);
+    auto message = impl::decode(bytes);
+    const auto index = impl::find_named(topics, message.topic);
     // A transport may give back what this process sent
-    if (wire.process == only_process || !index || !connection.carries(wire.topic) ||
+    if (message.process == only_process || !index || !connection.carries(message.topic) ||
         topic_at(*index).subscribers.empty())
     {
         return;
     }
-    check_marks(wire);
+    check_marks(message);
     // Without a type only tasks without code read it: they are triggered, and see no value
     if (const auto type = topic_at(*index).type)
     {
-        wire.message.data = impl::decode_value(wire, *type);
+        message.stored.data = impl::decode_value(message, *type);
     }
     const Lock lock(mutex);
     if (time() < end)
     {
         auto &topic = topic_at(*index);
-        topic.stats.n_lost += count_lost(wire) * topic.subscribers.size();
-        hand_over(*index, wire.message, wire.published);
+        topic.stats.n_lost += count_lost(message) * topic.subscribers.size();
+        hand_over(*index, message.stored, message.published);
     }
 }
 
 // The chains of its marks are numbered as in the stack: another stack may have fewer
-void StackRunner::Impl::check_marks(const WireMessage &wire) const
+void StackRunner::Impl::check_marks(const ProcessMessage &message) const
 {
-    for (const auto &mark : wire.message.chains)
+    for (const auto &mark : message.stored.chains)
     {
         if (mark.chain >= chains.size() || mark.position >= chains[mark.chain].config.topics.size())
         {
-            throw std::invalid_argument("StackRunner: a message on topic " + wire.topic +
-                                        " from process " + wire.process +
+            throw std::invalid_argument("StackRunner: a message on topic " + message.topic +
+                                        " from process " + message.process +
                                         " is of a chain this stack does not have");
         }
     }
 }
 
 // How many messages of its process on its topic are missing between it and the one before
-uint_t StackRunner::Impl::count_lost(const WireMessage &wire)
+uint_t StackRunner::Impl::count_lost(const ProcessMessage &message)
 {
-    auto &expected = connection.expected[{wire.process, wire.topic}];
-    const uint_t number = wire.message.sequence;
+    auto &expected = connection.expected[{message.process, message.topic}];
+    const uint_t number = message.stored.sequence;
     const uint_t n_lost = number > expected ? number - expected : 0;
     expected = std::max(expected, number + 1);
     return n_lost;

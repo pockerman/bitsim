@@ -1,6 +1,7 @@
 #include "bitsim/runtime/message_registry.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
+#include "bitsim/geometry/pose.h"
 #include "bitsim/runtime/clock/clock_sync_messages.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/sensors/messages/sensor_reading.h"
@@ -8,102 +9,41 @@
 #include <algorithm>
 #include <stdexcept>
 #include <unordered_map>
-#include <vector>
 
 namespace bitsim
 {
 namespace runtime
 {
 
-namespace
-{
-
 using json = MessageRegistry::json;
-using control::cmds::DiffDriveVelocityCmd;
-using sensors::SensorReading;
-using Pose = DiffDriveInterfaceBase::Pose;
-
-json write_reading(const SensorReading &reading)
-{
-    return {{"sensor", reading.sensor}, {"values", reading.values}};
-}
-
-SensorReading read_reading(const json &value)
-{
-    return {value.at("sensor").get<std::string>(), value.at("values").get<std::vector<real_t>>()};
-}
-
-json write_pose(const Pose &pose) { return {{"x", pose.x}, {"y", pose.y}, {"yaw", pose.yaw}}; }
-
-Pose read_pose(const json &value)
-{
-    return {value.at("x").get<real_t>(), value.at("y").get<real_t>(),
-            value.at("yaw").get<real_t>()};
-}
-
-json write_command(const DiffDriveVelocityCmd &command)
-{
-    return {{"v", command.v}, {"omega", command.omega}};
-}
-
-DiffDriveVelocityCmd read_command(const json &value)
-{
-    return {value.at("v").get<real_t>(), value.at("omega").get<real_t>()};
-}
-
-json write_request(const ClockSyncRequest &request)
-{
-    return {{"client", request.client}, {"t1", request.t1}};
-}
-
-ClockSyncRequest read_request(const json &value)
-{
-    return {value.at("client").get<std::string>(), value.at("t1").get<real_t>()};
-}
-
-json write_response(const ClockSyncResponse &response)
-{
-    return {
-        {"client", response.client}, {"t1", response.t1}, {"t2", response.t2}, {"t3", response.t3}};
-}
-
-ClockSyncResponse read_response(const json &value)
-{
-    return {value.at("client").get<std::string>(), value.at("t1").get<real_t>(),
-            value.at("t2").get<real_t>(), value.at("t3").get<real_t>()};
-}
-
-} // namespace
 
 struct MessageRegistry::Types
 {
     std::unordered_map<std::type_index, MessageType> by_type;
 };
 
-// The library's types are registered at the first use, before anything looks for a type
+// The library's types: each writes and reads itself
+MessageRegistry::Types MessageRegistry::library_types_()
+{
+    using control::cmds::DiffDriveVelocityCmd;
+    using sensors::SensorReading;
+    using OdometryPose = DiffDriveInterfaceBase::Pose;
+
+    return {{
+        {typeid(SensorReading), message_type_<SensorReading>("sensor_reading")},
+        {typeid(geometry::Pose), message_type_<geometry::Pose>("pose")},
+        {typeid(OdometryPose), message_type_<OdometryPose>("diff_drive_pose")},
+        {typeid(DiffDriveVelocityCmd),
+         message_type_<DiffDriveVelocityCmd>("diff_drive_velocity_cmd")},
+        {typeid(ClockSyncRequest), message_type_<ClockSyncRequest>("clock_sync_request")},
+        {typeid(ClockSyncResponse), message_type_<ClockSyncResponse>("clock_sync_response")},
+    }};
+}
+
+// They are there from the first use, before anything looks for a type
 MessageRegistry::Types &MessageRegistry::types_()
 {
-    static Types types;
-    static const bool registered = []
-    {
-        const auto add = []<typename T>(const std::string &name, json (*write)(const T &),
-                                        T (*read)(const json &))
-        {
-            types.by_type.emplace(
-                typeid(T), MessageType{name,
-                                       [write](const void *value)
-                                       { return write(*static_cast<const T *>(value)); },
-                                       [read](const json &value) -> std::shared_ptr<const void>
-                                       { return std::make_shared<const T>(read(value)); }});
-        };
-        add("sensor_reading", write_reading, read_reading);
-        add("diff_drive_pose", write_pose, read_pose);
-        add("diff_drive_velocity_cmd", write_command, read_command);
-        add("clock_sync_request", write_request, read_request);
-        add("clock_sync_response", write_response, read_response);
-        return true;
-    }();
-    static_cast<void>(registered);
+    static Types types = library_types_();
     return types;
 }
 

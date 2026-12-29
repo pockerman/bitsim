@@ -1,5 +1,5 @@
 #include "bitsim/runtime/stack_file.h"
-#include "bitsim/distributed/transport_registry.h"
+#include "bitsim/distributed/message_transport_registry.h"
 #include "bitsim/runtime/execution_time_base.h"
 #include "bitsim/runtime/execution_time_models.h"
 #include "bitsim/runtime/stack_runner.h"
@@ -488,7 +488,7 @@ json read_transport(const json &stack)
     const auto transport = get_optional<json>(stack, "transport").value_or(DEFAULT_TRANSPORT);
     try
     {
-        distributed::TransportRegistry::check(transport);
+        distributed::MessageTransportRegistry::check(transport);
     }
     catch (const std::invalid_argument &error)
     {

@@ -1,5 +1,6 @@
 #include "bitsim/geometry/pose.h"
 
+#include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/geometry/rotations.h"
 
 namespace bitsim
@@ -21,6 +22,32 @@ Pose Pose::inverse() const
 {
     const auto rt = RealMat3d(rotation.transpose());
     return Pose{-(rt * position), rt};
+}
+
+nlohmann::json Pose::to_json() const
+{
+    auto rows = nlohmann::json::array();
+    for (int_t row = 0; row < rotation.rows(); ++row)
+    {
+        rows.push_back({rotation(row, 0), rotation(row, 1), rotation(row, 2)});
+    }
+    return {{"position", {position.x(), position.y(), position.z()}}, {"rotation", rows}};
+}
+
+Pose Pose::from_json(const nlohmann::json &value)
+{
+    Pose pose;
+    const auto &position = value.at("position");
+    const auto &rows = value.at("rotation");
+    for (uint_t row = 0; row < 3; ++row)
+    {
+        pose.position(row) = position.at(row).get<real_t>();
+        for (uint_t column = 0; column < 3; ++column)
+        {
+            pose.rotation(row, column) = rows.at(row).at(column).get<real_t>();
+        }
+    }
+    return pose;
 }
 
 Pose operator*(const Pose &a_b, const Pose &b_c)

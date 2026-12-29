@@ -138,8 +138,8 @@ ChainConfig read_chain_config(const nlohmann::json &chain);
 ///
 /// @ingroup bitsim_runtime
 /// @brief The "transport" of a stack, the whole JSON object, for
-/// distributed::TransportRegistry::create(); MQTT on this computer's broker if it has none
-/// @throws std::invalid_argument as distributed::TransportRegistry::check()
+/// distributed::MessageTransportRegistry::create(); MQTT on this computer's broker if it has none
+/// @throws std::invalid_argument as distributed::MessageTransportRegistry::check()
 ///
 nlohmann::json read_transport(const nlohmann::json &stack);
 

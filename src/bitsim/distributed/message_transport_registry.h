@@ -1,5 +1,5 @@
-#ifndef BITSIM_DISTRIBUTED_TRANSPORT_REGISTRY_H
-#define BITSIM_DISTRIBUTED_TRANSPORT_REGISTRY_H
+#ifndef BITSIM_DISTRIBUTED_MESSAGE_TRANSPORT_REGISTRY_H
+#define BITSIM_DISTRIBUTED_MESSAGE_TRANSPORT_REGISTRY_H
 
 #include "bitsim/distributed/transport.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
@@ -32,7 +32,7 @@ namespace distributed
 /// use the registry: it does not lock.
 ///
 // clang-format on
-class TransportRegistry
+class MessageTransportRegistry
 {
   public:
     using json = nlohmann::json;
@@ -75,4 +75,4 @@ class TransportRegistry
 } // namespace distributed
 } // namespace bitsim
 
-#endif // BITSIM_DISTRIBUTED_TRANSPORT_REGISTRY_H
+#endif // BITSIM_DISTRIBUTED_MESSAGE_TRANSPORT_REGISTRY_H

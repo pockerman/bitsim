@@ -165,6 +165,7 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/boards/*.cpp
 		src/bitsim/boards/arduino/*.cpp
 		src/bitsim/control/*.cpp
+		src/bitsim/control/cmds/diff_drive/*.cpp
 		src/bitsim/dynamics/*.cpp
 		src/bitsim/estimation/*.cpp
 		src/bitsim/geometry/*.cpp

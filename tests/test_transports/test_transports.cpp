@@ -2,7 +2,7 @@
 // broker answers, at BITSIM_TEST_BROKER or this computer's.
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/distributed/transport_registry.h"
+#include "bitsim/distributed/message_transport_registry.h"
 #include "bitsim/distributed/unix_socket_transport.h"
 
 #include <gtest/gtest.h>
@@ -24,7 +24,7 @@ namespace
 using bitsim::uint_t;
 using bitsim::distributed::InProcessBus;
 using bitsim::distributed::Transport;
-using bitsim::distributed::TransportRegistry;
+using bitsim::distributed::MessageTransportRegistry;
 using bitsim::distributed::UnixSocketTransport;
 using json = nlohmann::json;
 
@@ -45,7 +45,7 @@ const std::string &no_broker()
     {
         try
         {
-            TransportRegistry::create({{"type", "mqtt"}, {"broker", broker()}}, "bitsim-test");
+            MessageTransportRegistry::create({{"type", "mqtt"}, {"broker", broker()}}, "bitsim-test");
         }
         catch (const std::runtime_error &error)
         {
@@ -67,7 +67,7 @@ class TestTransports : public ::testing::TestWithParam<std::string>
 {
   protected:
     void SetUp() override;
-    std::unique_ptr<Transport> join() const { return TransportRegistry::create(transport_, world_); }
+    std::unique_ptr<Transport> join() const { return MessageTransportRegistry::create(transport_, world_); }
 
     json transport_;
     std::string world_{new_world()};
@@ -131,7 +131,7 @@ TEST_P(TestTransports, MessagesArriveInOrder)
 TEST_P(TestTransports, WorldsDoNotMeet)
 {
     const auto a = join();
-    const auto other = TransportRegistry::create(transport_, new_world());
+    const auto other = MessageTransportRegistry::create(transport_, new_world());
     a->publish("hello");
     EXPECT_FALSE(other->receive(SHORT));
 }
@@ -214,27 +214,27 @@ TEST(TestUnixSocketTransport, ChecksTheWorldsName)
     EXPECT_THROW(UnixSocketTransport(std::string(200, 'x')), std::invalid_argument);
 }
 
-TEST(TestTransportRegistry, ChecksTheDescription)
+TEST(TestMessageTransportRegistry, ChecksTheDescription)
 {
-    EXPECT_NO_THROW(TransportRegistry::check({{"type", "mqtt"}, {"broker", "tcp://robot:1883"}}));
-    EXPECT_NO_THROW(TransportRegistry::check({{"type", "unix_socket"}}));
-    EXPECT_THROW(TransportRegistry::check("mqtt"), std::invalid_argument);
-    EXPECT_THROW(TransportRegistry::check({{"broker", "tcp://robot:1883"}}), std::invalid_argument);
-    EXPECT_THROW(TransportRegistry::check({{"type", "pigeon"}}), std::invalid_argument);
-    EXPECT_THROW(TransportRegistry::check({{"type", "mqtt"}, {"brocker", "x"}}),
+    EXPECT_NO_THROW(MessageTransportRegistry::check({{"type", "mqtt"}, {"broker", "tcp://robot:1883"}}));
+    EXPECT_NO_THROW(MessageTransportRegistry::check({{"type", "unix_socket"}}));
+    EXPECT_THROW(MessageTransportRegistry::check("mqtt"), std::invalid_argument);
+    EXPECT_THROW(MessageTransportRegistry::check({{"broker", "tcp://robot:1883"}}), std::invalid_argument);
+    EXPECT_THROW(MessageTransportRegistry::check({{"type", "pigeon"}}), std::invalid_argument);
+    EXPECT_THROW(MessageTransportRegistry::check({{"type", "mqtt"}, {"brocker", "x"}}),
                  std::invalid_argument);
-    EXPECT_THROW(TransportRegistry::check({{"type", "unix_socket"}, {"broker", "x"}}),
+    EXPECT_THROW(MessageTransportRegistry::check({{"type", "unix_socket"}, {"broker", "x"}}),
                  std::invalid_argument);
-    EXPECT_THROW(TransportRegistry::create({{"type", "mqtt"}, {"broker", 1883}}, "world"),
+    EXPECT_THROW(MessageTransportRegistry::create({{"type", "mqtt"}, {"broker", 1883}}, "world"),
                  std::invalid_argument);
 }
 
 // No broker at port 1, or no MQTT in this build: said, and not replaced by a socket
-TEST(TestTransportRegistry, NoBroker)
+TEST(TestMessageTransportRegistry, NoBroker)
 {
     try
     {
-        TransportRegistry::create({{"type", "mqtt"}, {"broker", "tcp://localhost:1"}}, new_world());
+        MessageTransportRegistry::create({{"type", "mqtt"}, {"broker", "tcp://localhost:1"}}, new_world());
         FAIL() << "it connected";
     }
     catch (const std::runtime_error &error)
@@ -243,16 +243,16 @@ TEST(TestTransportRegistry, NoBroker)
     }
 }
 
-TEST(TestTransportRegistry, ClientsRegisterTheirOwn)
+TEST(TestMessageTransportRegistry, ClientsRegisterTheirOwn)
 {
     InProcessBus bus;
-    TransportRegistry::register_type(
+    MessageTransportRegistry::register_type(
         "test_bus", {[&](const json &, const std::string &) { return bus.connect(); }, {}});
-    EXPECT_TRUE(TransportRegistry::is_registered("test_bus"));
-    const auto a = TransportRegistry::create({{"type", "test_bus"}}, "world");
-    const auto b = TransportRegistry::create({{"type", "test_bus"}}, "world");
+    EXPECT_TRUE(MessageTransportRegistry::is_registered("test_bus"));
+    const auto a = MessageTransportRegistry::create({{"type", "test_bus"}}, "world");
+    const auto b = MessageTransportRegistry::create({{"type", "test_bus"}}, "world");
     a->publish("hello");
     EXPECT_EQ(b->receive(PATIENCE), "hello");
-    EXPECT_THROW(TransportRegistry::register_type("", {}), std::invalid_argument);
-    EXPECT_THROW(TransportRegistry::register_type("no_builder", {}), std::invalid_argument);
+    EXPECT_THROW(MessageTransportRegistry::register_type("", {}), std::invalid_argument);
+    EXPECT_THROW(MessageTransportRegistry::register_type("no_builder", {}), std::invalid_argument);
 }
