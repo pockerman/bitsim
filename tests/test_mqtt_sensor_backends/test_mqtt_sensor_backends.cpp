@@ -309,6 +309,7 @@ TEST(TestMqttSensorBackends, ReadsTheLatestMessagesFromTheBrokerWithoutWaiting)
     }
 
     // Nothing yet: the path looks clear and the floor white, but not alive
+    EXPECT_FALSE(sonar.is_ready());
     EXPECT_DOUBLE_EQ(sonar.read_values().at(0), 4.0);
     EXPECT_EQ(ir.read_values(), (std::vector<real_t>{1.0, 1.0}));
     EXPECT_FALSE(sonar.is_alive());
@@ -318,6 +319,15 @@ TEST(TestMqttSensorBackends, ReadsTheLatestMessagesFromTheBrokerWithoutWaiting)
         sonar_board.publish(sonar_message(i, std::to_string(0.1 * i)), 1);
     }
     ir_board.publish(std::string(R"({"seq": 1, "t": 0.1, "values": [0.9, 0.2]})"), 1);
+
+    // During startup there is no driver yet. Checking readiness must poll for the first
+    // reading without making the driver miss it.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (!sonar.is_ready() && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    ASSERT_TRUE(sonar.is_ready());
 
     // Wait for the messages to arrive, then one read takes all of them
     const auto start = std::chrono::steady_clock::now();

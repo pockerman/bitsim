@@ -11,6 +11,7 @@
 #include <unordered_map>
 #endif
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,15 @@ class SensorBackendBase
      * @param period
      */
     void set_sampling_period(real_t period) { sampling_period_ = period; }
+
+    ///
+    /// @return The number of accepted readings, zero before the first. A synchronous
+    /// backend returns nullopt: every call to read_values() takes a new sample.
+    ///
+    virtual std::optional<uint_t> reading_count() const { return std::nullopt; }
+
+    /// @brief Check for the first reading before the sensor task starts.
+    virtual bool is_ready() { return reading_count() != 0; }
 
     /**
      * @brief Read the sensor value

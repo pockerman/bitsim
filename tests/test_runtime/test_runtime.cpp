@@ -361,6 +361,7 @@ TEST(TestDownwardCameraBackend, TakesTheLatestFrameResized)
     ASSERT_EQ(white.size(), 40u * 30u);
     EXPECT_DOUBLE_EQ(white.front(), 1.0);
     EXPECT_EQ(camera.frame_index(), 0u);
+    EXPECT_EQ(camera.reading_count(), 0u);
 
     // A frame twice the size, black on its left half: the left half of the image is black
     cv::Mat image(60, 80, CV_8UC3, cv::Scalar(255, 255, 255));
@@ -371,6 +372,7 @@ TEST(TestDownwardCameraBackend, TakesTheLatestFrameResized)
     EXPECT_EQ(camera.last_image().cols, 40);
     EXPECT_EQ(camera.last_image().rows, 30);
     EXPECT_EQ(camera.frame_index(), 7u);
+    EXPECT_EQ(camera.reading_count(), 7u);
     EXPECT_NEAR(values[15 * 40 + 5], 0.0, 1e-9);  // left
     EXPECT_NEAR(values[15 * 40 + 35], 1.0, 1e-9); // right
 
@@ -443,6 +445,41 @@ TEST(TestBoardDiffDriveRobot, CommandsTheWheelsAndKeepsTheOdometry)
     robot.sync(0.2);
     EXPECT_DOUBLE_EQ(board->targets[0], 0.0);
     EXPECT_DOUBLE_EQ(board->targets[1], 0.0);
+}
+
+TEST(TestBoardDiffDriveRobot, WaitsForTheFirstValidReadingOfEachEnabledSensor)
+{
+    using bitsim::sensors::backends::MQTT_IMUBackend;
+
+    auto j = board_robot();
+    j["mqtt"] = {{"robot", "odysseus"}};
+    j["sensors"]["sensors"]["a"] = {{"type", "imu"}, {"backend", "MQTT"}};
+    j["sensors"]["sensors"]["b"] = {{"type", "imu"}, {"backend", "MQTT"}};
+    bitsim::runtime::BoardDiffDriveRobot robot(std::make_shared<FakeBoard>());
+    robot.load(j);
+    robot.sync(0.0); // both motors report, neither sensor has
+    EXPECT_FALSE(robot.is_ready());
+
+    const auto a = robot.sensors().get("a");
+    const auto b = robot.sensors().get("b");
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
+    auto first = std::dynamic_pointer_cast<MQTT_IMUBackend>(a->backend_ptr());
+    auto second = std::dynamic_pointer_cast<MQTT_IMUBackend>(b->backend_ptr());
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    const auto reading = R"({"seq": 1, "t": 0.1, "accel": [0, 0, 0], "gyro": [0, 0, 0]})";
+    ASSERT_TRUE(first->receive(reading));
+    EXPECT_FALSE(second->receive(R"({"seq": 1, "t": 0.1, "accel": [0, 0, 0]})"));
+    EXPECT_FALSE(robot.is_ready());
+    b->disable();
+    EXPECT_TRUE(robot.is_ready());
+    b->enable();
+    EXPECT_FALSE(robot.is_ready());
+    ASSERT_TRUE(second->receive(reading));
+    EXPECT_TRUE(robot.is_ready());
+    EXPECT_EQ(a->reading_count(), 1u);
+    EXPECT_EQ(b->reading_count(), 1u);
 }
 
 TEST(TestBoardDiffDriveRobot, RefusesSimulatedDevices)

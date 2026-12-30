@@ -8,6 +8,7 @@
 #include "bitsim/runtime/diff_drive_app_tasks.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/robot_app.h"
+#include "bitsim/runtime/sensor_task.h"
 #include "bitsim/runtime/stack_context.h"
 #include "bitsim/runtime/stack_simulation.h"
 #include "bitsim/sensors/sensor_base.h"
@@ -16,6 +17,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -265,6 +267,83 @@ TEST(TestAppTasks, TheApplicationSeesTheReadingsAsTheyArrived)
         EXPECT_DOUBLE_EQ(readings[k].value, static_cast<real_t>(k + 1));
         EXPECT_NEAR(readings[k].stamp, 0.01 * static_cast<real_t>(k), TOLERANCE);
     }
+}
+
+// A board can report the same value twice, with no readings in between.
+class BoardSensor final : public SensorBase
+{
+  public:
+    BoardSensor() : SensorBase("BoardSensor", "A") { init(); }
+    void init() override
+    {
+        values_.assign(1, 0.0);
+        enable();
+    }
+
+    void receive(real_t value)
+    {
+        latest_ = value;
+        ++count_;
+    }
+
+    const std::vector<real_t> &read_values() override
+    {
+        values_[0] = latest_;
+        return values_;
+    }
+
+    std::optional<uint_t> reading_count() const override { return count_; }
+    std::string backend_type_str() const override { return "TEST"; }
+    std::string sensor_units() const override { return "m"; }
+
+  private:
+    real_t latest_{0.0};
+    uint_t count_{0};
+};
+
+TEST(TestAppTasks, AQuietSensorDoesNotPublishItsLastReadingAgain)
+{
+    Fixture fixture;
+    auto sensor = std::make_shared<BoardSensor>();
+    fixture.robot->sensors().clear();
+    fixture.robot->sensors().add(sensor);
+    auto sim = StackSimulation::from_json(LATE_READINGS, fixture.context, OPTIONS);
+    auto driver = sim.task<bitsim::runtime::SensorTask>("driver");
+    ASSERT_TRUE(driver);
+
+    sim.run_until(0.005); // no reading at time 0
+    EXPECT_EQ(driver->n_missed(), 1u);
+    sensor->receive(7.0);
+    sim.run_until(0.035); // new at 0.01, quiet at 0.02 and 0.03
+    EXPECT_EQ(driver->n_missed(), 3u);
+    sensor->receive(7.0);
+    sim.run_until(0.056); // new at 0.04, quiet at 0.05
+    EXPECT_EQ(driver->n_missed(), 4u);
+
+    const auto &readings = fixture.app->readings;
+    ASSERT_EQ(readings.size(), 2u);
+    EXPECT_NEAR(readings[0].stamp, 0.01, TOLERANCE);
+    EXPECT_NEAR(readings[1].stamp, 0.04, TOLERANCE);
+    EXPECT_DOUBLE_EQ(readings[0].value, 7.0);
+    EXPECT_DOUBLE_EQ(readings[1].value, 7.0);
+}
+
+TEST(TestAppTasks, TheFirstJobPublishesTheLatestReadingFromStartupOnce)
+{
+    Fixture fixture;
+    auto sensor = std::make_shared<BoardSensor>();
+    fixture.robot->sensors().clear();
+    fixture.robot->sensors().add(sensor);
+    sensor->receive(1.0);
+    sensor->receive(2.0);
+    ASSERT_TRUE(sensor->is_ready());
+    auto sim = StackSimulation::from_json(LATE_READINGS, fixture.context, OPTIONS);
+    sim.run_until(0.035);
+
+    const auto &readings = fixture.app->readings;
+    ASSERT_EQ(readings.size(), 1u);
+    EXPECT_DOUBLE_EQ(readings.front().stamp, 0.0);
+    EXPECT_DOUBLE_EQ(readings.front().value, 2.0);
 }
 
 TEST(TestAppTasks, TheReadingsOfAJobAreGivenInTheOrderTheyArrived)

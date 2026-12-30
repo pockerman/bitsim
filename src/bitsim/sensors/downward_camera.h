@@ -16,6 +16,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -244,6 +245,13 @@ class DownwardCamera : public SensorBase
     /// for a simulated camera
     ///
     uint_t frame_index() const noexcept { return frame_index_; }
+
+    std::optional<uint_t> reading_count() const override
+    {
+        return backend_ ? std::optional<uint_t>{frame_index_} : std::nullopt;
+    }
+
+    bool is_ready() const override { return !backend_ || backend_->is_alive(); }
 
     ///
     /// @return The image of the last read, 8 bit grey or BGR as the floor is; empty before the

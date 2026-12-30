@@ -379,13 +379,16 @@ bool BoardDiffDriveRobot::is_ready() const
     {
         return false;
     }
-#ifdef BITSIM_OPENCV
-    if (camera_ && camera_->backend() && !camera_->backend()->is_alive())
+    // Poll every enabled sensor, even while another is still waiting for its first reading.
+    bool ready = true;
+    for (const auto &sensor : sensors_)
     {
-        return false;
+        if (sensor->is_enabled() && !sensor->is_ready())
+        {
+            ready = false;
+        }
     }
-#endif
-    return true;
+    return ready;
 }
 
 std::shared_ptr<actuators::DCMotor> BoardDiffDriveRobot::get_motor(uint_t m) const

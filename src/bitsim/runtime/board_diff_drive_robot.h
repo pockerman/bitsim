@@ -103,7 +103,8 @@ class BoardDiffDriveRobot final : public DiffDriveInterfaceBase
     Pose odometry() const override;
 
     ///
-    /// @return Whether the board reports on both motors, and the camera, if any, receives frames
+    /// @return Whether both motors report, every enabled MQTT sensor has delivered
+    /// a reading and each enabled camera is receiving frames.
     ///
     bool is_ready() const override;
 
