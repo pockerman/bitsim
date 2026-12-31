@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.4.2](https://github.com/pockerman/bitsim/compare/v22.4.1...v22.4.2) (2026-12-31)
+
+
+### Documentation
+
+* show how to build and run one example ([#472](https://github.com/pockerman/bitsim/issues/472)) ([845e70b](https://github.com/pockerman/bitsim/commit/845e70b4a907632d6df4a5cac9fd50a4690d08cb))
+
 ## [22.4.1](https://github.com/pockerman/bitsim/compare/v22.4.0...v22.4.1) (2026-12-31)
 
 
