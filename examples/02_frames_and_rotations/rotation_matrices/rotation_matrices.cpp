@@ -12,6 +12,8 @@
 #include "bitsim/geometry/rotations.h"
 #include "bitsim/utils/io/print_utils.h"
 
+#include <Eigen/LU> // determinant()
+
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -73,7 +75,6 @@ void check_identity_matrix()
 
     // we can also check with is_rotation
     print_flag("R is it a rotation matrix", is_rotation(R, tolerance));
-
 }
 
 void elementary_rotations()
@@ -90,8 +91,6 @@ void elementary_rotations()
                    same_matrix(rot_y(30.0 * DEG), axis_angle(30.0 * DEG, Y_AXIS)) &&
                    same_matrix(rot_z(30.0 * DEG), axis_angle(30.0 * DEG, Z_AXIS)));
 }
-
-
 
 void properties(const RealMat3d &R_WR)
 {
