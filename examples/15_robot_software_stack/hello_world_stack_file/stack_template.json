@@ -1,0 +1,87 @@
+{
+  "ideal": false,
+  "transport": {"type": "mqtt"},
+  "cores": [
+    {
+      "name": "core0",
+      "cpu": 0,
+      "round_robin_slice": 0.1,
+      "normal_latency": 0.006,
+      "normal_min_granularity": 0.00075,
+      "normal_wakeup_granularity": 0.001
+    }
+  ],
+  "processes": [
+    {
+      "name": "real_time_process",
+      "core": "core0",
+      "executor": "THREAD_PER_TASK",
+      "policy": "FIFO",
+      "priority": 50,
+      "clock": {"offset": 0.0, "drift_ppm": 0.0, "jitter": 0.0}
+    },
+    {
+      "name": "normal_process",
+      "core": "core0",
+      "executor": "SINGLE_THREADED",
+      "policy": "NORMAL",
+      "nice": 0,
+      "clock": {"offset": 0.0, "drift_ppm": 0.0, "jitter": 0.0}
+    }
+  ],
+  "topics": [
+    {
+      "name": "/input",
+      "depth": 10,
+      "latency": {"same_process": 0.0, "same_core": 0.0, "other_core": 0.0},
+      "loss": 0.0
+    },
+    {
+      "name": "/output",
+      "depth": 10,
+      "latency": {"same_process": 0.0, "same_core": 0.0, "other_core": 0.0},
+      "loss": 0.0
+    }
+  ],
+  "tasks": [
+    {
+      "name": "periodic_task",
+      "process": "real_time_process",
+      "type": "relay",
+      "publishes": "/input",
+      "period": 0.1,
+      "offset": 0.0,
+      "deadline": 0.1,
+      "priority": 60,
+      "execution": {"constant": 0.001}
+    },
+    {
+      "name": "triggered_task",
+      "process": "real_time_process",
+      "type": "relay",
+      "subscribes": "/input",
+      "publishes": "/output",
+      "triggers": ["/input"],
+      "deadline": 0.05,
+      "priority": 50,
+      "execution": {"uniform": [0.001, 0.002]}
+    },
+    {
+      "name": "last_task",
+      "process": "normal_process",
+      "type": "relay",
+      "subscribes": "/output",
+      "triggers": ["/output"],
+      "execution": {"constant": 0.001}
+    },
+    {
+      "name": "task_without_code",
+      "process": "normal_process",
+      "period": 0.5,
+      "execution": {"normal": {"mean": 0.02, "std_dev": 0.005, "min": 0.01, "max": 0.03}}
+    }
+  ],
+  "chains": [
+    {"name": "input_to_output", "topics": ["/input", "/output"]}
+  ]
+}
