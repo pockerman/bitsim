@@ -1,5 +1,17 @@
 # Changelog
 
+## [22.4.1](https://github.com/pockerman/bitsim/compare/v22.4.0...v22.4.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **runtime:** only publish fresh sensor readings ([#462](https://github.com/pockerman/bitsim/issues/462)) ([f9498b8](https://github.com/pockerman/bitsim/commit/f9498b83ab27d0b4db2d50f19c7280b25d207e96))
+
+
+### Documentation
+
+* add hello-world examples for software stack simulation ([#468](https://github.com/pockerman/bitsim/issues/468)) ([c8811a1](https://github.com/pockerman/bitsim/commit/c8811a1ab15b590f12fad49db5e672a2fe68f622))
+
 ## [22.4.0](https://github.com/pockerman/bitsim/compare/v22.3.0...v22.4.0) (2026-12-29)
 
 
