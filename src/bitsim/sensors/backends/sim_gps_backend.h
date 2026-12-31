@@ -96,6 +96,8 @@ class SIM_GPSBackend final : public GPSBackendBase
     /// The last fix, as seven values; see GPSBackendBase
     std::vector<real_t> read_values() override { return fix_.values(); }
 
+    std::optional<uint_t> reading_count() const override { return std::nullopt; }
+
     const GPSFix &fix() const override { return fix_; }
 
     /// The position of the last fix, east, north and up from the origin [m]

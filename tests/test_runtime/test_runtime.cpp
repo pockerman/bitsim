@@ -362,11 +362,14 @@ TEST(TestDownwardCameraBackend, TakesTheLatestFrameResized)
     EXPECT_DOUBLE_EQ(white.front(), 1.0);
     EXPECT_EQ(camera.frame_index(), 0u);
     EXPECT_EQ(camera.reading_count(), 0u);
+    EXPECT_FALSE(camera.has_reading());
 
     // A frame twice the size, black on its left half: the left half of the image is black
     cv::Mat image(60, 80, CV_8UC3, cv::Scalar(255, 255, 255));
     image(cv::Rect(0, 0, 40, 60)).setTo(cv::Scalar(0, 0, 0));
     backend->frame = bitsim::sensors::backends::CameraFrame{image, 7, {}};
+    EXPECT_TRUE(camera.has_reading());
+    EXPECT_EQ(camera.frame_index(), 0u);
     const auto &values = camera.read_values();
     ASSERT_EQ(values.size(), 40u * 30u);
     EXPECT_EQ(camera.last_image().cols, 40);

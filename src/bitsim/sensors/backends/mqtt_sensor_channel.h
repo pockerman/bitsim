@@ -92,19 +92,6 @@ class MQTT_SensorChannel
     bool is_connected() const;
 
     ///
-    /// @brief Before the driver starts, poll its queue for the first valid reading.
-    /// Once one has arrived, leave all further reads to the driver.
-    ///
-    template <typename Poll> bool is_ready(Poll poll)
-    {
-        if (n_received() == 0 && is_connected())
-        {
-            poll();
-        }
-        return n_received() != 0;
-    }
-
-    ///
     /// @brief Pass every message that has arrived to receive, oldest first, without waiting; see
     /// deliver()
     /// @throws std::logic_error If the channel is not connected

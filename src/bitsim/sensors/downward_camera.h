@@ -246,12 +246,11 @@ class DownwardCamera : public SensorBase
     ///
     uint_t frame_index() const noexcept { return frame_index_; }
 
-    std::optional<uint_t> reading_count() const override
-    {
-        return backend_ ? std::optional<uint_t>{frame_index_} : std::nullopt;
-    }
+    std::optional<uint_t> reading_count() const override;
 
-    bool is_ready() const override { return !backend_ || backend_->is_alive(); }
+    // The camera backend receives frames on its own.
+    void poll() override {}
+    bool has_reading() const override { return !backend_ || backend_->is_alive(); }
 
     ///
     /// @return The image of the last read, 8 bit grey or BGR as the floor is; empty before the

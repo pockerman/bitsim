@@ -48,12 +48,9 @@ class SensorBackendBase
 
     ///
     /// @return The number of accepted readings, zero before the first. A synchronous
-    /// backend returns nullopt: every call to read_values() takes a new sample.
+    /// backend returns nullopt so each read counts as a new sample.
     ///
-    virtual std::optional<uint_t> reading_count() const { return std::nullopt; }
-
-    /// @brief Check for the first reading before the sensor task starts.
-    virtual bool is_ready() { return reading_count() != 0; }
+    virtual std::optional<uint_t> reading_count() const = 0;
 
     /**
      * @brief Read the sensor value

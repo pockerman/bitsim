@@ -51,18 +51,16 @@ class SensorBase
     /// @return The reading count after read_values(), or nullopt for a sensor that
     /// samples on every read. Restoring values with set_values() does not count.
     ///
-    virtual std::optional<uint_t> reading_count() const
-    {
-        const auto backend = backend_ptr();
-        return backend ? backend->reading_count() : std::nullopt;
-    }
+    virtual std::optional<uint_t> reading_count() const;
 
-    /// @brief Check for a first reading without waiting for one.
-    virtual bool is_ready() const
-    {
-        const auto backend = backend_ptr();
-        return backend ? backend->is_ready() : reading_count() != 0;
-    }
+    ///
+    /// @brief Take in pending readings without waiting. Call after connecting and before
+    /// starting the driver. Synchronous sensors are only sampled by read_values().
+    ///
+    virtual void poll();
+
+    /// @return Whether a reading is available, without polling the sensor.
+    virtual bool has_reading() const;
 
     /**
      * @return An instance of std::string of the backend type. If the implementation

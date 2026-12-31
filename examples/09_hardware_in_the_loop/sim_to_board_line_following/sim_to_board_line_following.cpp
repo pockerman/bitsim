@@ -291,11 +291,18 @@ int run_board(const Options &options)
               << robot_file["sensors"]["sensors"]["front-camera"]["url"].get<std::string>()
               << "\nWaiting for the board and the camera..." << std::flush;
 
-    // Wait until the board reports on the motors and the camera sends frames
+    // Wait for the motors, the first sensor readings and the camera stream.
     bitsim::runtime::RealTimeClock waiting;
     while (!robot.is_ready() && waiting.now() < 10.0 && !interrupted)
     {
         robot.sync(waiting.now());
+        for (const auto &sensor : robot.sensors())
+        {
+            if (sensor->is_enabled())
+            {
+                sensor->poll();
+            }
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
     if (!robot.is_ready())

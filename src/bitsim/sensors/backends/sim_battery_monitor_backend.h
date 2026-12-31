@@ -66,6 +66,8 @@ class SIM_BatteryMonitorBackend final : public BatteryMonitorBackendBase
     ///
     std::vector<real_t> read_values() override;
 
+    std::optional<uint_t> reading_count() const override { return std::nullopt; }
+
   private:
     std::shared_ptr<actuators::Battery> battery_;
     Errors errors_;

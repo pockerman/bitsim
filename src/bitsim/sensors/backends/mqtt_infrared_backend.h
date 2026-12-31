@@ -87,11 +87,6 @@ class MQTT_InfraredBackend final : public InfraredBackendBase
 
     std::optional<uint_t> reading_count() const override { return channel_.n_received(); }
 
-    bool is_ready() override
-    {
-        return channel_.is_ready([this] { read_values(); });
-    }
-
     bool is_alive() const { return channel_.is_alive(); }
 
     const MQTT_SensorChannel &channel() const noexcept { return channel_; }

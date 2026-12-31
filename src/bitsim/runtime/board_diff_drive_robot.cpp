@@ -379,16 +379,14 @@ bool BoardDiffDriveRobot::is_ready() const
     {
         return false;
     }
-    // Poll every enabled sensor, even while another is still waiting for its first reading.
-    bool ready = true;
     for (const auto &sensor : sensors_)
     {
-        if (sensor->is_enabled() && !sensor->is_ready())
+        if (sensor->is_enabled() && !sensor->has_reading())
         {
-            ready = false;
+            return false;
         }
     }
-    return ready;
+    return true;
 }
 
 std::shared_ptr<actuators::DCMotor> BoardDiffDriveRobot::get_motor(uint_t m) const

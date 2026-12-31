@@ -144,6 +144,11 @@ void DownwardCamera::init()
     enable();
 }
 
+std::optional<uint_t> DownwardCamera::reading_count() const
+{
+    return backend_ ? std::optional<uint_t>{frame_index_} : std::nullopt;
+}
+
 std::string DownwardCamera::backend_type_str() const
 {
     return backend_ ? backend_->backend_type_str() : std::string("SIMULATION");

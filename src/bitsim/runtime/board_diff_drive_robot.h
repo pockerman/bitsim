@@ -103,6 +103,7 @@ class BoardDiffDriveRobot final : public DiffDriveInterfaceBase
     Pose odometry() const override;
 
     ///
+    /// @brief During startup, call poll() on each enabled sensor before checking readiness.
     /// @return Whether both motors report, every enabled MQTT sensor has delivered
     /// a reading and each enabled camera is receiving frames.
     ///

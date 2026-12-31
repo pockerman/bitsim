@@ -251,6 +251,14 @@ TEST(TestSensorBase, SetValuesIsAsIfTheSensorHadReadThem)
     EXPECT_THROW(sensor.set_values({1.0, 2.0}), std::invalid_argument);
 }
 
+TEST(TestSensorBase, PollingLeavesSynchronousSensorsUntouched)
+{
+    CountingSensor sensor("A");
+    EXPECT_TRUE(sensor.has_reading());
+    sensor.poll();
+    EXPECT_DOUBLE_EQ(sensor.read_values().front(), 1.0);
+}
+
 TEST(TestAppTasks, TheApplicationSeesTheReadingsAsTheyArrived)
 {
     // Readings 1, 2 and 3 are taken at 0, 0.01 and 0.02 and arrive at 0.015, 0.025 and 0.035; by
@@ -301,6 +309,21 @@ class BoardSensor final : public SensorBase
     uint_t count_{0};
 };
 
+TEST(TestSensorBase, OnlyPollingAnEnabledSensorUpdatesItsValues)
+{
+    BoardSensor sensor;
+    sensor.receive(7.0);
+    EXPECT_TRUE(sensor.has_reading());
+    EXPECT_DOUBLE_EQ(sensor.last_read_values().front(), 0.0);
+
+    sensor.disable();
+    sensor.poll();
+    EXPECT_DOUBLE_EQ(sensor.last_read_values().front(), 0.0);
+    sensor.enable();
+    sensor.poll();
+    EXPECT_DOUBLE_EQ(sensor.last_read_values().front(), 7.0);
+}
+
 TEST(TestAppTasks, AQuietSensorDoesNotPublishItsLastReadingAgain)
 {
     Fixture fixture;
@@ -336,7 +359,8 @@ TEST(TestAppTasks, TheFirstJobPublishesTheLatestReadingFromStartupOnce)
     fixture.robot->sensors().add(sensor);
     sensor->receive(1.0);
     sensor->receive(2.0);
-    ASSERT_TRUE(sensor->is_ready());
+    sensor->poll();
+    ASSERT_TRUE(sensor->has_reading());
     auto sim = StackSimulation::from_json(LATE_READINGS, fixture.context, OPTIONS);
     sim.run_until(0.035);
 
