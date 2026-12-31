@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.4.3](https://github.com/pockerman/bitsim/compare/v22.4.2...v22.4.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* build and format the rotation_matrices example ([#475](https://github.com/pockerman/bitsim/issues/475)) ([3f431cf](https://github.com/pockerman/bitsim/commit/3f431cf84810c95f512c8a84fddffbb04e16b67b))
+
 ## [22.4.2](https://github.com/pockerman/bitsim/compare/v22.4.1...v22.4.2) (2026-12-31)
 
 
