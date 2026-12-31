@@ -149,6 +149,25 @@ The robot's software apart from where it runs: an application that sees the robo
 interface, its sensors and a clock, run first on an ideal computer and then on a simulated one,
 with tasks that take time, processes, cores and clocks of their own.
 
+New to tasks? Start with \ref bitsim_example_hello_world_task. One small task on a simulated core:
+its execution time, its response time and its deadline.
+Then \ref bitsim_example_hello_world_executors puts it in one process with a more urgent task, and
+runs the two under each executor: one thread for both, or a thread each.
+\ref bitsim_example_hello_world_scheduling_policies gives two equal tasks a process each, and runs them under each
+scheduling policy: `FIFO`, `ROUND_ROBIN` and `NORMAL`.
+\ref bitsim_example_hello_world_topics creates a topic, publishes on it from one task and subscribes to
+it from two others.
+\ref bitsim_example_hello_world_chain follows data over two topics, from a sensor to a motor: how long it
+takes, and how old it is there.
+\ref bitsim_example_hello_world_clocks gives a process a clock that is wrong, shows what it does to the
+stamps of its messages, and synchronises it with NTP.
+\ref bitsim_example_hello_world_stack_file describes a stack in a JSON file instead of C++, with a template
+to start from.
+\ref bitsim_example_hello_world_app writes a robot application, the code that decides what the robot does,
+and runs it with a Runner.
+\ref bitsim_example_hello_world_for_real runs one stack file simulated, on threads and as processes, and gives
+the times it measured back to the simulation.
+
 The examples build on each other; read them in order:
 
 1. \ref bitsim_example_first_robot_app. A robot application on the Chrono robot, on an ideal

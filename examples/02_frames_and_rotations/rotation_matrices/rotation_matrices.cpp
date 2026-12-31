@@ -61,6 +61,21 @@ RealMat3d axis_angle(real_t angle, const RealColVec3d &n)
     return RealMat3d::Identity() + std::sin(angle) * K + (1.0 - std::cos(angle)) * K * K;
 }
 
+void check_identity_matrix()
+{
+    print_title("0. Is the identity matrix I a rotation matrix?");
+
+    auto tolerance = 1.0e-9;
+    auto R = RealMat3d::Identity();
+    const auto R_T = R.transpose();
+    print_flag("R * R_T = I", same_matrix(R * R_T, RealMat3d::Identity()));
+    print_flag("det R = 1", std::abs(R.determinant() - 1.0) < tolerance);
+
+    // we can also check with is_rotation
+    print_flag("R is it a rotation matrix", is_rotation(R, tolerance));
+
+}
+
 void elementary_rotations()
 {
     print_title("1. Elementary rotations");
@@ -75,6 +90,8 @@ void elementary_rotations()
                    same_matrix(rot_y(30.0 * DEG), axis_angle(30.0 * DEG, Y_AXIS)) &&
                    same_matrix(rot_z(30.0 * DEG), axis_angle(30.0 * DEG, Z_AXIS)));
 }
+
+
 
 void properties(const RealMat3d &R_WR)
 {
@@ -184,6 +201,7 @@ int main()
     // The robot is turned 90 degrees around z, as in the frames example
     const RealMat3d R_WR = rot_z(90.0 * DEG);
 
+    check_identity_matrix();
     elementary_rotations();
     properties(R_WR);
     rotating_vectors(R_WR);

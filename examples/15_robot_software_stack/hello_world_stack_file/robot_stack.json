@@ -1,0 +1,44 @@
+{
+  "cores": ["core0", "core1"],
+  "processes": [
+    {"name": "drivers", "core": "core0", "policy": "FIFO", "priority": 90},
+    {"name": "control", "core": "core0", "policy": "FIFO", "priority": 60},
+    {"name": "perception", "core": "core1"},
+    {"name": "navigation", "core": "core1", "executor": "SINGLE_THREADED", "nice": 5,
+     "clock": {"offset": 0.002, "drift_ppm": 40.0}}
+  ],
+  "topics": [
+    {"name": "/imu", "depth": 20, "latency": {"same_core": 0.0001, "other_core": 0.0005}},
+    {"name": "/pose",
+     "latency": {"same_process": 0.00002, "same_core": 0.0001, "other_core": 0.0005}},
+    {"name": "/cmd_vel", "latency": {"same_core": 0.0001, "other_core": 0.0005}},
+    {"name": "/scan", "latency": {"same_process": 0.0002}, "loss": 0.1}
+  ],
+  "tasks": [
+    {"name": "imu_driver", "process": "drivers", "type": "relay", "publishes": "/imu",
+     "period": 0.005, "execution": {"constant": 0.0002}},
+    {"name": "motor_driver", "process": "drivers", "type": "relay", "subscribes": "/cmd_vel",
+     "triggers": ["/cmd_vel"], "priority": 80, "execution": {"constant": 0.0001}},
+
+    {"name": "estimator", "process": "control", "type": "relay", "subscribes": "/imu",
+     "publishes": "/pose", "triggers": ["/imu"], "deadline": 0.005, "priority": 70,
+     "execution": {"uniform": [0.0005, 0.001]}},
+    {"name": "controller", "process": "control", "type": "relay", "subscribes": "/pose",
+     "publishes": "/cmd_vel", "period": 0.02, "offset": 0.002, "deadline": 0.01,
+     "execution": {"uniform": [0.001, 0.002]}},
+
+    {"name": "lidar_driver", "process": "perception", "type": "relay", "publishes": "/scan",
+     "period": 0.1, "execution": {"constant": 0.002}},
+    {"name": "mapper", "process": "perception", "type": "relay", "subscribes": "/scan",
+     "triggers": ["/scan"], "deadline": 0.1,
+     "execution": {"normal": {"mean": 0.03, "std_dev": 0.005, "min": 0.02, "max": 0.05}}},
+
+    {"name": "planner", "process": "navigation", "period": 0.5,
+     "execution": {"samples": [0.08, 0.09, 0.12]}},
+    {"name": "battery_monitor", "process": "navigation", "period": 0.1,
+     "execution": {"constant": 0.0005}}
+  ],
+  "chains": [
+    {"name": "imu_to_motors", "topics": ["/imu", "/pose", "/cmd_vel"]}
+  ]
+}

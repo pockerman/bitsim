@@ -1,0 +1,16 @@
+{
+  "transport": {"type": "unix_socket"},
+  "cores": ["core0", "core1"],
+  "processes": [
+    {"name": "talker", "core": "core0"},
+    {"name": "listener", "core": "core1"}
+  ],
+  "topics": [
+    {"name": "/hello", "latency": {"other_core": 0.0005}}
+  ],
+  "tasks": [
+    {"name": "talker", "process": "talker", "type": "talker", "period": 0.02},
+    {"name": "listener", "process": "listener", "type": "listener", "triggers": ["/hello"],
+     "deadline": 0.01, "execution": {"constant": 0.001}}
+  ]
+}
