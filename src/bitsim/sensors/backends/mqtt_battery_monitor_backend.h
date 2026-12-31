@@ -81,6 +81,8 @@ class MQTT_BatteryMonitorBackend final : public BatteryMonitorBackendBase
     ///
     bool receive(const std::string &text);
 
+    std::optional<uint_t> reading_count() const override { return channel_.n_received(); }
+
     bool is_alive() const { return channel_.is_alive(); }
 
     const MQTT_SensorChannel &channel() const noexcept { return channel_; }

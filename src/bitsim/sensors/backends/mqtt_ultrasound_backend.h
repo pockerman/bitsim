@@ -95,6 +95,8 @@ class MQTT_UltrasonicBackend : public RangeSensorBackendBase
     ///
     bool receive(const std::string &text);
 
+    std::optional<uint_t> reading_count() const override { return channel_.n_received(); }
+
     ///
     /// @return True if a reading arrived within the timeout of the channel
     ///

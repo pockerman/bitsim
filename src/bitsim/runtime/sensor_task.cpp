@@ -38,8 +38,24 @@ void SensorTask::setup(TaskContextBase &context)
 
 void SensorTask::run(TaskContextBase &context)
 {
-    context.publish(reading_,
-                    sensors::SensorReading{sensor_->sensor_name(), sensor_->read_values()});
+    if (!sensor_->is_enabled())
+    {
+        return;
+    }
+
+    const auto &values = sensor_->read_values();
+    const auto count = sensor_->reading_count();
+    if (count && (*count == 0 || *count == last_published_count_))
+    {
+        ++n_missed_;
+        return;
+    }
+
+    context.publish(reading_, sensors::SensorReading{sensor_->sensor_name(), values});
+    if (count)
+    {
+        last_published_count_ = *count;
+    }
 }
 
 } // namespace runtime

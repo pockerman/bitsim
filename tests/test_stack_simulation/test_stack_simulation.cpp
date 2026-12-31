@@ -1460,10 +1460,11 @@ TEST(TestPlant, ASensorReadsThePlantAsItWasWhenTheJobStarts)
     StackSimulation sim;
     sim.add_core({CORE}).set_plant(world.plant, 0.001);
     add_process(sim, "drivers", SchedulingPolicy::FIFO, 10);
+    auto sensor = std::make_shared<PlantClockSensor>(world.plant);
+    sensor->init();
     auto recorder = std::make_shared<Recorder<SensorReading>>("/clock");
     sim.add_task(in("drivers", "clock_driver", 0.0025, 0.0),
-                 std::make_shared<SensorTask>(std::make_shared<PlantClockSensor>(world.plant),
-                                              "/clock"))
+                 std::make_shared<SensorTask>(sensor, "/clock"))
         .add_task(task_in("drivers", "recorder", 0.0, 0.0, 0.0, {"/clock"}), recorder);
     sim.run_until(0.009);
 

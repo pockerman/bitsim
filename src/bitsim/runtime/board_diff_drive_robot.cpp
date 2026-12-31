@@ -379,12 +379,13 @@ bool BoardDiffDriveRobot::is_ready() const
     {
         return false;
     }
-#ifdef BITSIM_OPENCV
-    if (camera_ && camera_->backend() && !camera_->backend()->is_alive())
+    for (const auto &sensor : sensors_)
     {
-        return false;
+        if (sensor->is_enabled() && !sensor->has_reading())
+        {
+            return false;
+        }
     }
-#endif
     return true;
 }
 

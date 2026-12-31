@@ -63,7 +63,7 @@ void MQTT_SensorChannel::accepted_(const network::MessageHeader &header)
 {
     sequence_.accept(header.seq);
     last_received_ = Clock::now();
-    ++n_received_;
+    std::atomic_ref<uint_t>(n_received_).fetch_add(1, std::memory_order_relaxed);
 }
 
 bool MQTT_SensorChannel::is_alive() const

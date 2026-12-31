@@ -10,6 +10,7 @@
 #include "bitsim/network/messages.h"
 #include "bitsim/network/mqtt_subscriber.h"
 
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -110,7 +111,10 @@ class MQTT_SensorChannel
     ///
     bool is_alive() const;
 
-    uint_t n_received() const noexcept { return n_received_; }
+    uint_t n_received() const noexcept
+    {
+        return std::atomic_ref<uint_t>(n_received_).load(std::memory_order_relaxed);
+    }
     uint_t n_rejected() const noexcept { return n_rejected_; }
 
     /// The messages lost and the restarts of the board, from the seq of those received
@@ -124,7 +128,8 @@ class MQTT_SensorChannel
     std::unique_ptr<network::MqttSubscriber> own_subscriber_;
     network::MqttSubscriber *borrowed_subscriber_{nullptr};
     std::optional<Clock::time_point> last_received_;
-    uint_t n_received_{0};
+    // Readiness can be checked while the driver counts messages. Keep the channel movable.
+    alignas(std::atomic_ref<uint_t>::required_alignment) mutable uint_t n_received_{0};
     uint_t n_rejected_{0};
     network::SequenceTracker sequence_;
 };

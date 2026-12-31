@@ -6,6 +6,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/sensors/backends/sensor_backend_base.h"
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -45,6 +46,21 @@ class SensorBase
      * @return Reads the sensor values and updates the values held internally
      */
     virtual const std::vector<real_t> &read_values() = 0;
+
+    ///
+    /// @return The reading count after read_values(), or nullopt for a sensor that
+    /// samples on every read. Restoring values with set_values() does not count.
+    ///
+    virtual std::optional<uint_t> reading_count() const;
+
+    ///
+    /// @brief Take in pending readings without waiting. Call after connecting and before
+    /// starting the driver. Synchronous sensors are only sampled by read_values().
+    ///
+    virtual void poll();
+
+    /// @return Whether a reading is available, without polling the sensor.
+    virtual bool has_reading() const;
 
     /**
      * @return An instance of std::string of the backend type. If the implementation

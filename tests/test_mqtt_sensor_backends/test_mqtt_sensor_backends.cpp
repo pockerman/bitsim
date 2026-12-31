@@ -10,6 +10,7 @@
 #include "bitsim/sensors/messages/gps.h"
 #include "bitsim/sensors/messages/magnetometer.h"
 #include "bitsim/sensors/messages/ultrasound.h"
+#include "bitsim/sensors/ultrasonic_sensor.h"
 
 #ifdef BITSIM_OPENCV
 #include "bitsim/sensors/messages/camera.h"
@@ -20,6 +21,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -286,8 +288,10 @@ TEST(TestMqttSensorBackends, ReadsTheLatestMessagesFromTheBrokerWithoutWaiting)
     sonar_config.broker = BROKER;
     sonar_config.robot = "bitsim-test";
     sonar_config.device = "sonar";
-    MQTT_UltrasonicBackend sonar(sonar_config);
-    sonar.set_max_distance(4.0);
+    auto sonar = std::make_shared<MQTT_UltrasonicBackend>(sonar_config);
+    sonar->set_max_distance(4.0);
+    bitsim::sensors::UltrasonicSensor sensor(sonar);
+    sensor.init();
 
     MQTT_SensorChannel::Config ir_config = sonar_config;
     ir_config.device = "ir";
@@ -298,7 +302,7 @@ TEST(TestMqttSensorBackends, ReadsTheLatestMessagesFromTheBrokerWithoutWaiting)
     bitsim::network::MqttPublisher ir_board(BROKER, ir_config.topic());
     try
     {
-        sonar.connect();
+        sonar->connect();
         ir.connect();
         sonar_board.connect();
         ir_board.connect();
@@ -309,9 +313,10 @@ TEST(TestMqttSensorBackends, ReadsTheLatestMessagesFromTheBrokerWithoutWaiting)
     }
 
     // Nothing yet: the path looks clear and the floor white, but not alive
-    EXPECT_DOUBLE_EQ(sonar.read_values().at(0), 4.0);
+    EXPECT_FALSE(sensor.has_reading());
+    EXPECT_DOUBLE_EQ(sonar->read_values().at(0), 4.0);
     EXPECT_EQ(ir.read_values(), (std::vector<real_t>{1.0, 1.0}));
-    EXPECT_FALSE(sonar.is_alive());
+    EXPECT_FALSE(sonar->is_alive());
 
     for (unsigned i = 1; i <= 5; ++i)
     {
@@ -319,34 +324,44 @@ TEST(TestMqttSensorBackends, ReadsTheLatestMessagesFromTheBrokerWithoutWaiting)
     }
     ir_board.publish(std::string(R"({"seq": 1, "t": 0.1, "values": [0.9, 0.2]})"), 1);
 
-    // Wait for the messages to arrive, then one read takes all of them
-    const auto start = std::chrono::steady_clock::now();
-    while (sonar.channel().n_received() < 5 &&
-           std::chrono::steady_clock::now() - start < std::chrono::seconds(3))
+    // The readiness query leaves queued messages for the explicit startup poll.
+    EXPECT_FALSE(sensor.has_reading());
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (!sensor.has_reading() && std::chrono::steady_clock::now() < deadline)
     {
-        sonar.read_values();
+        sensor.poll();
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
-    EXPECT_NEAR(sonar.read_values().at(0), 0.5, 1.0e-12);
-    EXPECT_TRUE(sonar.is_alive());
-    EXPECT_EQ(sonar.channel().sequence().n_lost(), 0u);
+    ASSERT_TRUE(sensor.has_reading());
+
+    // Wait for the messages to arrive, then one read takes all of them
+    const auto start = std::chrono::steady_clock::now();
+    while (sonar->channel().n_received() < 5 &&
+           std::chrono::steady_clock::now() - start < std::chrono::seconds(3))
+    {
+        sonar->read_values();
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    EXPECT_NEAR(sonar->read_values().at(0), 0.5, 1.0e-12);
+    EXPECT_TRUE(sonar->is_alive());
+    EXPECT_EQ(sonar->channel().sequence().n_lost(), 0u);
 
     // no echo reads as nothing in range
     sonar_board.publish(sonar_message(6, "null"), 1);
     const auto again = std::chrono::steady_clock::now();
-    while (sonar.channel().n_received() < 6 &&
+    while (sonar->channel().n_received() < 6 &&
            std::chrono::steady_clock::now() - again < std::chrono::seconds(3))
     {
-        sonar.read_values();
+        sonar->read_values();
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
-    EXPECT_DOUBLE_EQ(sonar.read_values().at(0), 4.0);
+    EXPECT_DOUBLE_EQ(sonar->read_values().at(0), 4.0);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     EXPECT_EQ(ir.read_values(), (std::vector<real_t>{0.9, 0.2}));
 
     // read_values returns at once when nothing new has arrived
     const auto before = std::chrono::steady_clock::now();
-    sonar.read_values();
+    sonar->read_values();
     EXPECT_LT(std::chrono::steady_clock::now() - before, std::chrono::milliseconds(50));
 }

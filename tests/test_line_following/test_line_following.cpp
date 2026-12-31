@@ -14,6 +14,7 @@
 
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -38,6 +39,8 @@ class FakeInfrared : public bitsim::sensors::backends::InfraredBackendBase
     }
 
     std::vector<real_t> read_values() override { return values; }
+
+    std::optional<bitsim::uint_t> reading_count() const override { return std::nullopt; }
 
     std::vector<real_t> values{1.0, 1.0, 1.0};
 };

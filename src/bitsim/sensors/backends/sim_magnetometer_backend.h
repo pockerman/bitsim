@@ -113,6 +113,8 @@ class SIM_MagnetometerBackend final : public MagnetometerBackendBase
     ///
     std::vector<real_t> read_values() override;
 
+    std::optional<uint_t> reading_count() const override { return std::nullopt; }
+
     ///
     /// @brief Read the settings, see MagnetometerBackendBase::load(), `earth_field`, and the
     /// errors, see Errors::read()
