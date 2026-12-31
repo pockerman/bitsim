@@ -12,6 +12,8 @@
 #include "bitsim/geometry/rotations.h"
 #include "bitsim/utils/io/print_utils.h"
 
+#include <Eigen/LU> // determinant()
+
 #include <cmath>
 #include <iomanip>
 #include <iostream>
