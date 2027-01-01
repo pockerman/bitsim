@@ -7,6 +7,7 @@
 #include "bitsim/utils//io/file_formats.h"
 #include "bitsim/utils//io/file_handler_base.h"
 
+#include <filesystem>
 #include <fstream>
 #include <string>
 
@@ -25,7 +26,8 @@ class FileReaderBase : public FileHandlerBase<std::ifstream>
     virtual ~FileReaderBase() = default;
 
     ///
-    /// \brief Attempts to open the file for reading
+    /// \brief Open the file for reading, if it is not open already
+    /// \throws std::runtime_error if it cannot be opened
     ///
     virtual void open() override;
 
@@ -39,7 +41,7 @@ class FileReaderBase : public FileHandlerBase<std::ifstream>
     ///
     /// \brief Constructor
     ///
-    FileReaderBase(const std::string &file_name, FileFormats::Type t);
+    FileReaderBase(const std::filesystem::path &file_name, FileFormats::Type t);
 };
 
 } // namespace io

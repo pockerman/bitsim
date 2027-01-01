@@ -1,5 +1,6 @@
 #include "bitsim/utils/io/urdf_file_reader.h"
 #include "bitsim/bitsim_config.h"
+#include "bitsim/bitsim_types.h"
 
 #ifdef BITSIM_LOG
 #include "bitsim/utils/logger.h"
@@ -128,9 +129,9 @@ RealColVec3d vector_or(const pt::ptree &element, const std::string &name,
     return text ? RealColVec3d(to_numbers<3>(*text, name)) : default_value;
 }
 
-URDFOrigin read_origin(const pt::ptree &element)
+geometry::Origin read_origin(const pt::ptree &element)
 {
-    URDFOrigin result;
+    geometry::Origin result;
     if (const pt::ptree *origin = find_child(element, "origin"))
     {
         result.xyz = vector_or(*origin, "xyz", result.xyz);
@@ -139,27 +140,31 @@ URDFOrigin read_origin(const pt::ptree &element)
     return result;
 }
 
-URDFGeometry read_box(const pt::ptree &shape)
+geometry::Shape read_box(const pt::ptree &shape)
 {
-    return URDFBox(to_numbers<3>(attribute(shape, "size"), "size"));
+    return geometry::Box(to_numbers<3>(attribute(shape, "size"), "size"));
 }
 
-URDFGeometry read_cylinder(const pt::ptree &shape)
+geometry::Shape read_cylinder(const pt::ptree &shape)
 {
-    return URDFCylinder(number(shape, "radius"), number(shape, "length"));
+    return geometry::Cylinder(number(shape, "radius"), number(shape, "length"));
 }
 
-URDFGeometry read_sphere(const pt::ptree &shape) { return URDFSphere(number(shape, "radius")); }
-
-URDFGeometry read_mesh(const pt::ptree &shape)
+geometry::Shape read_sphere(const pt::ptree &shape)
 {
-    return URDFMesh(attribute(shape, "filename"), vector_or(shape, "scale", RealColVec3d::Ones()));
+    return geometry::Sphere(number(shape, "radius"));
 }
 
-const std::map<std::string, std::function<URDFGeometry(const pt::ptree &)>> SHAPE_READERS{
+geometry::Shape read_mesh(const pt::ptree &shape)
+{
+    return geometry::MeshFile(attribute(shape, "filename"),
+                              vector_or(shape, "scale", RealColVec3d::Ones()));
+}
+
+const std::map<std::string, std::function<geometry::Shape(const pt::ptree &)>> SHAPE_READERS{
     {"box", read_box}, {"cylinder", read_cylinder}, {"sphere", read_sphere}, {"mesh", read_mesh}};
 
-URDFGeometry read_geometry(const pt::ptree &element)
+geometry::Shape read_geometry(const pt::ptree &element)
 {
     for (const auto &[name, shape] : required_child(element, "geometry"))
     {
@@ -176,9 +181,9 @@ URDFGeometry read_geometry(const pt::ptree &element)
     throw std::invalid_argument("URDF: <geometry> has no shape");
 }
 
-URDFMaterial read_material(const pt::ptree &element)
+rb::Material read_material(const pt::ptree &element)
 {
-    URDFMaterial result{optional_attribute(element, "name").value_or("")};
+    rb::Material result{optional_attribute(element, "name").value_or("")};
     if (const pt::ptree *color = find_child(element, "color"))
     {
         result.color = to_numbers<4>(attribute(*color, "rgba"), "rgba");
@@ -190,9 +195,9 @@ URDFMaterial read_material(const pt::ptree &element)
     return result;
 }
 
-URDFInertial read_inertial(const pt::ptree &element)
+rb::Inertial read_inertial(const pt::ptree &element)
 {
-    URDFInertial result;
+    rb::Inertial result;
     result.origin = read_origin(element);
     result.mass = number(required_child(element, "mass"), "value");
     const pt::ptree &inertia = required_child(element, "inertia");
@@ -205,9 +210,9 @@ URDFInertial read_inertial(const pt::ptree &element)
     return result;
 }
 
-URDFVisual read_visual(const pt::ptree &element)
+rb::VisualShape read_visual(const pt::ptree &element)
 {
-    URDFVisual result{read_geometry(element), read_origin(element)};
+    rb::VisualShape result{read_geometry(element), read_origin(element)};
     result.name = optional_attribute(element, "name").value_or("");
     if (const pt::ptree *material = find_child(element, "material"))
     {
@@ -216,15 +221,15 @@ URDFVisual read_visual(const pt::ptree &element)
     return result;
 }
 
-URDFCollision read_collision(const pt::ptree &element)
+rb::CollisionShape read_collision(const pt::ptree &element)
 {
     return {read_geometry(element), read_origin(element),
             optional_attribute(element, "name").value_or("")};
 }
 
-URDFLink read_link(const pt::ptree &element)
+rb::Link read_link(const pt::ptree &element)
 {
-    URDFLink result(attribute(element, "name"));
+    rb::Link result(attribute(element, "name"));
     if (const pt::ptree *inertial = find_child(element, "inertial"))
     {
         result.inertial = read_inertial(*inertial);
@@ -243,7 +248,7 @@ URDFLink read_link(const pt::ptree &element)
     return result;
 }
 
-void read_joint_options(const pt::ptree &element, URDFJoint &joint)
+void read_joint_options(const pt::ptree &element, rb::Joint &joint)
 {
     if (const pt::ptree *axis = find_child(element, "axis"))
     {
@@ -251,24 +256,26 @@ void read_joint_options(const pt::ptree &element, URDFJoint &joint)
     }
     if (const pt::ptree *limit = find_child(element, "limit"))
     {
-        joint.limit = URDFLimit{number_or(*limit, "lower", 0.0), number_or(*limit, "upper", 0.0),
-                                number(*limit, "effort"), number(*limit, "velocity")};
+        joint.limit =
+            rb::JointLimit{number_or(*limit, "lower", 0.0), number_or(*limit, "upper", 0.0),
+                           number(*limit, "effort"), number(*limit, "velocity")};
     }
     if (const pt::ptree *dynamics = find_child(element, "dynamics"))
     {
-        joint.dynamics = URDFDynamics{number_or(*dynamics, "damping", 0.0),
-                                      number_or(*dynamics, "friction", 0.0)};
+        joint.dynamics = rb::JointDynamics{number_or(*dynamics, "damping", 0.0),
+                                           number_or(*dynamics, "friction", 0.0)};
     }
     if (const pt::ptree *mimic = find_child(element, "mimic"))
     {
-        joint.mimic = URDFMimic{attribute(*mimic, "joint"), number_or(*mimic, "multiplier", 1.0),
-                                number_or(*mimic, "offset", 0.0)};
+        joint.mimic =
+            rb::JointMimic{attribute(*mimic, "joint"), number_or(*mimic, "multiplier", 1.0),
+                           number_or(*mimic, "offset", 0.0)};
     }
 }
 
-URDFJoint read_joint(const pt::ptree &element)
+rb::Joint read_joint(const pt::ptree &element)
 {
-    URDFJoint result(attribute(element, "name"), urdf_joint_type(attribute(element, "type")),
+    rb::Joint result(attribute(element, "name"), rb::joint_type(attribute(element, "type")),
                      attribute(required_child(element, "parent"), "link"),
                      attribute(required_child(element, "child"), "link"));
     result.origin = read_origin(element);
@@ -313,33 +320,32 @@ void check_no_xacro(const pt::ptree &robot)
     }
 }
 
-URDFModel read_robot(const pt::ptree &document, std::vector<std::string> &ignored)
+URDFElements read_robot(const pt::ptree &document)
 {
     const pt::ptree &robot = required_child(document, "robot");
     check_no_xacro(robot);
-    URDFModel model(attribute(robot, "name"));
-    list_ignored(robot, ROBOT_ELEMENTS, "", ignored);
+    URDFElements result{attribute(robot, "name")};
+    list_ignored(robot, ROBOT_ELEMENTS, "", result.ignored);
     for (const auto &[name, element] : robot)
     {
         if (name == "material")
         {
-            model.add_material(read_named(name, element, read_material));
+            result.materials.push_back(read_named(name, element, read_material));
         }
         else if (name == "link")
         {
-            const URDFLink link = read_named(name, element, read_link);
-            model.add_link(link);
-            list_ignored(element, LINK_ELEMENTS, "link '" + link.name + "': ", ignored);
+            const rb::Link link = read_named(name, element, read_link);
+            result.links.push_back(link);
+            list_ignored(element, LINK_ELEMENTS, "link '" + link.name + "': ", result.ignored);
         }
         else if (name == "joint")
         {
-            const URDFJoint joint = read_named(name, element, read_joint);
-            model.add_joint(joint);
-            list_ignored(element, JOINT_ELEMENTS, "joint '" + joint.name + "': ", ignored);
+            const rb::Joint joint = read_named(name, element, read_joint);
+            result.joints.push_back(joint);
+            list_ignored(element, JOINT_ELEMENTS, "joint '" + joint.name + "': ", result.ignored);
         }
     }
-    model.check_tree();
-    return model;
+    return result;
 }
 
 pt::ptree read_document(std::istream &stream)
@@ -374,44 +380,27 @@ void warn_ignored(const std::string &filename, const std::vector<std::string> &i
 } // namespace
 
 URDFReader::URDFReader(const std::filesystem::path &filename)
-    : FileReaderBase(filename.string(), FileFormats::Type::URDF), model_(), ignored_()
+    : FileReaderBase(filename, FileFormats::Type::URDF)
 {
 }
 
-void URDFReader::open()
+URDFElements URDFReader::read()
 {
-    // The base class does not report a file that is missing, or aborts in a Debug build
-    if (!std::filesystem::is_regular_file(get_file_path()))
-    {
-        throw std::runtime_error("There is no URDF file " + get_filename());
-    }
-    close();
-    FileReaderBase::open();
-    if (!is_open())
-    {
-        throw std::runtime_error("Cannot open the URDF file " + get_filename());
-    }
-
-    model_.reset();
-    ignored_.clear();
+    check_is_open();
+    // From the start, also when it was read before
+    auto &f = get_file_stream();
+    f.clear();
+    f.seekg(0);
     try
     {
-        model_ = read_robot(read_document(get_file_stream()), ignored_);
+        const URDFElements elements = read_robot(read_document(f));
+        warn_ignored(get_filename(), elements.ignored);
+        return elements;
     }
     catch (const std::invalid_argument &error)
     {
         throw std::invalid_argument(get_filename() + ": " + error.what());
     }
-    warn_ignored(get_filename(), ignored_);
-}
-
-const URDFModel &URDFReader::model() const
-{
-    if (!model_)
-    {
-        throw std::logic_error("The URDF file is not read. Have you called open()?");
-    }
-    return *model_;
 }
 
 } // namespace utils::io

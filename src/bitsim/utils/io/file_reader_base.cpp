@@ -5,57 +5,33 @@
 #include "bitsim/utils/logger.h"
 #endif
 
-#include <cassert>
+#include <stdexcept>
 
 namespace bitsim
 {
 namespace utils::io
 {
 
-FileReaderBase::FileReaderBase(const std::string &file_name, FileFormats::Type t)
+FileReaderBase::FileReaderBase(const std::filesystem::path &file_name, FileFormats::Type t)
     : FileHandlerBase<std::ifstream>(file_name, t)
 {
 }
 
 void FileReaderBase::open()
 {
-
-    auto file_name = this->get_filename();
-
+    if (is_open())
+    {
+        return;
+    }
 #ifdef BITSIM_LOG
-    BITSIM_LOG_INFO << "Reading file: " << file_name;
-    ;
+    BITSIM_LOG_INFO << "Reading file: " << file_name_;
 #endif
 
     auto &f = this->get_file_stream();
-
+    f.open(file_name_, std::ios_base::in);
     if (!f.is_open())
     {
-
-        try
-        {
-            f.open(file_name, std::ios_base::in);
-
-#ifdef BITSIM_DEBUG
-
-            if (!f.good())
-            {
-                std::string msg = "Failed to open file: " + file_name;
-                assert(false && msg.c_str());
-            }
-#endif
-        }
-        catch (...)
-        {
-
-#ifdef BITSIM_DEBUG
-            std::string msg("Failed to open file: ");
-            msg += file_name;
-            assert(false && msg.c_str());
-#else
-            throw;
-#endif
-        }
+        throw std::runtime_error("Cannot open the file " + file_name_ + " for reading");
     }
 }
 

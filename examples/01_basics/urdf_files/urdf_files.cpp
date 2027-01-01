@@ -3,7 +3,9 @@
  */
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/origin.h"
 #include "bitsim/geometry/pose.h"
+#include "bitsim/rigid_bodies/link.h"
 #include "bitsim/utils/io/print_utils.h"
 #include "bitsim/utils/io/urdf_file_reader.h"
 #include "bitsim/utils/io/urdf_file_writer.h"
@@ -21,9 +23,9 @@ namespace urdf_files
 using bitsim::real_t;
 using bitsim::RealColVec3d;
 using bitsim::geometry::Pose;
+using bitsim::rb::Link;
 using bitsim::utils::io::print_number;
 using bitsim::utils::io::print_title;
-using bitsim::utils::io::URDFLink;
 using bitsim::utils::io::URDFModel;
 using bitsim::utils::io::URDFReader;
 using bitsim::utils::io::URDFWriter;
@@ -38,11 +40,11 @@ URDFModel read(const std::filesystem::path &path)
 {
     URDFReader reader(path);
     reader.open();
-    return reader.model();
+    return URDFModel::read(reader);
 }
 
 // A link and everything that hangs from it, with where the links are when the joints are at zero
-void print_tree(const URDFModel &robot, const URDFLink &link, const Pose &pose,
+void print_tree(const URDFModel &robot, const Link &link, const Pose &pose,
                 const std::string &indent)
 {
     const RealColVec3d &p = pose.position;
@@ -51,7 +53,7 @@ void print_tree(const URDFModel &robot, const URDFLink &link, const Pose &pose,
     for (const auto &joint : robot.child_joints(link.name))
     {
         std::cout << indent << "  " << joint.name << ", " << to_string(joint.type) << "\n";
-        print_tree(robot, robot.link(joint.child), pose * joint.origin.pose(), indent + "    ");
+        print_tree(robot, robot.link(joint.child), pose * to_pose(joint.origin), indent + "    ");
     }
 }
 
@@ -59,7 +61,7 @@ void print_tree(const URDFModel &robot, const URDFLink &link, const Pose &pose,
 // over it
 URDFModel with_heavier_shank(URDFModel robot)
 {
-    URDFLink shank = robot.link("shank");
+    Link shank = robot.link("shank");
     auto &inertial = shank.inertial.value();
     inertial.inertia *= (inertial.mass + ADDED_MASS) / inertial.mass;
     inertial.mass += ADDED_MASS;
@@ -81,7 +83,7 @@ void run()
     print_title("3. Change it, and write it");
     URDFWriter writer(HEAVIER_FILE);
     writer.open();
-    writer.write(with_heavier_shank(leg));
+    with_heavier_shank(leg).write(writer);
     writer.close();
     std::cout << "  written to " << HEAVIER_FILE << "\n";
 
@@ -92,7 +94,7 @@ void run()
     try
     {
         URDFModel broken = leg;
-        broken.add_link(URDFLink("toes")); // and no joint that holds them
+        broken.add_link(Link("toes")); // and no joint that holds them
         broken.check_tree();
     }
     catch (const std::invalid_argument &error)

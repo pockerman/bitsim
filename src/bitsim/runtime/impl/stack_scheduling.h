@@ -15,6 +15,7 @@
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"
 #include "bitsim/runtime/task_config.h"
+#include "bitsim/utils/find_named.h"
 
 #include <algorithm>
 #include <cassert>
@@ -151,18 +152,7 @@ template <typename Vector> auto &element(Vector &items, uint_t index)
     return items[index];
 }
 
-// The index of the element of that name
-template <typename T>
-std::optional<uint_t> find_named(const std::vector<T> &items, const std::string &name)
-{
-    const auto found = std::find_if(items.begin(), items.end(),
-                                    [&](const T &item) { return item.config.name == name; });
-    if (found == items.end())
-    {
-        return std::nullopt;
-    }
-    return static_cast<uint_t>(std::distance(items.begin(), found));
-}
+using utils::find_named;
 
 } // namespace impl
 } // namespace runtime

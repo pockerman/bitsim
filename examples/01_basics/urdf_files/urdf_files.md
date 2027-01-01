@@ -13,9 +13,10 @@ Nothing beyond bitsim itself. See \ref bitsim_install.
 
 | Class | What it does |
 | ----- | ------------ |
-| \ref bitsim::utils::io::URDFReader "URDFReader" | reads a file: `open()` reads and checks it, `model()` gives the robot |
-| \ref bitsim::utils::io::URDFModel "URDFModel" | the robot: its links, joints and materials |
-| \ref bitsim::utils::io::URDFWriter "URDFWriter" | writes a robot: `open()`, then `write(model)` |
+| \ref bitsim::utils::io::URDFModel "URDFModel" | the robot: its links, joints and materials. It reads itself with `URDFModel::read(reader)` and writes itself with `model.write(writer)` |
+| \ref bitsim::utils::io::URDFReader "URDFReader" | opens a file for a model to read |
+| \ref bitsim::utils::io::URDFWriter "URDFWriter" | opens a file for a model to write |
+| \ref bitsim::rb::Link "Link" and \ref bitsim::rb::Joint "Joint" | the parts of a robot, whatever file they come from |
 
 A **link** is a rigid part. It has a mass and an inertia, the shapes that are seen and the shapes
 that touch things. A **joint** places the frame of its child link in the frame of its parent link,
@@ -61,11 +62,11 @@ log:
   mass, read back [kg]       11.300
 
 4. A file that is wrong
-  URDF: the links 'pelvis' and 'toes' are both roots
+  the links 'pelvis' and 'toes' are both roots
 @endcode
 
 - **The positions** are those with every joint at zero, a straight leg. Each is the pose of the
-  parent link times the origin of the joint, `pose * joint.origin.pose()`. The ankle is
+  parent link times the origin of the joint, `pose * to_pose(joint.origin)`. The ankle is
   0.05 + 0.4 + 0.4 = 0.85 m below the centre of the pelvis.
 - **The mass** grows by the 0.8 kg added to the shank. `URDFModel` checks a link when it is
   replaced, so a negative mass would be refused here and not in a simulation later.
@@ -75,18 +76,19 @@ log:
 ## What is not read
 
 - **Other elements.** Files often hold more, such as `<transmission>` or `<gazebo>`. The reader
-  logs them and lists them in `ignored()`, and a `URDFWriter` does not write them. So a file that is
+  logs them, the model lists them in `ignored()`, and they are not written. So a file that is
   read and written again can lose them.
 - **Meshes.** The name of a mesh file is kept as it is; the file is not looked for.
 - **Xacro.** A file with macros must go through `xacro` first. The reader says so.
 
-`write(model, false)` leaves out the comment with the date, so that the same robot always gives the
+`model.write(writer, false)` leaves out the comment with the date, so that the same robot always gives the
 same file. This suits files that are kept in git.
 
 ## Summary
 
-- `URDFReader` and `URDFWriter` read and write robots as URDF files, and need no Chrono.
-- A `URDFModel` can be changed between the two, and refuses what makes no sense.
+- A `URDFModel` reads itself through a `URDFReader` and writes itself through a `URDFWriter`. None of
+  them needs Chrono.
+- It can be changed in between, and refuses what makes no sense.
 - Numbers are read back exactly as they were written.
 
 ## The code

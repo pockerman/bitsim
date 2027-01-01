@@ -4,6 +4,7 @@
 #include "bitsim/utils/io/file_formats.h"
 #include "bitsim/utils/io/file_handler_base.h"
 
+#include <filesystem>
 #include <fstream>
 #include <string>
 
@@ -33,7 +34,7 @@ class FileWriterBase : public FileHandlerBase<std::ofstream>
     /// \brief Constructor. Construct by passing the name
     /// of the file to write into.
     ///
-    FileWriterBase(const std::string &file_name,
+    FileWriterBase(const std::filesystem::path &file_name,
                    FileFormats::Type t); // const std::ios_base::openmode mode=std::ios_base::out);
 
     ///

@@ -28,7 +28,7 @@ class CSVFileReader : public FileReaderBase
     ///
     /// \brief Constructor
     ///
-    CSVFileReader(const std::string &file_path,
+    CSVFileReader(const std::filesystem::path &file_path,
                   const std::string delimeter = CSVFileReader::default_delimeter());
 
     ///

@@ -5,6 +5,7 @@
 #include "boost/noncopyable.hpp"
 
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 
 namespace bitsim
@@ -152,7 +153,13 @@ template <typename HandlerType> class FileHandlerBase : private boost::noncopyab
      * @pre file_name should not be empty.
      * @post The handler is initialized but the file is not open.
      */
-    FileHandlerBase(const std::string &file_name, FileFormats::Type t);
+    FileHandlerBase(const std::filesystem::path &file_name, FileFormats::Type t);
+
+    ///
+    /// @brief For derived classes, before they read or write
+    /// @throws std::logic_error if the file is not open
+    ///
+    void check_is_open() const;
 
     /**
      * @brief The name of the file to read from or write to.
@@ -178,9 +185,18 @@ template <typename HandlerType> class FileHandlerBase : private boost::noncopyab
 };
 
 template <typename HandlerType>
-FileHandlerBase<HandlerType>::FileHandlerBase(const std::string &file_name, FileFormats::Type t)
-    : file_name_(file_name), t_(t)
+FileHandlerBase<HandlerType>::FileHandlerBase(const std::filesystem::path &file_name,
+                                              FileFormats::Type t)
+    : file_name_(file_name.string()), t_(t)
 {
+}
+
+template <typename HandlerType> void FileHandlerBase<HandlerType>::check_is_open() const
+{
+    if (!is_open())
+    {
+        throw std::logic_error("File " + file_name_ + " is not open. Have you called open()?");
+    }
 }
 
 template <typename HandlerType> FileHandlerBase<HandlerType>::~FileHandlerBase() { close(); }

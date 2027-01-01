@@ -1,7 +1,12 @@
 // URDFReader, URDFWriter and the URDFModel between them, and how FileWriterBase opens a file.
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/origin.h"
+#include "bitsim/geometry/shapes/shape.h"
+#include "bitsim/rigid_bodies/joint.h"
+#include "bitsim/rigid_bodies/link.h"
 #include "bitsim/utils/io/csv_file_writer.h"
+#include "bitsim/utils/io/json_file_reader.h"
 #include "bitsim/utils/io/urdf_file_reader.h"
 #include "bitsim/utils/io/urdf_file_writer.h"
 #include "bitsim/utils/io/urdf_model.h"
@@ -24,6 +29,8 @@ using bitsim::real_t;
 using bitsim::RealColVec3d;
 using bitsim::RealColVec4d;
 namespace fs = std::filesystem;
+namespace geometry = bitsim::geometry;
+namespace rb = bitsim::rb;
 
 // A directory of its own for each test, with a dot in its name
 class URDFFiles : public ::testing::Test
@@ -52,7 +59,7 @@ class URDFFiles : public ::testing::Test
     {
         URDFReader reader(path);
         reader.open();
-        return reader.model();
+        return URDFModel::read(reader);
     }
 
     // The message of the error that reading the text gives, or nothing if there is none
@@ -74,7 +81,7 @@ class URDFFiles : public ::testing::Test
         const fs::path path = dir_ / name;
         URDFWriter writer(path);
         writer.open();
-        writer.write(model, false);
+        model.write(writer, false);
         return path;
     }
 
@@ -112,29 +119,30 @@ const std::string C = "<link name=\"c\"/>";
 // Has every element that a URDFModel holds, and numbers that need all their digits
 URDFModel full_model()
 {
-    URDFLink base("base");
-    base.inertial = URDFInertial{{{0.1, -0.2, 1.0 / 3.0}, {0.1, 0.2, 0.3}}, 1.1};
+    rb::Link base("base");
+    base.inertial = rb::Inertial{{{0.1, -0.2, 1.0 / 3.0}, {0.1, 0.2, 0.3}}, 1.1};
     base.inertial->inertia << 3.0, 0.1, 0.2, //
         0.1, 4.0, 0.3,                       //
         0.2, 0.3, 5.0e-7;
-    URDFVisual box{URDFBox({0.1, 0.2, 0.3}), {}, URDFMaterial{"red"}, "shell & \"cover\" <1>"};
-    URDFVisual mesh{URDFMesh("package://robot/a.stl", {1.0, -1.0, 0.001})};
-    mesh.material = URDFMaterial{"photo", RealColVec4d(0.1, 0.2, 0.3, 0.4), "photo.png"};
+    rb::VisualShape box{
+        geometry::Box({0.1, 0.2, 0.3}), {}, rb::Material{"red"}, "shell & \"cover\" <1>"};
+    rb::VisualShape mesh{geometry::MeshFile("package://robot/a.stl", {1.0, -1.0, 0.001})};
+    mesh.material = rb::Material{"photo", RealColVec4d(0.1, 0.2, 0.3, 0.4), "photo.png"};
     base.visuals = {box, mesh};
-    base.collisions = {{URDFSphere(0.25), URDFOrigin({1.0, 2.0, 3.0}), "ball"},
-                       {URDFCylinder(0.1, 0.7), {}, ""}};
+    base.collisions = {{geometry::Sphere(0.25), geometry::Origin({1.0, 2.0, 3.0}), "ball"},
+                       {geometry::Cylinder(0.1, 0.7), {}, ""}};
 
-    URDFJoint slide("slide", URDFJointType::PRISMATIC, "base", "arm");
+    rb::Joint slide("slide", rb::JointType::PRISMATIC, "base", "arm");
     slide.origin = {{0.0, 0.0, 0.7}, {0.0, bitsim::consts::maths::PI, 0.0}};
     slide.axis = {0.0, 0.6, 0.8};
-    slide.limit = URDFLimit{-0.5, 0.75, 20.0, 1.5};
-    slide.dynamics = URDFDynamics{0.01, 0.02};
-    URDFJoint turn("turn", URDFJointType::CONTINUOUS, "base", "wheel");
-    turn.mimic = URDFMimic{"slide", -2.0, 0.1};
+    slide.limit = rb::JointLimit{-0.5, 0.75, 20.0, 1.5};
+    slide.dynamics = rb::JointDynamics{0.01, 0.02};
+    rb::Joint turn("turn", rb::JointType::CONTINUOUS, "base", "wheel");
+    turn.mimic = rb::JointMimic{"slide", -2.0, 0.1};
 
     URDFModel model("full");
     model.add_material({"red", RealColVec4d(1.0, 0.0, 0.0, 1.0)});
-    model.add_link(base).add_link(URDFLink("arm")).add_link(URDFLink("wheel"));
+    model.add_link(base).add_link(rb::Link("arm")).add_link(rb::Link("wheel"));
     model.add_joint(slide).add_joint(turn);
     return model;
 }
@@ -153,8 +161,8 @@ TEST_F(URDFFiles, TheLegOfTheLibrary)
     EXPECT_EQ(leg.root().name, "pelvis");
     EXPECT_DOUBLE_EQ(leg.mass(), 5.0 + 3.0 + 2.0 + 0.5);
 
-    const URDFJoint &knee = leg.joint("knee");
-    EXPECT_EQ(knee.type, URDFJointType::REVOLUTE);
+    const rb::Joint &knee = leg.joint("knee");
+    EXPECT_EQ(knee.type, rb::JointType::REVOLUTE);
     EXPECT_EQ(knee.parent, "thigh");
     EXPECT_EQ(knee.child, "shank");
     EXPECT_EQ(knee.origin.xyz, RealColVec3d(0.0, 0.0, -0.4));
@@ -163,21 +171,21 @@ TEST_F(URDFFiles, TheLegOfTheLibrary)
     EXPECT_DOUBLE_EQ(knee.limit->upper, 2.3);
     EXPECT_DOUBLE_EQ(knee.dynamics->friction, 0.05);
 
-    const URDFLink &thigh = leg.link("thigh");
+    const rb::Link &thigh = leg.link("thigh");
     // A cylinder of mass m, radius r and length l: m (3 r^2 + l^2) / 12 across its axis, and
     // m r^2 / 2 about it. 3 (3 x 0.0025 + 0.16) / 12 = 0.041875; 3 x 0.0025 / 2 = 0.00375
     EXPECT_DOUBLE_EQ(thigh.inertial->inertia(0, 0), 0.041875);
     EXPECT_DOUBLE_EQ(thigh.inertial->inertia(2, 2), 0.00375);
     EXPECT_DOUBLE_EQ(thigh.inertial->inertia(0, 1), 0.0);
     ASSERT_EQ(thigh.visuals.size(), 1u);
-    EXPECT_DOUBLE_EQ(std::get<URDFCylinder>(thigh.visuals[0].geometry).length, 0.4);
+    EXPECT_DOUBLE_EQ(std::get<geometry::Cylinder>(thigh.visuals[0].geometry).length(), 0.4);
     EXPECT_EQ(thigh.visuals[0].material->name, "light");
 }
 
 TEST_F(URDFFiles, WhatIsLeftOutHasTheDefaultsOfTheFormat)
 {
     const URDFModel model = read_text(robot(A + B + joint("j", "a", "b", "continuous")));
-    const URDFJoint &j = model.joint("j");
+    const rb::Joint &j = model.joint("j");
     EXPECT_EQ(j.axis, RealColVec3d(1.0, 0.0, 0.0));
     EXPECT_EQ(j.origin.xyz, RealColVec3d(0.0, 0.0, 0.0));
     EXPECT_FALSE(j.limit.has_value());
@@ -190,8 +198,8 @@ TEST_F(URDFFiles, AnglesTurnAboutTheFixedAxes)
     // Roll 90 degrees takes y to z, and then yaw 90 degrees leaves z where it is. In the other
     // order, y would go to -x and stay there
     const real_t quarter = bitsim::consts::maths::PI / 2.0;
-    const URDFOrigin origin{{1.0, 2.0, 3.0}, {quarter, 0.0, quarter}};
-    const RealColVec3d y = origin.pose().to_parent({0.0, 1.0, 0.0});
+    const geometry::Origin origin{{1.0, 2.0, 3.0}, {quarter, 0.0, quarter}};
+    const RealColVec3d y = geometry::to_pose(origin).to_parent({0.0, 1.0, 0.0});
     EXPECT_NEAR(y.x(), 1.0, 1e-12);
     EXPECT_NEAR(y.y(), 2.0, 1e-12);
     EXPECT_NEAR(y.z(), 4.0, 1e-12);
@@ -203,7 +211,7 @@ TEST_F(URDFFiles, UnknownElementsAreListed)
         robot(A + B + joint("j", "a", "b", "fixed", "<safety_controller k_velocity=\"1\"/>") +
               "<gazebo/><!-- a comment --><transmission name=\"t\"/>")));
     reader.open();
-    EXPECT_EQ(reader.ignored(),
+    EXPECT_EQ(URDFModel::read(reader).ignored(),
               (std::vector<std::string>{"gazebo", "transmission", "joint 'j': safety_controller"}));
 }
 
@@ -221,26 +229,40 @@ TEST_F(URDFFiles, WhatFilesOfRealRobotsHave)
                         "<link name=\"b\"><collision><geometry><sphere radius=\"0\"/>"
                         "</geometry></collision></link>" +
                         joint("j", "a", "b", "fixed", "<axis xyz=\"0 0 0\"/>")));
-    EXPECT_EQ(std::get<URDFSphere>(model.link("b").collisions[0].geometry).radius, 0.0);
+    EXPECT_EQ(std::get<geometry::Sphere>(model.link("b").collisions[0].geometry).radius(), 0.0);
 }
 
-TEST_F(URDFFiles, AFileThatIsNotThere)
+TEST_F(URDFFiles, AReaderMustBeOpen)
 {
-    URDFReader reader(dir_ / "absent.urdf");
-    EXPECT_THROW(reader.open(), std::runtime_error);
-    EXPECT_THROW(reader.model(), std::logic_error);
+    URDFReader absent(dir_ / "absent.urdf");
+    EXPECT_THROW(absent.open(), std::runtime_error);
+    EXPECT_THROW(absent.read(), std::logic_error);
+    JSONFileReader json(dir_ / "absent.json");
+    EXPECT_THROW(json.open(), std::runtime_error);
 }
 
 TEST_F(URDFFiles, AReaderCanReadAgain)
 {
     URDFReader reader(write_text(robot(A)));
     reader.open();
-    write_text(robot(B));
+    EXPECT_EQ(URDFModel::read(reader).root().name, "a");
+    EXPECT_EQ(URDFModel::read(reader).root().name, "a");
+}
+
+TEST_F(URDFFiles, AReaderDoesNotCheckTheTree)
+{
+    URDFReader reader(write_text(robot(A + B)));
     reader.open();
-    EXPECT_EQ(reader.model().root().name, "b");
-    write_text("nothing");
-    EXPECT_THROW(reader.open(), std::invalid_argument);
-    EXPECT_THROW(reader.model(), std::logic_error);
+    EXPECT_EQ(reader.read().links.size(), 2u);
+    EXPECT_THROW(URDFModel::read(reader), std::invalid_argument);
+}
+
+TEST(Shapes, Volumes)
+{
+    EXPECT_DOUBLE_EQ(geometry::Box({2.0, 3.0, 4.0}).volume(), 24.0);
+    // pi r^2 l and 4/3 pi r^3
+    EXPECT_DOUBLE_EQ(geometry::Cylinder(2.0, 3.0).volume(), 12.0 * bitsim::consts::maths::PI);
+    EXPECT_DOUBLE_EQ(geometry::Sphere(3.0).volume(), 36.0 * bitsim::consts::maths::PI);
 }
 
 // ---------------------------------------------------------------------------
@@ -276,11 +298,11 @@ TEST_F(URDFFiles, ErrorsNameWhatIsWrong)
         {shape("<box size=\"1 2 x\"/>"), "not a number"},
         {shape("<box size=\"1 2 3mm\"/>"), "not a number"},
         {shape("<box size=\"1 2 nan\"/>"), "not a number"},
-        {shape("<box size=\"1 2 0\"/>"), "sides of a box"},
-        {shape("<sphere radius=\"-1\"/>"), "radius of a sphere"},
-        {shape("<cylinder radius=\"1\" length=\"0\"/>"), "length of a cylinder"},
-        {shape("<mesh filename=\"\"/>"), "without a file name"},
-        {shape("<mesh filename=\"a\" scale=\"1 0 1\"/>"), "scale of a mesh"},
+        {shape("<box size=\"1 2 0\"/>"), "Box: the sides"},
+        {shape("<sphere radius=\"-1\"/>"), "Sphere: the radius"},
+        {shape("<cylinder radius=\"1\" length=\"0\"/>"), "Cylinder: the radius"},
+        {shape("<mesh filename=\"\"/>"), "must have a name"},
+        {shape("<mesh filename=\"a\" scale=\"1 0 1\"/>"), "MeshFile: the scale"},
         {link("<inertial>" + inertia + "</inertial>"), "<mass> is missing"},
         {link("<inertial><mass value=\"-1\"/>" + inertia + "</inertial>"), "mass"},
         {link("<inertial><mass value=\"1\"/><inertia ixx=\"-1\" iyy=\"1\" izz=\"1\"/></inertial>"),
@@ -330,8 +352,8 @@ TEST_F(URDFFiles, AModelFindsAndReplacesByName)
     EXPECT_EQ(model.child_joints("base").size(), 2u);
     EXPECT_TRUE(model.child_joints("arm").empty());
 
-    URDFLink arm = model.link("arm");
-    arm.inertial = URDFInertial{{}, 2.0, bitsim::RealMat3d::Identity()};
+    rb::Link arm = model.link("arm");
+    arm.inertial = rb::Inertial{{}, 2.0, bitsim::RealMat3d::Identity()};
     model.replace_link(arm);
     EXPECT_DOUBLE_EQ(model.mass(), 1.1 + 2.0);
 
@@ -339,13 +361,13 @@ TEST_F(URDFFiles, AModelFindsAndReplacesByName)
     EXPECT_THROW(model.replace_link(arm), std::invalid_argument);
     EXPECT_DOUBLE_EQ(model.link("arm").inertial->inertia(0, 1), 0.0);
 
-    URDFJoint slide = model.joint("slide");
+    rb::Joint slide = model.joint("slide");
     slide.limit.reset();
     EXPECT_THROW(model.replace_joint(slide), std::invalid_argument);
 
     EXPECT_THROW(model.link("absent"), std::out_of_range);
     EXPECT_THROW(model.joint("absent"), std::out_of_range);
-    EXPECT_THROW(model.replace_link(URDFLink("absent")), std::out_of_range);
+    EXPECT_THROW(model.replace_link(rb::Link("absent")), std::out_of_range);
     EXPECT_THROW(URDFModel(""), std::invalid_argument);
 }
 
@@ -360,7 +382,7 @@ TEST_F(URDFFiles, WhatIsWrittenIsReadBackTheSame)
     const URDFModel copy = read(first);
 
     // Equal numbers, not near ones
-    const URDFInertial &inertial = *copy.link("base").inertial;
+    const rb::Inertial &inertial = *copy.link("base").inertial;
     EXPECT_EQ(inertial.origin.xyz.z(), 1.0 / 3.0);
     EXPECT_EQ(inertial.mass, 1.1);
     EXPECT_EQ(inertial.inertia, model.link("base").inertial->inertia);
@@ -375,11 +397,12 @@ TEST_F(URDFFiles, WhatIsWrittenIsReadBackTheSame)
     ASSERT_EQ(visuals.size(), 2u);
     EXPECT_EQ(visuals[0].name, "shell & \"cover\" <1>");
     EXPECT_FALSE(visuals[0].material->color.has_value());
-    EXPECT_EQ(std::get<URDFMesh>(visuals[1].geometry).scale, RealColVec3d(1.0, -1.0, 0.001));
+    EXPECT_EQ(std::get<geometry::MeshFile>(visuals[1].geometry).scale(),
+              RealColVec3d(1.0, -1.0, 0.001));
     EXPECT_EQ(visuals[1].material->texture, "photo.png");
     const auto &collisions = copy.link("base").collisions;
     ASSERT_EQ(collisions.size(), 2u);
-    EXPECT_EQ(std::get<URDFSphere>(collisions[0].geometry).radius, 0.25);
+    EXPECT_EQ(std::get<geometry::Sphere>(collisions[0].geometry).radius(), 0.25);
     EXPECT_EQ(collisions[0].origin.xyz, RealColVec3d(1.0, 2.0, 3.0));
     EXPECT_EQ(collisions[0].origin.rpy, RealColVec3d(0.0, 0.0, 0.0));
     EXPECT_EQ(collisions[1].name, "");
@@ -393,7 +416,7 @@ TEST_F(URDFFiles, TheHeaderIsACommentAfterTheDeclaration)
     const fs::path path = dir_ / "robot.urdf";
     URDFWriter writer(path);
     writer.open();
-    writer.write(full_model());
+    full_model().write(writer);
     writer.close();
     EXPECT_TRUE(text_of(path).starts_with("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                                           "<!-- File Generated by bitsim at: "));
@@ -403,22 +426,22 @@ TEST_F(URDFFiles, TheHeaderIsACommentAfterTheDeclaration)
 TEST_F(URDFFiles, AWriterMustBeOpenAndWritesOneRobot)
 {
     URDFWriter writer(dir_ / "robot.urdf");
-    EXPECT_THROW(writer.write(full_model()), std::logic_error);
+    EXPECT_THROW(full_model().write(writer), std::logic_error);
     writer.open();
-    writer.write(full_model());
-    EXPECT_THROW(writer.write(full_model()), std::logic_error);
+    full_model().write(writer);
+    EXPECT_THROW(full_model().write(writer), std::logic_error);
     writer.close();
     writer.open();
-    EXPECT_NO_THROW(writer.write(full_model()));
+    EXPECT_NO_THROW(full_model().write(writer));
 }
 
 TEST_F(URDFFiles, AModelThatIsNoTreeIsNotWritten)
 {
     URDFModel model = full_model();
-    model.add_link(URDFLink("loose"));
+    model.add_link(rb::Link("loose"));
     URDFWriter writer(dir_ / "robot.urdf");
     writer.open();
-    EXPECT_THROW(writer.write(model), std::invalid_argument);
+    EXPECT_THROW(model.write(writer), std::invalid_argument);
 }
 
 // ---------------------------------------------------------------------------

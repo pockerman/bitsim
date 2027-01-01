@@ -10,7 +10,7 @@ namespace bitsim
 namespace utils::io
 {
 
-FileWriterBase::FileWriterBase(const std::string &file_name, FileFormats::Type t)
+FileWriterBase::FileWriterBase(const std::filesystem::path &file_name, FileFormats::Type t)
     : FileHandlerBase<std::ofstream>(file_name, t),
       comment_mark_(FileWriterBase::default_comment_mark())
 {
@@ -42,11 +42,7 @@ void FileWriterBase::open()
 void FileWriterBase::write_header()
 {
 
-    // if the file is not open
-    if (!is_open())
-    {
-        throw std::logic_error("File " + file_name_ + " is not open");
-    }
+    check_is_open();
 
     std::chrono::time_point<std::chrono::system_clock> now;
     now = std::chrono::system_clock::now();

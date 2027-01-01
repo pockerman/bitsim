@@ -134,19 +134,13 @@ template <typename T> std::optional<T> JSONFileReader::get_optional(const std::s
 
 template <typename T> T JSONFileReader::get_value(const std::string &label) const
 {
-    if (!this->is_open())
-    {
-        throw std::logic_error("JSON file is not open. Have you called open()?");
-    }
+    this->check_is_open();
     return data_[label].template get<T>();
 }
 
 template <typename T> T JSONFileReader::at(const std::string &label) const
 {
-    if (!this->is_open())
-    {
-        throw std::logic_error("JSON file is not open. Have you called open()?");
-    }
+    this->check_is_open();
 
     auto data = data_.at(label);
     return T(data);

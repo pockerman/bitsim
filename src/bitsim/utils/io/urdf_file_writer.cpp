@@ -1,4 +1,6 @@
 #include "bitsim/utils/io/urdf_file_writer.h"
+#include "bitsim/bitsim_consts.h"
+#include "bitsim/utils/io/print_utils.h"
 
 #include <boost/property_tree/ptree.hpp>
 #include <boost/property_tree/xml_parser.hpp>
@@ -6,7 +8,6 @@
 #include <array>
 #include <charconv>
 #include <chrono>
-#include <ctime>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -21,16 +22,10 @@ namespace
 
 namespace pt = boost::property_tree;
 
-const std::string XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
-constexpr uint_t INDENTATION = 2;
-
-// Enough for any real_t
-constexpr uint_t MAX_NUMBER_LENGTH = 32;
-
 // The shortest text that is read back as the same number
 std::string to_text(real_t value)
 {
-    std::array<char, MAX_NUMBER_LENGTH> buffer{};
+    std::array<char, consts::MAX_NUMBER_LENGTH> buffer{};
     const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
     return std::string(buffer.data(), result.ptr);
 }
@@ -61,7 +56,7 @@ void set_attribute(pt::ptree &element, const std::string &name, real_t value)
     set_attribute(element, name, to_text(value));
 }
 
-void add_origin(pt::ptree &parent, const URDFOrigin &origin)
+void add_origin(pt::ptree &parent, const geometry::Origin &origin)
 {
     pt::ptree &element = add_element(parent, "origin");
     set_attribute(element, "xyz", vector_to_text(origin.xyz));
@@ -73,32 +68,32 @@ struct ShapeWriter
 {
     pt::ptree &parent;
 
-    void operator()(const URDFBox &box) const
+    void operator()(const geometry::Box &box) const
     {
-        set_attribute(add_element(parent, "box"), "size", vector_to_text(box.size));
+        set_attribute(add_element(parent, "box"), "size", vector_to_text(box.size()));
     }
 
-    void operator()(const URDFCylinder &cylinder) const
+    void operator()(const geometry::Cylinder &cylinder) const
     {
         pt::ptree &element = add_element(parent, "cylinder");
-        set_attribute(element, "radius", cylinder.radius);
-        set_attribute(element, "length", cylinder.length);
+        set_attribute(element, "radius", cylinder.radius());
+        set_attribute(element, "length", cylinder.length());
     }
 
-    void operator()(const URDFSphere &sphere) const
+    void operator()(const geometry::Sphere &sphere) const
     {
-        set_attribute(add_element(parent, "sphere"), "radius", sphere.radius);
+        set_attribute(add_element(parent, "sphere"), "radius", sphere.radius());
     }
 
-    void operator()(const URDFMesh &mesh) const
+    void operator()(const geometry::MeshFile &mesh) const
     {
         pt::ptree &element = add_element(parent, "mesh");
-        set_attribute(element, "filename", mesh.filename);
-        set_attribute(element, "scale", vector_to_text(mesh.scale));
+        set_attribute(element, "filename", mesh.filename());
+        set_attribute(element, "scale", vector_to_text(mesh.scale()));
     }
 };
 
-void add_material(pt::ptree &parent, const URDFMaterial &material)
+void add_material(pt::ptree &parent, const rb::Material &material)
 {
     pt::ptree &element = add_element(parent, "material");
     set_attribute(element, "name", material.name);
@@ -112,7 +107,7 @@ void add_material(pt::ptree &parent, const URDFMaterial &material)
     }
 }
 
-void add_inertial(pt::ptree &parent, const URDFInertial &inertial)
+void add_inertial(pt::ptree &parent, const rb::Inertial &inertial)
 {
     pt::ptree &element = add_element(parent, "inertial");
     add_origin(element, inertial.origin);
@@ -140,7 +135,7 @@ pt::ptree &add_shape(pt::ptree &parent, const std::string &kind, const Shape &sh
     return element;
 }
 
-void add_link(pt::ptree &robot, const URDFLink &link)
+void add_link(pt::ptree &robot, const rb::Link &link)
 {
     pt::ptree &element = add_element(robot, "link");
     set_attribute(element, "name", link.name);
@@ -162,7 +157,7 @@ void add_link(pt::ptree &robot, const URDFLink &link)
     }
 }
 
-void add_joint_options(pt::ptree &element, const URDFJoint &joint)
+void add_joint_options(pt::ptree &element, const rb::Joint &joint)
 {
     if (joint.limit)
     {
@@ -187,7 +182,7 @@ void add_joint_options(pt::ptree &element, const URDFJoint &joint)
     }
 }
 
-void add_joint(pt::ptree &robot, const URDFJoint &joint)
+void add_joint(pt::ptree &robot, const rb::Joint &joint)
 {
     pt::ptree &element = add_element(robot, "joint");
     set_attribute(element, "name", joint.name);
@@ -199,20 +194,20 @@ void add_joint(pt::ptree &robot, const URDFJoint &joint)
     add_joint_options(element, joint);
 }
 
-pt::ptree to_document(const URDFModel &model)
+pt::ptree to_document(const URDFElements &elements)
 {
     pt::ptree document;
     pt::ptree &robot = add_element(document, "robot");
-    set_attribute(robot, "name", model.name());
-    for (const auto &material : model.materials())
+    set_attribute(robot, "name", elements.name);
+    for (const auto &material : elements.materials)
     {
         add_material(robot, material);
     }
-    for (const auto &link : model.links())
+    for (const auto &link : elements.links)
     {
         add_link(robot, link);
     }
-    for (const auto &joint : model.joints())
+    for (const auto &joint : elements.joints)
     {
         add_joint(robot, joint);
     }
@@ -223,7 +218,8 @@ pt::ptree to_document(const URDFModel &model)
 std::string to_xml(const pt::ptree &document)
 {
     std::ostringstream stream;
-    pt::write_xml(stream, document, pt::xml_writer_make_settings<std::string>(' ', INDENTATION));
+    pt::write_xml(stream, document,
+                  pt::xml_writer_make_settings<std::string>(' ', consts::URDF_INDENTATION));
     const std::string text = stream.str();
     return text.substr(text.find('\n') + 1);
 }
@@ -231,7 +227,7 @@ std::string to_xml(const pt::ptree &document)
 } // namespace
 
 URDFWriter::URDFWriter(const std::filesystem::path &filename)
-    : FileWriterBase(filename.string(), FileFormats::Type::URDF)
+    : FileWriterBase(filename, FileFormats::Type::URDF)
 {
 }
 
@@ -239,33 +235,25 @@ void URDFWriter::open()
 {
     FileWriterBase::open();
     has_robot_ = false;
-    get_file_stream() << XML_DECLARATION;
+    get_file_stream() << consts::XML_DECLARATION;
 }
 
 void URDFWriter::write_header()
 {
-    if (!is_open())
-    {
-        throw std::logic_error("File " + file_name_ + " is not open");
-    }
-    const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-    std::string date = std::ctime(&now);
-    date.pop_back(); // its end of line
-    get_file_stream() << "<!-- File Generated by bitsim at: " << date << " -->\n";
+    check_is_open();
+    auto &f = get_file_stream();
+    f << "<!-- File Generated by bitsim at: ";
+    print_time_point(f, std::chrono::system_clock::now()) << " -->\n";
 }
 
-void URDFWriter::write(const URDFModel &model, bool with_header)
+void URDFWriter::write(const URDFElements &elements, bool with_header)
 {
-    if (!is_open())
-    {
-        throw std::logic_error("File " + file_name_ + " is not open");
-    }
+    check_is_open();
     if (has_robot_)
     {
         throw std::logic_error("File " + file_name_ + " has a robot already");
     }
-    model.check_tree();
-    const std::string xml = to_xml(to_document(model));
+    const std::string xml = to_xml(to_document(elements));
 
     if (with_header)
     {

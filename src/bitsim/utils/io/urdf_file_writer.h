@@ -2,7 +2,7 @@
 #define BITSIM_UTILS_IO_URDF_FILE_WRITER_H
 
 #include "bitsim/utils/io/file_writer_base.h"
-#include "bitsim/utils/io/urdf_model.h"
+#include "bitsim/utils/io/urdf_elements.h"
 
 #include <filesystem>
 
@@ -12,14 +12,8 @@ namespace utils::io
 {
 
 ///
-/// @brief Writes a robot to a URDF file
-///
-/// @code
-/// URDFWriter writer("leg.urdf");
-/// writer.open();
-/// writer.write(model);
-/// writer.close();
-/// @endcode
+/// @brief Writes the elements of a robot to a URDF file. URDFModel::write() writes a whole robot
+/// with it, checked
 ///
 /// @details The numbers are written with as many digits as they need to be read back unchanged.
 ///
@@ -45,15 +39,13 @@ class URDFWriter final : public FileWriterBase
 
     ///
     /// @brief Write the robot. A file holds one, so this can be called once after each open()
-    /// @param model the robot
+    /// @param elements the robot, which is not checked here: URDFModel::write() does
     /// @param with_header whether to write the header first. Without it, the same robot always
     /// gives the same file
     /// @throws std::logic_error if the file is not open, or has a robot already
-    /// @throws std::invalid_argument if the links and joints do not make a tree; the file is then
-    /// left without a robot
     /// @throws std::runtime_error if it cannot be written, for example because the disk is full
     ///
-    void write(const URDFModel &model, bool with_header = true);
+    void write(const URDFElements &elements, bool with_header = true);
 
   private:
     bool has_robot_{false};
