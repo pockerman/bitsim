@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.4.4](https://github.com/pockerman/bitsim/compare/v22.4.3...v22.4.4) (2027-01-01)
+
+
+### Documentation
+
+* merge building the documentation into the installation page ([#506](https://github.com/pockerman/bitsim/issues/506)) ([ffeb33c](https://github.com/pockerman/bitsim/commit/ffeb33c7b56a9d81df6ef0bd513657e19ff83f51))
+
 ## [22.4.3](https://github.com/pockerman/bitsim/compare/v22.4.2...v22.4.3) (2026-12-31)
 
 
