@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.5.0](https://github.com/pockerman/bitsim/compare/v22.4.4...v22.5.0) (2027-01-01)
+
+
+### Features
+
+* read and write URDF files with URDFReader and URDFWriter ([#503](https://github.com/pockerman/bitsim/issues/503)) ([c104ab1](https://github.com/pockerman/bitsim/commit/c104ab188311b972ea9235744fcb627d8f4cc00a))
+
 ## [22.4.4](https://github.com/pockerman/bitsim/compare/v22.4.3...v22.4.4) (2027-01-01)
 
 
