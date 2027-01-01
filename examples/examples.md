@@ -1,7 +1,5 @@
 \page bitsim_examples bitsim examples
 
-# bitsim examples
-
 The examples go through the library in order, from its basic types to robots that run on real
 hardware, and each section uses what the sections before it showed. They live in
 `examples/<section>/<example>/` and are built with the library when `ENABLE_EXAMPLES` is `ON`; the
@@ -11,12 +9,14 @@ example says which. See \ref bitsim_install for how to build bitsim.
 With `ENABLE_TESTS=ON`, `ctest -L examples` runs every example that needs no hardware, no server and
 no window, and checks that it finishes without an error.
 
-## 1. Basics {#bitsim_examples_basics}
+\anchor bitsim_examples_basics
+## 1. Basics
 
 - \ref bitsim_example_basic_types
 - \ref bitsim_example_urdf_files
 
-## 2. Frames and rotations {#bitsim_examples_frames}
+\anchor bitsim_examples_frames
+## 2. Frames and rotations
 
 Where things are, and which way they face.
 
@@ -24,7 +24,8 @@ Where things are, and which way they face.
 - \ref bitsim_example_rotation_matrices
 - \ref bitsim_example_visualising_rotations
 
-## 3. Kinematics {#bitsim_examples_kinematics}
+\anchor bitsim_examples_kinematics
+## 3. Kinematics
 
 How the joints of an arm, or the wheels of a robot, move what they carry.
 
@@ -32,13 +33,15 @@ How the joints of an arm, or the wheels of a robot, move what they carry.
 - \ref bitsim_example_inverse_kinematics
 - \ref bitsim_example_diff_drive_kinematics
 
-## 4. Trajectories {#bitsim_examples_trajectories}
+\anchor bitsim_examples_trajectories
+## 4. Trajectories
 
 When to be where along a path.
 
 - \ref bitsim_example_point_to_point
 
-## 5. Mapping and motion planning {#bitsim_examples_planning}
+\anchor bitsim_examples_planning
+## 5. Mapping and motion planning
 
 Building a map of the obstacles from range scans, then finding a path that avoids them.
 
@@ -49,7 +52,8 @@ Building a map of the obstacles from range scans, then finding a path that avoid
 - \ref bitsim_example_potential_field
 - \ref bitsim_example_harmonic_potential
 
-## 6. Sensors and actuators {#bitsim_examples_sensors_actuators}
+\anchor bitsim_examples_sensors_actuators
+## 6. Sensors and actuators
 
 What a robot measures with, and what it moves with.
 
@@ -61,7 +65,8 @@ What a robot measures with, and what it moves with.
 - \ref bitsim_example_battery_powered_motors
 - \ref bitsim_example_servo_steering
 
-## 7. Simulation {#bitsim_examples_simulation}
+\anchor bitsim_examples_simulation
+## 7. Simulation
 
 Simulating bodies and robots with Chrono. These need bitsim built with `ENABLE_CHRONO=ON`.
 
@@ -70,7 +75,8 @@ Simulating bodies and robots with Chrono. These need bitsim built with `ENABLE_C
 - \ref bitsim_example_chrono_diff_drive
 - \ref bitsim_example_line_following_infrared_sonar
 
-## 8. State estimation {#bitsim_examples_estimation}
+\anchor bitsim_examples_estimation
+## 8. State estimation
 
 What a robot can work out about itself from its sensors.
 
@@ -86,7 +92,8 @@ What a robot can work out about itself from its sensors.
 - \ref bitsim_example_ekf_slam_data_association
 - \ref bitsim_example_monte_carlo_localization
 
-## 9. Hardware in the loop {#bitsim_examples_hil}
+\anchor bitsim_examples_hil
+## 9. Hardware in the loop
 
 Real boards and sensors, and the simulated robot with real parts: motors on a board, a camera on
 a Raspberry Pi. Then the controller leaves the simulation: the same application runs the simulated
@@ -100,7 +107,8 @@ robot and, on a Raspberry Pi, the real one.
 - \ref bitsim_example_pi_camera_line_following
 - \ref bitsim_example_sim_to_board_line_following
 
-## 10. Control {#bitsim_examples_control}
+\anchor bitsim_examples_control
+## 10. Control
 
 - \ref bitsim_example_quadrotor_dynamics
 - \ref bitsim_example_quadrotor_rc_simulation
@@ -111,7 +119,8 @@ robot and, on a Raspberry Pi, the real one.
 - \ref bitsim_example_diff_drive_mpc
 - \ref bitsim_example_fixed_wing_lqr_mpc
 
-## 11. Parallel computing {#bitsim_examples_parallel}
+\anchor bitsim_examples_parallel
+## 11. Parallel computing
 
 Running independent work on all the cores, and passing data between threads.
 
@@ -119,7 +128,8 @@ Running independent work on all the cores, and passing data between threads.
 - \ref bitsim_example_producer_consumer
 - \ref bitsim_example_parallel_monte_carlo
 
-## 12. Distributed simulation {#bitsim_examples_distributed}
+\anchor bitsim_examples_distributed
+## 12. Distributed simulation
 
 Robots simulated by separate participants, threads or processes on several machines, that tell
 each other where their robots are; in lockstep, or keeping pace with the wall clock and with real
@@ -129,7 +139,8 @@ robots.
 - \ref bitsim_example_distributed_chrono_robots
 - \ref bitsim_example_hardware_in_the_loop_sync
 
-## 13. Co-simulation {#bitsim_examples_cosim}
+\anchor bitsim_examples_cosim
+## 13. Co-simulation
 
 Coupled subsystems, each with its own solver, that meet every macro step to exchange forces and
 motions: loosely, or tightly, repeating a step until they agree. The subsystems can be threads, or
@@ -138,13 +149,15 @@ processes on several machines.
 - \ref bitsim_example_two_mass_oscillator
 - \ref bitsim_example_distributed_towing
 
-## 14. Finite elements {#bitsim_examples_fem}
+\anchor bitsim_examples_fem
+## 14. Finite elements
 
 Solving partial differential equations on a mesh, refined where the solution needs it.
 
 - \ref bitsim_example_heat_conduction
 
-## 15. The robot's software stack {#bitsim_examples_software_stack}
+\anchor bitsim_examples_software_stack
+## 15. The robot's software stack
 
 The robot's software apart from where it runs: an application that sees the robot only through its
 interface, its sensors and a clock, run first on an ideal computer and then on a simulated one,
@@ -199,7 +212,8 @@ The examples build on each other; read them in order:
 12. \ref bitsim_example_stack_in_processes. The same stack with its processes run as processes, over
     Unix sockets and MQTT: what the messages take, a crash, and the simulation given what was measured.
 
-## The robotics course {#bitsim_examples_course}
+\anchor bitsim_examples_course
+## The robotics course
 
 The lessons of the robotics course are examples of the sections above. In the order of the course:
 

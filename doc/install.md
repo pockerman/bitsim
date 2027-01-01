@@ -1,9 +1,15 @@
 \page bitsim_install Installing bitsim
 
-# Installing bitsim
+bitsim is a C++20 library that is built from source with CMake. This page lists what it needs, and shows how to
+build it, install it and use it in a project of your own. It then shows how to run one of the examples, and how to
+build this documentation.
 
-Ubuntu 24.04 is the reference platform. The CI builds bitsim there with the same scripts
-this page uses, so they are known to work.
+The commands are for Ubuntu 24.04, from the root of the repository:
+
+@code{.sh}
+git clone https://github.com/pockerman/bitsim.git
+cd bitsim
+@endcode
 
 ## Dependencies
 
@@ -71,46 +77,6 @@ Anaconda on the `PATH` is a common cause: pass `-Dfmt_DIR=/usr/lib/x86_64-linux-
 | `BITSIM_WERROR` | `OFF` | Treat warnings as errors in Debug builds |
 | `BITSIM_SANITIZE` | `OFF` | Build with AddressSanitizer and UndefinedBehaviorSanitizer. Run the tests with `LSAN_OPTIONS=suppressions=ci/lsan.supp` |
 
-## Run an example {#bitsim_install_run_example}
-
-You do not need to build everything to try one example. Each example is a CMake target with the example's
-name. For example, for `grid_planning`, which is in the section `05_motion_planning`:
-
-@code{.sh}
-# 1. Configure, once
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_CHRONO=OFF -DENABLE_OPENCV=OFF -DENABLE_MQTT=OFF
-
-# 2. Build the library and this example only
-cmake --build build --parallel 2 --target grid_planning
-
-# 3. Run it, from its own directory
-cd build/examples/05_motion_planning/grid_planning
-./grid_planning
-@endcode
-
-The first build takes the longest, as it compiles the library. After you change the example, repeat steps 2
-and 3, step 2 from the root of the repository.
-
-- **Where it is.** The program of an example is `build/examples/<section>/<example>/<example>`, as its source is
-  in `examples/<section>/<example>/`. \ref bitsim_examples lists them all.
-- **Run it from its own directory.** Some examples read a file that the build puts next to the program, such as
-  a JSON configuration, and some write files where they run.
-- **What it needs.** The commands above leave out Chrono, OpenCV and MQTT, which many examples do not need. The
-  page of an example says what it needs. For one with Chrono, configure without `-DENABLE_CHRONO=OFF`, and
-  with `-DCMAKE_PREFIX_PATH=$HOME/opt/chrono`.
-- **Its options.** Some examples take arguments, which their pages list. Most that can show a window open it
-  with `--render`.
-
-If the build says `No rule to make target`, the name is misspelt, or the example needs something that the build
-was configured without. In the second case the configuration, step 1, printed a line such as
-
-@code{.unparsed}
--- Example diff_drive_mpc needs CHRONO; not building it
-@endcode
-
-To run all the examples that need no hardware, server or window, build everything with `-DENABLE_TESTS=ON` and
-use `ctest --test-dir build -L examples`.
-
 ## Install
 
 @code{.sh}
@@ -150,6 +116,46 @@ returned by `bitsim::consts::data_dir()`. It is
 2. otherwise the source tree bitsim was built from, if it still exists, so that a build
    uses the definitions you edit;
 3. otherwise `share/bitsim` under the install prefix.
+
+## Run an example {#bitsim_install_run_example}
+
+You do not need to build everything to try one example. Each example is a CMake target with the example's
+name. For example, for `grid_planning`, which is in the section `05_motion_planning`:
+
+@code{.sh}
+# 1. Configure, once
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_CHRONO=OFF -DENABLE_OPENCV=OFF -DENABLE_MQTT=OFF
+
+# 2. Build the library and this example only
+cmake --build build --parallel 2 --target grid_planning
+
+# 3. Run it, from its own directory
+cd build/examples/05_motion_planning/grid_planning
+./grid_planning
+@endcode
+
+The first build takes the longest, as it compiles the library. After you change the example, repeat steps 2
+and 3, step 2 from the root of the repository.
+
+- **Where it is.** The program of an example is `build/examples/<section>/<example>/<example>`, as its source is
+  in `examples/<section>/<example>/`. \ref bitsim_examples lists them all.
+- **Run it from its own directory.** Some examples read a file that the build puts next to the program, such as
+  a JSON configuration, and some write files where they run.
+- **What it needs.** The commands above leave out Chrono, OpenCV and MQTT, which many examples do not need. The
+  page of an example says what it needs. For one with Chrono, configure without `-DENABLE_CHRONO=OFF`, and
+  with `-DCMAKE_PREFIX_PATH=$HOME/opt/chrono`.
+- **Its options.** Some examples take arguments, which their pages list. Most that can show a window open it
+  with `--render`.
+
+If the build says `No rule to make target`, the name is misspelt, or the example needs something that the build
+was configured without. In the second case the configuration, step 1, printed a line such as
+
+@code{.unparsed}
+-- Example diff_drive_mpc needs CHRONO; not building it
+@endcode
+
+To run all the examples that need no hardware, server or window, build everything with `-DENABLE_TESTS=ON` and
+use `ctest --test-dir build -L examples`.
 
 ## Build the documentation {#bitsim_install_documentation}
 

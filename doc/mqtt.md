@@ -1,7 +1,5 @@
 \page bitsim_mqtt MQTT messages
 
-# MQTT messages
-
 A real sensor or actuator talks to bitsim through an MQTT broker: a board publishes what its
 sensors read and what its actuators did, and subscribes to the commands for its actuators. bitsim's
 MQTT backends read and write these messages, so the application that drives a simulated robot
