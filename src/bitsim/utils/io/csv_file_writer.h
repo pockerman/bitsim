@@ -30,7 +30,7 @@ class CSVWriter : public FileWriterBase
     ///
     /// \brief Constructor
     ///
-    CSVWriter(const std::string &filename, char delim = CSVWriter::default_delimiter());
+    CSVWriter(const std::filesystem::path &filename, char delim = CSVWriter::default_delimiter());
 
     ///
     /// \brief Write the column names
@@ -89,10 +89,7 @@ class CSVWriter : public FileWriterBase
 template <typename T> void CSVWriter::write_row(const std::vector<T> &vals)
 {
 
-    if (!this->is_open())
-    {
-        throw std::logic_error("File " + this->file_name_ + " is not open");
-    }
+    this->check_is_open();
 
     auto &f = this->get_file_stream();
     for (uint_t c = 0; c < vals.size(); ++c)
@@ -114,10 +111,7 @@ template <typename T> void CSVWriter::write_row(const std::vector<T> &vals)
 template <typename T> void CSVWriter::write_row(const DynVec<T> &vals)
 {
 
-    if (!this->is_open())
-    {
-        throw std::logic_error("File " + this->file_name_ + " is not open");
-    }
+    this->check_is_open();
 
     auto &f = this->get_file_stream();
     for (uint_t c = 0; c < static_cast<uint_t>(vals.size()); ++c)
@@ -139,10 +133,7 @@ template <typename T> void CSVWriter::write_row(const DynVec<T> &vals)
 template <typename T> void CSVWriter::write_column_vector(const std::vector<T> &vals)
 {
 
-    if (!this->is_open())
-    {
-        throw std::logic_error("File " + this->file_name_ + " is not open");
-    }
+    this->check_is_open();
 
     auto &f = this->get_file_stream();
     for (uint_t c = 0; c < vals.size(); ++c)
@@ -153,6 +144,7 @@ template <typename T> void CSVWriter::write_column_vector(const std::vector<T> &
 
 template <typename... T> void CSVWriter::write_row(const std::tuple<T...> &row)
 {
+    this->check_is_open();
 
     auto &f = this->get_file_stream();
     std::apply([&](auto &&...args) { ((f << args << ","), ...); }, row);

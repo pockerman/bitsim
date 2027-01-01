@@ -1,8 +1,8 @@
 #include "bitsim/utils/io/file_writer_base.h"
 
-#include <boost/algorithm/string.hpp>
 #include <chrono>
 #include <ctime>
+#include <filesystem>
 #include <stdexcept>
 
 namespace bitsim
@@ -10,7 +10,7 @@ namespace bitsim
 namespace utils::io
 {
 
-FileWriterBase::FileWriterBase(const std::string &file_name, FileFormats::Type t)
+FileWriterBase::FileWriterBase(const std::filesystem::path &file_name, FileFormats::Type t)
     : FileHandlerBase<std::ofstream>(file_name, t),
       comment_mark_(FileWriterBase::default_comment_mark())
 {
@@ -20,50 +20,29 @@ FileWriterBase::~FileWriterBase() { close(); }
 
 void FileWriterBase::open()
 {
-
-    std::string suffix = FileFormats::type_to_string(t_);
-
-    /// attempt to split the file name and check if a suffix has been given
-    /// if yes check if this is the same with the file type
-    std::vector<std::string> cont;
-    boost::split(cont, file_name_, boost::is_any_of("."));
+    const std::string suffix = "." + FileFormats::type_to_string(t_);
+    std::filesystem::path path = get_file_path();
+    if (!path.has_extension())
+    {
+        path += suffix;
+    }
+    if (path.extension() != suffix)
+    {
+        throw std::logic_error("The suffix of the file " + path.string() + " must be " + suffix);
+    }
 
     auto &f = this->get_file_stream();
-    if (cont.size() == 2)
+    f.open(path, std::ios_base::out);
+    if (!f.is_open())
     {
-
-        if (cont[1] != suffix)
-        {
-            throw std::logic_error(
-                "File already has a suffix but this does not match with what was given " + cont[1] +
-                " != " + suffix);
-        }
-        else
-        {
-
-            f.open(file_name_, std::ios_base::out); // mode);
-        }
-    }
-    else if (cont.size() > 2)
-    {
-        throw std::logic_error("More than one suffixes found in the file name");
-    }
-    else
-    {
-
-        std::string filename = file_name_ + "." + suffix;
-        f.open(filename, std::ios_base::out); // mode);
+        throw std::runtime_error("Cannot open the file " + path.string() + " for writing");
     }
 }
 
 void FileWriterBase::write_header()
 {
 
-    // if the file is not open
-    if (!is_open())
-    {
-        throw std::logic_error("File " + file_name_ + " is not open");
-    }
+    check_is_open();
 
     std::chrono::time_point<std::chrono::system_clock> now;
     now = std::chrono::system_clock::now();

@@ -11,7 +11,7 @@ namespace bitsim
 namespace utils::io
 {
 
-CSVFileReader::CSVFileReader(const std::string &file_name, const std::string delimeter)
+CSVFileReader::CSVFileReader(const std::filesystem::path &file_name, const std::string delimeter)
     : FileReaderBase(file_name, FileFormats::Type::CSV), delimeter_(delimeter), current_row_idx_(0)
 {
 }
@@ -21,10 +21,7 @@ CSVFileReader::~CSVFileReader() { close(); }
 std::vector<std::string> CSVFileReader::read_line()
 {
 
-    if (!this->is_open())
-    {
-        throw std::logic_error("Attempt to read from a file that is not open");
-    }
+    check_is_open();
 
     auto &f = this->get_file_stream();
 

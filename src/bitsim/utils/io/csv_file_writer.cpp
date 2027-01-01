@@ -7,7 +7,7 @@ namespace utils
 namespace io
 {
 
-CSVWriter::CSVWriter(const std::string &filename,
+CSVWriter::CSVWriter(const std::filesystem::path &filename,
                      char delim) //, const std::ios_base::openmode mode)
     : FileWriterBase(filename, FileFormats::Type::CSV), delim_(delim)
 {
@@ -16,11 +16,7 @@ CSVWriter::CSVWriter(const std::string &filename,
 void CSVWriter::write_column_names(const std::vector<std::string> &col_names, bool write_header)
 {
 
-    // if the file is not open
-    if (!this->is_open())
-    {
-        throw std::logic_error("File " + this->file_name_ + " is not open");
-    }
+    check_is_open();
 
     if (write_header)
     {
@@ -51,11 +47,7 @@ void CSVWriter::write_column_names(const std::vector<std::string_view> &col_name
                                    bool write_header)
 {
 
-    // if the file is not open
-    if (!this->is_open())
-    {
-        throw std::logic_error("File " + this->file_name_ + " is not open");
-    }
+    check_is_open();
 
     if (write_header)
     {

@@ -177,6 +177,7 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/runtime/impl/*.cpp
 		src/bitsim/runtime/clock/*.cpp
 		src/bitsim/runtime/clock/tasks/*.cpp
+		src/bitsim/rigid_bodies/*.cpp
 		src/bitsim/rigid_bodies/chrono_robots/*.cpp
 		src/bitsim/rigid_bodies/chrono_robots/impl/*.cpp
 		src/bitsim/sensors/*.cpp

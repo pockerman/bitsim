@@ -37,6 +37,21 @@ inline const real_t PPM = 1.0e-6;
 inline const std::string DEFAULT_MQTT_BROKER = "tcp://localhost:1883";
 
 ///
+/// @brief The first line of an XML file
+///
+inline const std::string XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
+
+///
+/// @brief The blanks by which an element of a URDF file is indented in the one that holds it
+///
+inline const uint_t URDF_INDENTATION = 2;
+
+///
+/// @brief Characters enough for any real_t written with as many digits as it needs
+///
+inline const uint_t MAX_NUMBER_LENGTH = 32;
+
+///
 /// @brief The directory that holds the robot, sensor and world definitions
 ///
 /// It is, in this order of preference:
