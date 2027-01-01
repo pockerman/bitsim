@@ -14,6 +14,7 @@ no window, and checks that it finishes without an error.
 ## 1. Basics {#bitsim_examples_basics}
 
 - \ref bitsim_example_basic_types
+- \ref bitsim_example_urdf_files
 
 ## 2. Frames and rotations {#bitsim_examples_frames}
 

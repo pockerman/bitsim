@@ -42,7 +42,9 @@ class FileWriterBase : public FileHandlerBase<std::ofstream>
     virtual ~FileWriterBase();
 
     ///
-    /// \brief Open the file for writing
+    /// \brief Open the file for writing. The suffix of the format is added to a name without one
+    /// \throws std::logic_error if the name has another suffix
+    /// \throws std::runtime_error if the file cannot be opened
     ///
     virtual void open() override;
 

@@ -24,6 +24,7 @@ struct FileFormats
     {
         CSV = 0,
         JSON = 1,
+        URDF = 2,
         INVALID_TYPE
     };
 

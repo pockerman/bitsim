@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A leg with three joints that turn about the y axis: x points forward and z up. The inertias are
+     those of uniform boxes and cylinders of the given sizes and masses. -->
+<robot name="bitsim_leg">
+  <material name="dark">
+    <color rgba="0.2 0.2 0.25 1"/>
+  </material>
+  <material name="light">
+    <color rgba="0.8 0.8 0.85 1"/>
+  </material>
+
+  <link name="pelvis">
+    <inertial>
+      <mass value="5"/>
+      <inertia ixx="0.0208333333" ixy="0" ixz="0" iyy="0.0208333333" iyz="0" izz="0.0333333333"/>
+    </inertial>
+    <visual>
+      <geometry><box size="0.2 0.2 0.1"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.2 0.2 0.1"/></geometry>
+    </collision>
+  </link>
+
+  <link name="thigh">
+    <inertial>
+      <origin xyz="0 0 -0.2"/>
+      <mass value="3"/>
+      <inertia ixx="0.041875" ixy="0" ixz="0" iyy="0.041875" iyz="0" izz="0.00375"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 -0.2"/>
+      <geometry><cylinder radius="0.05" length="0.4"/></geometry>
+      <material name="light"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.2"/>
+      <geometry><cylinder radius="0.05" length="0.4"/></geometry>
+    </collision>
+  </link>
+
+  <link name="shank">
+    <inertial>
+      <origin xyz="0 0 -0.2"/>
+      <mass value="2"/>
+      <inertia ixx="0.0274666667" ixy="0" ixz="0" iyy="0.0274666667" iyz="0" izz="0.0016"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 -0.2"/>
+      <geometry><cylinder radius="0.04" length="0.4"/></geometry>
+      <material name="light"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.2"/>
+      <geometry><cylinder radius="0.04" length="0.4"/></geometry>
+    </collision>
+  </link>
+
+  <link name="foot">
+    <inertial>
+      <origin xyz="0.03 0 -0.02"/>
+      <mass value="0.5"/>
+      <inertia ixx="0.0004833333" ixy="0" ixz="0" iyy="0.0017333333" iyz="0" izz="0.0020833333"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.03 0 -0.02"/>
+      <geometry><box size="0.2 0.1 0.04"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0.03 0 -0.02"/>
+      <geometry><box size="0.2 0.1 0.04"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="hip" type="revolute">
+    <origin xyz="0 0 -0.05"/>
+    <parent link="pelvis"/>
+    <child link="thigh"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5" upper="0.8" effort="100" velocity="10"/>
+    <dynamics damping="0.1" friction="0.05"/>
+  </joint>
+  <joint name="knee" type="revolute">
+    <origin xyz="0 0 -0.4"/>
+    <parent link="thigh"/>
+    <child link="shank"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0" upper="2.3" effort="100" velocity="12"/>
+    <dynamics damping="0.1" friction="0.05"/>
+  </joint>
+  <joint name="ankle" type="revolute">
+    <origin xyz="0 0 -0.4"/>
+    <parent link="shank"/>
+    <child link="foot"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.8" upper="0.8" effort="40" velocity="10"/>
+    <dynamics damping="0.05" friction="0.02"/>
+  </joint>
+</robot>
