@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.5.1](https://github.com/pockerman/bitsim/compare/v22.5.0...v22.5.1) (2027-01-01)
+
+
+### Documentation
+
+* put the installation page in order, and show page titles once ([#509](https://github.com/pockerman/bitsim/issues/509)) ([1da13b5](https://github.com/pockerman/bitsim/commit/1da13b5186f94d91d487115a30c5df4c6e33fff6))
+
 ## [22.5.0](https://github.com/pockerman/bitsim/compare/v22.4.4...v22.5.0) (2027-01-01)
 
 
